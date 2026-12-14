@@ -3,7 +3,8 @@
 // sprawdzony walidatorem (src/silnik/manifest.ts); zły manifest nie buduje pokoju, tylko pokazuje błędy.
 import * as THREE from 'three';
 import { oczyscManifest, type ManifestPokoju, type Obiekt } from './silnik/manifest.ts';
-import { zbudujPokoj, type ElementPokoju } from './silnik/pokoj.ts';
+import { zbudujPokoj, napisTablicy, type ElementPokoju } from './silnik/pokoj.ts';
+import { rysujPlansze } from './silnik/plansza.ts';
 import { utworzGracza, krokRuchu, ustawKamere, PROMIEN, type Kamera } from './silnik/ruch.ts';
 import { najblizszy, czasownik, interaktywny, ZASIEG } from './silnik/interakcja.ts';
 import { utworzSkarbiec } from './silnik/skarby.ts';
@@ -92,6 +93,9 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = m.motyw?.ekspozycja ?? 1;
+  renderer.shadowMap.enabled = !!m.motyw?.cienie;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   kontener.append(renderer.domElement);
   const scena = new THREE.Scene();
   const kamera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 200);
@@ -107,6 +111,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     for (const id of ['hud', 'szept', 'komunikat', 'podpowiedz', 'dialog', 'pomoc', 'odnowa']) $(id).style.display = 'none';
   }
   const gracz = utworzGracza(scena, m.start.x, m.start.z, m.start.obrot);
+  if (m.motyw?.cienie) gracz.grupa.traverse((o) => { o.castShadow = true; });
   const kam: Kamera = { yaw: THREE.MathUtils.degToRad(m.start.obrot), pitch: 0.62, dystans: 6.5 };
   const skarbiec = utworzSkarbiec(m.swiat, m.id, pokoj.elementy);
   const muzyka = utworzMuzyke(m.muzyka && PROBA === null ? adresMuzyki(m.muzyka.plik) : null, m.muzyka?.glosnosc ?? 0);
@@ -148,7 +153,12 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     if (!flagi.spelnia(a.wymaga)) { komunikat(`🔒 ${a.zamkniete ?? 'Zamknięte. Czegoś jeszcze brakuje.'}`, 6000); return; }
     if (a.rodzaj === 'dialog') { okno.otworz(a.dialog); flagi.daj(a.daje); }
     else if (a.rodzaj === 'opis') { komunikat(a.tekst, 7000); flagi.daj(a.daje); }
-    else if (a.rodzaj === 'wskazowka') { karta.wskazowka(el.id, a, a.obraz ? adresDanych(m.swiat, a.obraz) : null); flagi.daj(a.daje); }
+    else if (a.rodzaj === 'wskazowka') {
+      // tablica bez własnego obrazu: karta pokazuje tę samą planszę, którą widać na ścianie (ostry tekst z manifestu)
+      const plansza = !a.obraz && (el.def as Obiekt).ksztalt === 'tablica' ? rysujPlansze(napisTablicy(el.def).tytul, napisTablicy(el.def).tekst, el.def.kolor).toDataURL('image/png') : null;
+      karta.wskazowka(el.id, a, a.obraz ? adresDanych(m.swiat, a.obraz) : plansza, !!plansza);
+      flagi.daj(a.daje);
+    }
     else if (a.rodzaj === 'zagadka') karta.zagadka(el.id, a, !!a.daje && flagi.ma(a.daje), () => flagi.daj(a.daje));
     else {
       const q = new URLSearchParams(location.search);
@@ -259,6 +269,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     if (oczekujaca && !gracz.cel) oczekujaca = null;
 
     ustawWidok(dt);
+    pokoj.aktualizuj(czas, kamera);
     renderer.render(scena, kamera);
 
     // HUD

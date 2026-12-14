@@ -5,6 +5,8 @@
  */
 import * as THREE from 'three';
 import type { Ksztalt } from './manifest.ts';
+import { rysujPlansze } from './plansza.ts';
+import { materialPowierzchni } from './tekstury.ts';
 
 const mat = (kolor: string, r = 0.82) => new THREE.MeshStandardMaterial({ color: kolor, roughness: r, metalness: 0.02 });
 /** Dodaje siatkę do grupy w punkcie (x, y, z). (Uwaga: `g.add(…)` zwraca GRUPĘ, nie siatkę.) */
@@ -19,11 +21,17 @@ const pudlo = (w: number, h: number, d: number, m: THREE.Material, x = 0, y = h 
   return s;
 };
 
-export function zbudujKsztalt(ksztalt: Ksztalt, kolor: string | null): THREE.Group {
+/** Napis tablicy: tytuł (nazwa obiektu) i tekst (wskazówka). */
+export interface Napis { tytul: string; tekst: string }
+
+/** `drewno` (pokój z motywem): stoły, ławy, lady, skrzynie i beczki dostają fakturę desek zamiast gładkiego koloru. */
+export function zbudujKsztalt(ksztalt: Ksztalt, kolor: string | null, napis?: Napis, drewno = false): THREE.Group {
   const g = new THREE.Group();
   const k = kolor ?? '#8a6a48';
-  const m = mat(k);
-  const ciemny = mat(new THREE.Color(k).multiplyScalar(0.55).getStyle());
+  const zDrewna = drewno && ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'plyta'].includes(ksztalt);
+  const m = zDrewna ? materialPowierzchni('deski', k, 7) : mat(k);
+  const ciemniejszy = new THREE.Color(k).multiplyScalar(0.55).getStyle();
+  const ciemny = zDrewna ? materialPowierzchni('deski', ciemniejszy, 8) : mat(ciemniejszy);
   switch (ksztalt) {
     case 'skrzynia':
       g.add(pudlo(1.4, 1, 1, m));
@@ -52,6 +60,19 @@ export function zbudujKsztalt(ksztalt: Ksztalt, kolor: string | null): THREE.Gro
     case 'kula':
       wstaw(g, new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), mat(k, 0.35)), 0, 0.5, 0);
       break;
+    case 'tablica': {
+      // rama z ciemnego drewna 1,5 × 1, przód (+z) = pergamin z napisem; `kolor` = barwa pergaminu
+      const rama = mat('#3a2412', 0.75);
+      g.add(pudlo(1.5, 1, 0.05, rama, 0, 0.5, 0));
+      const tex = new THREE.CanvasTexture(rysujPlansze(napis?.tytul ?? '', napis?.tekst ?? '', kolor));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      const papier = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.9), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 }));
+      papier.position.set(0, 0.5, 0.027);
+      papier.name = 'papier';
+      g.add(papier);
+      break;
+    }
     case 'plyta':
       g.add(pudlo(0.5, 1, 0.04, m));
       g.add(pudlo(0.04, 0.04, 0.06, ciemny, 0.18, 0.5, 0.03));

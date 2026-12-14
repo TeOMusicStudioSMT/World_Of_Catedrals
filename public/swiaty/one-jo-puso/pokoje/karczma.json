@@ -3,17 +3,17 @@
   "id": "karczma",
   "swiat": "one-jo-puso",
   "nazwa": "Karczma Latarników",
-  "wersja": 8,
+  "wersja": 10,
   "wymiary": {
     "x": 12,
     "z": 9,
     "wys": 4
   },
   "wyglad": {
-    "podloga": "#4a3424",
-    "sciany": "#6b4a2e",
-    "sufit": "#2e2016",
-    "tlo": "#0b0705",
+    "podloga": "#5a4029",
+    "sciany": "#6e4c2f",
+    "sufit": "#2a1c12",
+    "tlo": "#070504",
     "mgla": 0
   },
   "start": {
@@ -26,45 +26,74 @@
       "id": "poswiata",
       "rodzaj": "polkula",
       "kolor": "#ffd9a8",
-      "moc": 0.9,
+      "moc": 0.5,
       "poz": null,
       "zasieg": null
     },
     {
-      "id": "latarnia-lady",
+      "id": "latarnia-mapy-l",
       "rodzaj": "punkt",
       "kolor": "#ffb35c",
-      "moc": 6,
+      "moc": 3.2,
       "poz": [
-        -3,
-        3.2,
-        -3
+        -0.3,
+        2.25,
+        -4.2
       ],
-      "zasieg": 10
+      "zasieg": 9,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-mapy-p",
+      "rodzaj": "punkt",
+      "kolor": "#ffb35c",
+      "moc": 3.2,
+      "poz": [
+        2.7,
+        2.25,
+        -4.2
+      ],
+      "zasieg": 9,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-znakow",
+      "rodzaj": "punkt",
+      "kolor": "#ffa64d",
+      "moc": 3,
+      "poz": [
+        -5.72,
+        2.2,
+        1.3
+      ],
+      "zasieg": 9,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-listu",
+      "rodzaj": "punkt",
+      "kolor": "#ffb35c",
+      "moc": 3,
+      "poz": [
+        5.72,
+        2.2,
+        -2.3
+      ],
+      "zasieg": 9,
+      "latarnia": true
     },
     {
       "id": "latarnia-stolu",
       "rodzaj": "punkt",
       "kolor": "#ffc27a",
-      "moc": 5,
-      "poz": [
-        2.4,
-        3.2,
-        -1.2
-      ],
-      "zasieg": 9
-    },
-    {
-      "id": "latarnia-kata",
-      "rodzaj": "punkt",
-      "kolor": "#ffa64d",
-      "moc": 4,
+      "moc": 2.6,
       "poz": [
         -2.6,
-        3.2,
+        2.7,
         1.8
       ],
-      "zasieg": 9
+      "zasieg": 8,
+      "latarnia": true
     }
   ],
   "obiekty": [
@@ -316,6 +345,69 @@
         ],
         "zamkniete": "Drzwi na Pokład zamknięte na mosiężną kłódkę z wyrytą kotwicą."
       }
+    },
+    {
+      "id": "tablica-mapa",
+      "nazwa": "Mapa Wyspy Piratów",
+      "bryla": null,
+      "ksztalt": "tablica",
+      "kolor": "#e8d4a8",
+      "poz": [
+        1.2,
+        1.3,
+        -4.44
+      ],
+      "obrot": 0,
+      "wysokosc": 1.1,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Mapa Wyspy Piratów",
+        "tekst": "Trzy wyspy, róża wiatrów i czerwony krzyżyk przy zatoce.\nNa marginesie dopisek: „Latarnie Zatoki policzysz na mapie kapitana, nie na tej. Ta prowadzi tylko do skarbu”.",
+        "obraz": null
+      }
+    },
+    {
+      "id": "tablica-znaki",
+      "nazwa": "Znaki i Klucze",
+      "bryla": null,
+      "ksztalt": "tablica",
+      "kolor": "#dcc79c",
+      "poz": [
+        -5.94,
+        1.2,
+        -0.6
+      ],
+      "obrot": 90,
+      "wysokosc": 1,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Znaki i Klucze",
+        "tekst": "Kotwica — klucz Pokładu.\nLatarnia — ile świateł, taka cyfra.\nNacięcie na burcie — liczy się każde.\nKłódka mówi cyframi, nie słowami.",
+        "obraz": null
+      }
+    },
+    {
+      "id": "list-gonczy",
+      "nazwa": "List gończy",
+      "bryla": null,
+      "ksztalt": "tablica",
+      "kolor": "#ecdcb4",
+      "poz": [
+        5.94,
+        1.25,
+        -0.4
+      ],
+      "obrot": -90,
+      "wysokosc": 0.95,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "List gończy",
+        "tekst": "POSZUKIWANY: Knirscher, zgrzytowiec z Zatoki.\nZa kradzież dzwonu z latarni i śpiewanie fałszem po północy.\nNagroda: beczka sosu Jo-Puso. Zgłaszać u Wiesia za ladą.",
+        "obraz": null
+      }
     }
   ],
   "skarby": [
@@ -354,5 +446,14 @@
     "plik": "muzyka:OtakOS RADIO Album's/2Solar Puso/6. Lounge 144/6. Lounge 144.wav",
     "glosnosc": 0.35
   },
-  "autor_zmiany": "klaudiusz: lancuch escape v1 (szkic)"
+  "autor_zmiany": "klaudiusz",
+  "motyw": {
+    "podloga": "deski",
+    "sciany": "deski",
+    "cokol": "kamien",
+    "cokolWys": 1,
+    "belki": true,
+    "cienie": true,
+    "ekspozycja": 1.15
+  }
 }

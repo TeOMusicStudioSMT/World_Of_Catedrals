@@ -9,7 +9,8 @@ type Wskazowka = Extract<Akcja, { rodzaj: 'wskazowka' }>;
 type Zagadka = Extract<Akcja, { rodzaj: 'zagadka' }>;
 
 export interface Karta {
-  wskazowka(id: string, a: Wskazowka, adresObrazu: string | null): void;
+  /** `plansza` = obraz to plansza tablicy, która już niesie tytuł i tekst: karta szersza, bez powtórzenia tekstu. */
+  wskazowka(id: string, a: Wskazowka, adresObrazu: string | null, plansza?: boolean): void;
   /** `rozwiazana` = pokaż od razu rozwiązanie (`po`); `poRozwiazaniu` woła się raz, przy dobrej odpowiedzi. */
   zagadka(id: string, a: Zagadka, rozwiazana: boolean, poRozwiazaniu: () => void): void;
   zamknij(): void;
@@ -33,7 +34,7 @@ export function utworzKarte(el: HTMLElement): Karta {
     b.addEventListener('click', akcja);
     return b;
   };
-  const otworz = (id: string) => { biezaca = id; el.innerHTML = ''; el.hidden = false; };
+  const otworz = (id: string) => { biezaca = id; el.innerHTML = ''; el.hidden = false; el.classList.remove('plansza'); };
   const zamknij = () => { biezaca = null; sprawdz = null; el.hidden = true; el.innerHTML = ''; };
 
   addEventListener('keydown', (e) => {
@@ -42,8 +43,16 @@ export function utworzKarte(el: HTMLElement): Karta {
   });
 
   return {
-    wskazowka(id, a, adresObrazu) {
+    wskazowka(id, a, adresObrazu, plansza = false) {
       otworz(id);
+      if (plansza && adresObrazu) {
+        el.classList.add('plansza');
+        const img = nowy('img');
+        img.src = adresObrazu;
+        img.alt = `${a.tytul}. ${a.tekst}`;   // czytnik ekranu dostaje całą treść planszy
+        el.append(img, przycisk('Zamknij (Esc)', zamknij));
+        return;
+      }
       el.append(nowy('b', undefined, a.tytul || 'Wskazówka'));
       if (adresObrazu) {
         const img = nowy('img');

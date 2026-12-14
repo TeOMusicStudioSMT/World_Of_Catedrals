@@ -15,6 +15,11 @@
  * 🗝️ Escape room (§3): akcja może `wymaga` flag (zamknięte, dopóki ich nie ma — wtedy `zamkniete` mówi dlaczego) i `daje`
  * flagę (wskazówka obejrzana, zagadka rozwiązana, rozmowa, skarb podniesiony). Flagi żyją w świecie, nie w pokoju.
  * Pola puste znikają z wyniku — stare pokoje bez zagadek mają TEN SAM kanoniczny JSON co przed zmianą.
+ *
+ * 🎨 Motyw (wygląd B): `motyw` = materiały skorupy (deski / kamień / tynk, cokół, belki), cienie i ekspozycja.
+ * Kolory dalej daje `wyglad` — motyw mówi, Z CZEGO jest pokój, nie jakiego koloru. Brak `motyw` = stary gładki wygląd.
+ * Światło „punkt” może być `latarnia` (widać oprawę z płomieniem, migocze, przy cieniach rzuca cień).
+ * Kształt `tablica` = plansza na ścianie z czytelnym napisem (nazwa obiektu + tekst wskazówki).
  */
 
 export const FORMAT = 'pokoj-1';
@@ -23,16 +28,21 @@ export const LIMITY = {
   swiatel: 12, obiektow: 60, skarbow: 20, mocMax: 20, zasiegMax: 100,
   nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000,
   wymaga: 6, odpowiedzi: 5, odpowiedz: 60,
+  ekspozycjaMin: 0.3, ekspozycjaMax: 3,
 } as const;
-export const KSZTALTY = ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'kolumna', 'kula', 'plyta'] as const;
+export const KSZTALTY = ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'kolumna', 'kula', 'plyta', 'tablica'] as const;
+export const MATERIALY = ['gladka', 'deski', 'kamien', 'tynk'] as const;
 export const RODZAJE_SWIATLA = ['otoczenie', 'polkula', 'punkt', 'kierunkowe'] as const;
 export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka'] as const;
 
 export type Ksztalt = (typeof KSZTALTY)[number];
 export type RodzajSwiatla = (typeof RODZAJE_SWIATLA)[number];
 export type Wektor3 = [number, number, number];
+export type Material = (typeof MATERIALY)[number];
 
-export interface Swiatlo { id: string; rodzaj: RodzajSwiatla; kolor: string; moc: number; poz: Wektor3 | null; zasieg: number | null }
+export interface Swiatlo { id: string; rodzaj: RodzajSwiatla; kolor: string; moc: number; poz: Wektor3 | null; zasieg: number | null; latarnia?: true }
+/** Z czego jest skorupa pokoju. `cokol` = dolny pas ścian z innego materiału (wysokość `cokolWys`). */
+export interface Motyw { podloga: Material; sciany: Material; cokol: Material | null; cokolWys: number; belki: boolean; cienie: boolean; ekspozycja: number }
 /** Warunki wspólne dla każdej akcji (puste = nie ma ich w manifeście). */
 export interface Warunki { wymaga?: string[]; zamkniete?: string; daje?: string }
 export type Akcja = Warunki & (
@@ -58,6 +68,7 @@ export interface ManifestPokoju {
   swiatla: Swiatlo[]; obiekty: Obiekt[]; skarby: Skarb[];
   muzyka: { plik: string; glosnosc: number } | null;
   autor_zmiany: string | null;
+  motyw?: Motyw;
 }
 export type WynikManifestu = { ok: true; manifest: ManifestPokoju; bledy: [] } | { ok: false; manifest: null; bledy: string[] };
 
@@ -73,11 +84,12 @@ export const OBRAZ = /^obrazy\/[a-z0-9][a-z0-9-]{0,47}\.(png|jpg|jpeg|webp)$/;
 export const naOdpowiedz = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'l').toLowerCase().replace(/\s+/g, ' ').trim();
 
 const POLA = {
-  manifest: ['format', 'id', 'swiat', 'nazwa', 'wersja', 'wymiary', 'wyglad', 'start', 'swiatla', 'obiekty', 'skarby', 'muzyka', 'autor_zmiany'],
+  manifest: ['format', 'id', 'swiat', 'nazwa', 'wersja', 'wymiary', 'wyglad', 'start', 'swiatla', 'obiekty', 'skarby', 'muzyka', 'autor_zmiany', 'motyw'],
+  motyw: ['podloga', 'sciany', 'cokol', 'cokolWys', 'belki', 'cienie', 'ekspozycja'],
   wymiary: ['x', 'z', 'wys'],
   wyglad: ['podloga', 'sciany', 'sufit', 'tlo', 'mgla'],
   start: ['x', 'z', 'obrot'],
-  swiatlo: ['id', 'rodzaj', 'kolor', 'moc', 'poz', 'zasieg'],
+  swiatlo: ['id', 'rodzaj', 'kolor', 'moc', 'poz', 'zasieg', 'latarnia'],
   obiekt: ['id', 'nazwa', 'bryla', 'ksztalt', 'kolor', 'poz', 'obrot', 'wysokosc', 'kolizja', 'akcja'],
   skarb: ['id', 'nazwa', 'bryla', 'ksztalt', 'kolor', 'poz', 'wysokosc', 'ukryty', 'podpowiedz', 'daje'],
   muzyka: ['plik', 'glosnosc'],
@@ -189,6 +201,11 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
   const start = { x: liczba(st.x, 'start.x', -LIMITY.bokMax, LIMITY.bokMax), z: liczba(st.z, 'start.z', -LIMITY.bokMax, LIMITY.bokMax), obrot: liczba(st.obrot, 'start.obrot', -360, 360, 0) };
   wPokoju(start.x, start.z, 'start');
 
+  const latarnia = (s: Record<string, unknown>, g: string, rodzaj: RodzajSwiatla): { latarnia?: true } => {
+    if (!logiczna(s.latarnia, `${g}.latarnia`, false)) return {};
+    if (rodzaj !== 'punkt') { blad(`${g}.latarnia`, 'latarnią może być tylko światło „punkt”'); return {}; }
+    return { latarnia: true };
+  };
   const swiatla: Swiatlo[] = lista(m.swiatla, 'swiatla', LIMITY.swiatel).map((s, i) => {
     const g = `swiatla[${i}]`;
     if (!jestObiektem(s)) { blad(g, 'ma być obiektem'); return null; }
@@ -202,6 +219,7 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
       moc: liczba(s.moc, `${g}.moc`, 0, LIMITY.mocMax),
       poz: potrzebujePoz ? pozycja(s.poz, `${g}.poz`) : null,
       zasieg: rodzaj === 'punkt' ? liczba(s.zasieg, `${g}.zasieg`, 0, LIMITY.zasiegMax, 0) : null,
+      ...latarnia(s, g, rodzaj),
     };
   }).filter((s): s is Swiatlo => s !== null);
 
@@ -303,11 +321,34 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
     }
   }
 
+  const material = (v: unknown, gdzie: string, domyslny: Material): Material => {
+    if (v === undefined) return domyslny;
+    if (!(MATERIALY as readonly unknown[]).includes(v)) { blad(gdzie, `jeden z: ${MATERIALY.join(', ')}`); return domyslny; }
+    return v as Material;
+  };
+  let motyw: Motyw | undefined;
+  if (m.motyw !== undefined && m.motyw !== null) {
+    if (!jestObiektem(m.motyw)) blad('motyw', 'ma być obiektem albo null');
+    else {
+      const mo = m.motyw;
+      pola(mo, POLA.motyw, 'motyw');
+      const cokol = mo.cokol === undefined || mo.cokol === null ? null : material(mo.cokol, 'motyw.cokol', 'kamien');
+      if (cokol === null && mo.cokolWys !== undefined) blad('motyw.cokolWys', 'wysokość cokołu bez „cokol” nic nie zmienia');
+      motyw = {
+        podloga: material(mo.podloga, 'motyw.podloga', 'gladka'), sciany: material(mo.sciany, 'motyw.sciany', 'gladka'),
+        cokol, cokolWys: cokol === null ? 0 : liczba(mo.cokolWys, 'motyw.cokolWys', 0.2, wymiary.wys - 0.2, Math.min(1.2, wymiary.wys / 3)),
+        belki: logiczna(mo.belki, 'motyw.belki', false), cienie: logiczna(mo.cienie, 'motyw.cienie', false),
+        ekspozycja: liczba(mo.ekspozycja, 'motyw.ekspozycja', LIMITY.ekspozycjaMin, LIMITY.ekspozycjaMax, 1),
+      };
+    }
+  }
+
   const manifest: ManifestPokoju = {
     format: FORMAT, id: id(m.id, 'id'), swiat: id(m.swiat, 'swiat'), nazwa: tekst(m.nazwa, 'nazwa', LIMITY.nazwa),
     wersja: Number.isInteger(m.wersja) ? liczba(m.wersja, 'wersja', 1, LIMITY.wersjaMax) : (blad('wersja', 'liczba całkowita od 1'), 1),
     wymiary, wyglad, start, swiatla, obiekty, skarby, muzyka,
     autor_zmiany: m.autor_zmiany === undefined || m.autor_zmiany === null ? null : tekst(m.autor_zmiany, 'autor_zmiany', LIMITY.nazwa),
+    ...(motyw ? { motyw } : {}),
   };
   if (!manifest.nazwa && !bledy.some((b) => b.startsWith('nazwa'))) blad('nazwa', 'pokój musi mieć nazwę');
   return bledy.length ? { ok: false, manifest: null, bledy } : { ok: true, manifest, bledy: [] };
