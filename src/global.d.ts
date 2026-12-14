@@ -5,6 +5,8 @@ declare global {
     /** Tylko z ?test: n klatek po dt sekund, bez czekania na przeglądarkę. */
     __klatki?: (n: number, dt?: number) => { x: number; z: number };
     __gra: {
+      /** `?znak=` z adresu (próba Stada Światów): most sprawdza, że zdjęcie robi ta gra z tym manifestem. */
+      znak: string | null;
       stan: 'laduje' | 'gra' | 'blad';
       swiat: string | null;
       pokoj: string | null;
