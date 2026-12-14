@@ -17,7 +17,19 @@ const ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
 const $ = (id: string) => document.getElementById(id)!;
 const parametry = new URLSearchParams(location.search);
 
-window.__gra = { stan: 'laduje', swiat: null, pokoj: null, wersja: null, x: 0, z: 0, predkosc: 0, blisko: null, dialog: null, skarby: { zebrane: 0, wszystkie: 0 }, bryly: { gotowe: 0, wszystkie: 0, bledy: [] }, muzyka: 'brak', komunikat: null, bledy: [] };
+/**
+ * 📸 Próba Stada Światów (docs/designs/swiaty-katedry.md §2a): `?probaJson=<manifest>` = pokój z adresu zamiast z pliku
+ * (ten sam walidator), `?kadr=x,z,r` = stała kamera z góry na zmianę (bez mgły, HUD i sterowania), `?znak=` odsyłany
+ * w `__gra.znak` — most po nim poznaje, że zdjęcie robi TA gra z TYM manifestem (stary dist zignorowałby parametry).
+ */
+const PROBA = parametry.get('probaJson');
+const KADR = (() => {
+  const t = (parametry.get('kadr') ?? '').split(',').map(Number);
+  return t.length === 3 && t.every(Number.isFinite) && t[2] > 0 ? { x: t[0], z: t[1], r: t[2] } : null;
+})();
+const KAT_KADRU = THREE.MathUtils.degToRad(55);
+
+window.__gra = { znak: (parametry.get('znak') ?? '').slice(0, 40) || null, stan: 'laduje', swiat: null, pokoj: null, wersja: null, x: 0, z: 0, predkosc: 0, blisko: null, dialog: null, skarby: { zebrane: 0, wszystkie: 0 }, bryly: { gotowe: 0, wszystkie: 0, bledy: [] }, muzyka: 'brak', komunikat: null, bledy: [] };
 
 async function json<T>(url: string): Promise<T> {
   const r = await fetch(url, { cache: 'no-cache' });
@@ -38,7 +50,20 @@ function pokazBlad(tytul: string, linie: string[]) {
   window.__gra.bledy = linie;
 }
 
+async function startProby(tekst: string) {
+  let surowy: unknown;
+  try { surowy = JSON.parse(tekst); } catch { return pokazBlad('Próba: manifest w adresie to nie JSON', []); }
+  const w = oczyscManifest(surowy);
+  if (!w.ok) return pokazBlad('Próba: manifest nie przeszedł walidatora', w.bledy);
+  let swiat: Swiat;
+  try { swiat = await json<Swiat>(adresDanych(w.manifest.swiat, 'swiat.json')); }
+  catch (e) { return pokazBlad(`Próba: nie ma świata „${w.manifest.swiat}”`, [String((e as Error).message)]); }
+  const dialogi = await json<Dialogi>(adresDanych(w.manifest.swiat, 'dialogi.json')).catch(() => ({} as Dialogi));
+  graj(swiat, w.manifest, dialogi);
+}
+
 async function start() {
+  if (PROBA !== null) return startProby(PROBA);
   const swiatId = parametry.get('swiat') ?? 'one-jo-puso';
   if (!ID.test(swiatId)) return pokazBlad('Zły adres świata', [`„${swiatId}” nie jest poprawnym id świata.`]);
   let swiat: Swiat;
@@ -75,10 +100,14 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   });
 
   const pokoj = zbudujPokoj(scena, m);
+  if (KADR) {
+    scena.fog = null;   // Zimowa Nawa ma mgłę — z kamery nad pokojem zostałaby szara plama
+    for (const id of ['hud', 'szept', 'komunikat', 'podpowiedz', 'dialog', 'pomoc']) $(id).style.display = 'none';
+  }
   const gracz = utworzGracza(scena, m.start.x, m.start.z, m.start.obrot);
   const kam: Kamera = { yaw: THREE.MathUtils.degToRad(m.start.obrot), pitch: 0.62, dystans: 6.5 };
   const skarbiec = utworzSkarbiec(m.swiat, m.id, pokoj.elementy);
-  const muzyka = utworzMuzyke(m.muzyka ? adresMuzyki(m.muzyka.plik) : null, m.muzyka?.glosnosc ?? 0);
+  const muzyka = utworzMuzyke(m.muzyka && PROBA === null ? adresMuzyki(m.muzyka.plik) : null, m.muzyka?.glosnosc ?? 0);
   const okno = utworzOknoDialogu($('dialog'), dialogi, () => {});
   const elementPoNazwie = new Map<string, ElementPokoju>();
   for (const el of pokoj.elementy.values()) elementPoNazwie.set(el.grupa.name, el);
@@ -116,7 +145,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const klawisze = new Set<string>();
   let oczekujaca: ElementPokoju | null = null;
   addEventListener('keydown', (e) => {
-    if (okno.otwarty()) return;
+    if (okno.otwarty() || KADR) return;
     klawisze.add(e.code);
     if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') {
       const el = najblizszy(gracz.grupa.position, pokoj.elementy.values(), skarbiec.zebrane);
@@ -131,6 +160,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const promien = new THREE.Raycaster();
   let przeciaganie: { x: number; y: number; yaw: number; pitch: number; ruszone: boolean } | null = null;
   renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (KADR) return;
     przeciaganie = { x: e.clientX, y: e.clientY, yaw: kam.yaw, pitch: kam.pitch, ruszone: false };
   });
   addEventListener('pointermove', (e) => {
@@ -169,7 +199,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     const naPodlodze = promien.intersectObject(pokoj.podloga)[0];
     if (naPodlodze) { gracz.cel = naPodlodze.point.clone(); oczekujaca = null; }
   });
-  renderer.domElement.addEventListener('wheel', (e) => { kam.dystans = THREE.MathUtils.clamp(kam.dystans + e.deltaY * 0.005, 3, 12); e.preventDefault(); }, { passive: false });
+  renderer.domElement.addEventListener('wheel', (e) => { if (KADR) return; kam.dystans = THREE.MathUtils.clamp(kam.dystans + e.deltaY * 0.005, 3, 12); e.preventDefault(); }, { passive: false });
 
   // ── HUD ──
   const wszystkieSkarby = m.skarby.length;
@@ -188,12 +218,18 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   // ── pętla ──
   const zegar = new THREE.Clock();
   const cel = new THREE.Vector3();
-  ustawKamere(kamera, kam, cel.copy(gracz.grupa.position).setY(1.1), 0);
+  // kadr próby: koło o promieniu r mieści się w pionie kadru przy FOV 55° (połowa = 27,5°)
+  const kamKadru: Kamera | null = KADR ? { yaw: 0, pitch: KAT_KADRU, dystans: Math.max(3, KADR.r / Math.sin(THREE.MathUtils.degToRad(27.5))) } : null;
+  const ustawWidok = (dt: number) => {
+    if (KADR && kamKadru) ustawKamere(kamera, kamKadru, cel.set(KADR.x, 1, KADR.z), 0);
+    else ustawKamere(kamera, kam, cel.copy(gracz.grupa.position).setY(1.1), dt);
+  };
+  ustawWidok(0);
   let czasTestu = 0;
   const klatka = (dtTestu?: number) => {
     const dt = dtTestu ?? Math.min(zegar.getDelta(), 0.05);
     const czas = dtTestu === undefined ? zegar.elapsedTime : (czasTestu += dtTestu);
-    const wolny = !okno.otwarty();
+    const wolny = !okno.otwarty() && !KADR;
     const przod = wolny ? (+(klawisze.has('KeyW') || klawisze.has('ArrowUp')) - +(klawisze.has('KeyS') || klawisze.has('ArrowDown'))) : 0;
     const bok = wolny ? (+(klawisze.has('KeyD') || klawisze.has('ArrowRight')) - +(klawisze.has('KeyA') || klawisze.has('ArrowLeft'))) : 0;
     if (przod || bok) oczekujaca = null;
@@ -205,7 +241,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     if (oczekujaca && blisko === oczekujaca) { dzialaj(oczekujaca); oczekujaca = null; gracz.cel = null; }
     if (oczekujaca && !gracz.cel) oczekujaca = null;
 
-    ustawKamere(kamera, kam, cel.copy(gracz.grupa.position).setY(1.1), dt);
+    ustawWidok(dt);
     renderer.render(scena, kamera);
 
     // HUD
