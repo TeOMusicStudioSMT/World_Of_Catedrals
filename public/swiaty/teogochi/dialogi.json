@@ -1,0 +1,24 @@
+{
+  "jadziunia": {
+    "kto": "Jadziunia",
+    "start": "a",
+    "wezly": {
+      "a": {
+        "tekst": "Witaj w Komnacie Składnicy! Każda bryła Katedry ma tu kartę: skąd przyszła, kto ją zrobił i do której gry poszła.",
+        "opcje": [
+          { "tekst": "Ile ich jest?", "dalej": "b" },
+          { "tekst": "Kto tu dokłada nowe?", "dalej": "c" },
+          { "tekst": "Pa, Jadziuniu!", "dalej": null }
+        ]
+      },
+      "b": {
+        "tekst": "Ponad sto dwadzieścia. Na ladzie stoją te, które jeszcze nie znalazły swojego świata. Jeden mały stworek gdzieś mi uciekł: słychać go przy prawej ścianie.",
+        "opcje": [{ "tekst": "Poszukam go.", "dalej": null }]
+      },
+      "c": {
+        "tekst": "Fabryka 3D lepi nowe, a Stado Katedry będzie je rozstawiać. Ale nic nie stanie na półce bez ✓ Suwerena w Izbie zgód. Taki porządek.",
+        "opcje": [{ "tekst": "Dobry porządek.", "dalej": null }]
+      }
+    }
+  }
+}

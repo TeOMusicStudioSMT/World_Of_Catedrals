@@ -1,0 +1,237 @@
+// 🌍 Światy Katedry — jeden silnik pokojów dla trzech światów (TeO_Genesis/docs/designs/swiaty-katedry.md).
+// Adres: ?swiat=<id>&pokoj=<id> (domyślnie One Jo-Puso, pokój startowy świata). Pokój = manifest JSON
+// sprawdzony walidatorem (src/silnik/manifest.ts); zły manifest nie buduje pokoju, tylko pokazuje błędy.
+import * as THREE from 'three';
+import { oczyscManifest, type ManifestPokoju, type Obiekt } from './silnik/manifest.ts';
+import { zbudujPokoj, type ElementPokoju } from './silnik/pokoj.ts';
+import { utworzGracza, krokRuchu, ustawKamere, PROMIEN, type Kamera } from './silnik/ruch.ts';
+import { najblizszy, czasownik, interaktywny, ZASIEG } from './silnik/interakcja.ts';
+import { utworzSkarbiec } from './silnik/skarby.ts';
+import { utworzOknoDialogu, type Dialogi } from './silnik/dialogi.ts';
+import { utworzMuzyke } from './silnik/muzyka.ts';
+import { adresDanych, adresMuzyki } from './silnik/adresy.ts';
+
+interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[] }
+
+const ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
+const $ = (id: string) => document.getElementById(id)!;
+const parametry = new URLSearchParams(location.search);
+
+window.__gra = { stan: 'laduje', swiat: null, pokoj: null, wersja: null, x: 0, z: 0, predkosc: 0, blisko: null, dialog: null, skarby: { zebrane: 0, wszystkie: 0 }, bryly: { gotowe: 0, wszystkie: 0, bledy: [] }, muzyka: 'brak', komunikat: null, bledy: [] };
+
+async function json<T>(url: string): Promise<T> {
+  const r = await fetch(url, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  return r.json() as Promise<T>;
+}
+
+function pokazBlad(tytul: string, linie: string[]) {
+  const el = $('blad');
+  el.hidden = false;
+  el.innerHTML = '';
+  const h = document.createElement('h2');
+  h.textContent = tytul;
+  const ul = document.createElement('ul');
+  for (const l of linie) { const li = document.createElement('li'); li.textContent = l; ul.append(li); }
+  el.append(h, ul);
+  window.__gra.stan = 'blad';
+  window.__gra.bledy = linie;
+}
+
+async function start() {
+  const swiatId = parametry.get('swiat') ?? 'one-jo-puso';
+  if (!ID.test(swiatId)) return pokazBlad('Zły adres świata', [`„${swiatId}” nie jest poprawnym id świata.`]);
+  let swiat: Swiat;
+  try { swiat = await json<Swiat>(adresDanych(swiatId, 'swiat.json')); }
+  catch (e) { return pokazBlad(`Nie ma świata „${swiatId}”`, [String((e as Error).message)]); }
+  const pokojId = parametry.get('pokoj') ?? swiat.start;
+  if (!ID.test(pokojId)) return pokazBlad('Zły adres pokoju', [`„${pokojId}” nie jest poprawnym id pokoju.`]);
+  let surowy: unknown;
+  try { surowy = await json(adresDanych(swiatId, `pokoje/${pokojId}.json`)); }
+  catch (e) { return pokazBlad(`Nie ma pokoju „${pokojId}” w świecie ${swiat.nazwa}`, [String((e as Error).message)]); }
+  const dialogi = await json<Dialogi>(adresDanych(swiatId, 'dialogi.json')).catch(() => ({} as Dialogi));
+  const w = oczyscManifest(surowy);
+  if (!w.ok) return pokazBlad(`Manifest pokoju „${pokojId}” nie przeszedł walidatora`, w.bledy);
+  if (w.manifest.swiat !== swiatId || w.manifest.id !== pokojId) {
+    return pokazBlad('Manifest nie pasuje do adresu', [`plik pokoje/${pokojId}.json w świecie ${swiatId} mówi: świat „${w.manifest.swiat}”, pokój „${w.manifest.id}”.`]);
+  }
+  graj(swiat, w.manifest, dialogi);
+}
+
+function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
+  document.title = `${m.nazwa} · ${swiat.nazwa}`;
+  const kontener = $('gra');
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  kontener.append(renderer.domElement);
+  const scena = new THREE.Scene();
+  const kamera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 200);
+  addEventListener('resize', () => {
+    kamera.aspect = innerWidth / innerHeight;
+    kamera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  const pokoj = zbudujPokoj(scena, m);
+  const gracz = utworzGracza(scena, m.start.x, m.start.z, m.start.obrot);
+  const kam: Kamera = { yaw: THREE.MathUtils.degToRad(m.start.obrot), pitch: 0.62, dystans: 6.5 };
+  const skarbiec = utworzSkarbiec(m.swiat, m.id, pokoj.elementy);
+  const muzyka = utworzMuzyke(m.muzyka ? adresMuzyki(m.muzyka.plik) : null, m.muzyka?.glosnosc ?? 0);
+  const okno = utworzOknoDialogu($('dialog'), dialogi, () => {});
+  const elementPoNazwie = new Map<string, ElementPokoju>();
+  for (const el of pokoj.elementy.values()) elementPoNazwie.set(el.grupa.name, el);
+
+  // ── komunikaty ──
+  let komunikatDo = 0;
+  const komunikat = (tekst: string, ms = 4500) => {
+    const el = $('komunikat');
+    el.textContent = tekst;
+    el.hidden = false;
+    komunikatDo = performance.now() + ms;
+    window.__gra.komunikat = tekst;
+  };
+
+  // ── akcje ──
+  const dzialaj = (el: ElementPokoju) => {
+    if (!interaktywny(el, skarbiec.zebrane)) return;
+    if (el.rodzaj === 'skarb') {
+      skarbiec.zbierz(el);
+      komunikat(`💎 Zebrano: ${el.def.nazwa}`);
+      return;
+    }
+    const a = (el.def as Obiekt).akcja!;
+    if (a.rodzaj === 'dialog') okno.otworz(a.dialog);
+    else if (a.rodzaj === 'opis') komunikat(a.tekst, 7000);
+    else {
+      const q = new URLSearchParams(location.search);
+      q.set('swiat', a.swiat ?? m.swiat);
+      q.set('pokoj', a.pokoj);
+      location.search = q.toString();
+    }
+  };
+
+  // ── wejście ──
+  const klawisze = new Set<string>();
+  let oczekujaca: ElementPokoju | null = null;
+  addEventListener('keydown', (e) => {
+    if (okno.otwarty()) return;
+    klawisze.add(e.code);
+    if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') {
+      const el = najblizszy(gracz.grupa.position, pokoj.elementy.values(), skarbiec.zebrane);
+      if (el) dzialaj(el);
+      e.preventDefault();
+    }
+    if (e.code === 'KeyM') muzyka.przelaczCisze();
+  });
+  addEventListener('keyup', (e) => klawisze.delete(e.code));
+  addEventListener('blur', () => klawisze.clear());
+
+  const promien = new THREE.Raycaster();
+  let przeciaganie: { x: number; y: number; yaw: number; pitch: number; ruszone: boolean } | null = null;
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    przeciaganie = { x: e.clientX, y: e.clientY, yaw: kam.yaw, pitch: kam.pitch, ruszone: false };
+  });
+  addEventListener('pointermove', (e) => {
+    if (!przeciaganie) return;
+    const dx = e.clientX - przeciaganie.x, dy = e.clientY - przeciaganie.y;
+    if (Math.hypot(dx, dy) > 5) przeciaganie.ruszone = true;
+    if (przeciaganie.ruszone) {
+      kam.yaw = przeciaganie.yaw - dx * 0.008;
+      kam.pitch = THREE.MathUtils.clamp(przeciaganie.pitch + dy * 0.005, 0.2, 1.3);
+    }
+  });
+  addEventListener('pointerup', (e) => {
+    const p = przeciaganie;
+    przeciaganie = null;
+    if (!p || p.ruszone || okno.otwarty() || e.target !== renderer.domElement) return;
+    const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    promien.setFromCamera(ndc, kamera);
+    // najpierw rzeczy, z którymi da się coś zrobić
+    for (const traf of promien.intersectObjects([...pokoj.elementy.values()].map((el) => el.grupa), true)) {
+      let o: THREE.Object3D | null = traf.object;
+      while (o && !elementPoNazwie.has(o.name)) o = o.parent;
+      const el = o ? elementPoNazwie.get(o.name)! : null;
+      if (el && interaktywny(el, skarbiec.zebrane)) {
+        // podejdź do krawędzi bryły od strony gracza
+        const g = gracz.grupa.position;
+        const bx = THREE.MathUtils.clamp(g.x, el.aabb.min.x, el.aabb.max.x), bz = THREE.MathUtils.clamp(g.z, el.aabb.min.z, el.aabb.max.z);
+        const kier = new THREE.Vector3(g.x - bx, 0, g.z - bz);
+        if (kier.lengthSq() < 1e-6) kier.set(0, 0, 1);
+        kier.normalize().multiplyScalar(PROMIEN + 0.25);
+        gracz.cel = new THREE.Vector3(bx + kier.x, 0, bz + kier.z);
+        oczekujaca = el;
+        return;
+      }
+      if (el) break;   // trafiona bryła bez akcji zasłania podłogę
+    }
+    const naPodlodze = promien.intersectObject(pokoj.podloga)[0];
+    if (naPodlodze) { gracz.cel = naPodlodze.point.clone(); oczekujaca = null; }
+  });
+  renderer.domElement.addEventListener('wheel', (e) => { kam.dystans = THREE.MathUtils.clamp(kam.dystans + e.deltaY * 0.005, 3, 12); e.preventDefault(); }, { passive: false });
+
+  // ── HUD ──
+  const wszystkieSkarby = m.skarby.length;
+  const stanBryl = () => {
+    const z = [...pokoj.elementy.values()].filter((e) => e.def.bryla);
+    return { gotowe: z.filter((e) => e.stan === 'gotowa').length, wszystkie: z.length, bledy: z.filter((e) => e.stan === 'blad').map((e) => `${e.id}: ${e.blad}`) };
+  };
+  const OPIS_MUZYKI = { brak: 'bez muzyki', czeka: '🎵 kliknij, żeby zabrzmiała', gra: '🎵 gra (M wycisza)', cisza: '🔇 wyciszona (M)', blad: '🎵 utwór się nie wczytał' } as const;
+  pokoj.gotowe.then(() => {
+    const b = stanBryl();
+    if (b.bledy.length) komunikat(`Nie wczytały się bryły: ${b.bledy.join('; ')}`, 9000);
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    window.__gra.elementy = [...pokoj.elementy.values()].map((e) => ({ id: e.id, stan: e.stan, min: [r2(e.aabb.min.x), r2(e.aabb.min.y), r2(e.aabb.min.z)], max: [r2(e.aabb.max.x), r2(e.aabb.max.y), r2(e.aabb.max.z)] }));
+  });
+
+  // ── pętla ──
+  const zegar = new THREE.Clock();
+  const cel = new THREE.Vector3();
+  ustawKamere(kamera, kam, cel.copy(gracz.grupa.position).setY(1.1), 0);
+  let czasTestu = 0;
+  const klatka = (dtTestu?: number) => {
+    const dt = dtTestu ?? Math.min(zegar.getDelta(), 0.05);
+    const czas = dtTestu === undefined ? zegar.elapsedTime : (czasTestu += dtTestu);
+    const wolny = !okno.otwarty();
+    const przod = wolny ? (+(klawisze.has('KeyW') || klawisze.has('ArrowUp')) - +(klawisze.has('KeyS') || klawisze.has('ArrowDown'))) : 0;
+    const bok = wolny ? (+(klawisze.has('KeyD') || klawisze.has('ArrowRight')) - +(klawisze.has('KeyA') || klawisze.has('ArrowLeft'))) : 0;
+    if (przod || bok) oczekujaca = null;
+    const kolizje = [...pokoj.elementy.values()].filter((e) => e.rodzaj === 'obiekt' && (e.def as Obiekt).kolizja && e.stan !== 'laduje').map((e) => e.aabb);
+    const v = wolny ? krokRuchu(gracz, dt, { przod, bok, bieg: klawisze.has('ShiftLeft') || klawisze.has('ShiftRight') }, kam.yaw, kolizje, m.wymiary.x / 2, m.wymiary.z / 2) : 0;
+
+    const szept = skarbiec.krok(gracz.grupa.position, czas);
+    const blisko = wolny ? najblizszy(gracz.grupa.position, pokoj.elementy.values(), skarbiec.zebrane) : null;
+    if (oczekujaca && blisko === oczekujaca) { dzialaj(oczekujaca); oczekujaca = null; gracz.cel = null; }
+    if (oczekujaca && !gracz.cel) oczekujaca = null;
+
+    ustawKamere(kamera, kam, cel.copy(gracz.grupa.position).setY(1.1), dt);
+    renderer.render(scena, kamera);
+
+    // HUD
+    const zebrane = skarbiec.zebrane.size;
+    const b = stanBryl();
+    $('hud').textContent = `${swiat.nazwa} · ${m.nazwa} (v${m.wersja})\n💎 Skarby: ${zebrane}/${wszystkieSkarby}` +
+      (b.gotowe < b.wszystkie ? `\n🗿 Bryły: ${b.gotowe}/${b.wszystkie}${b.bledy.length ? ` (${b.bledy.length} błąd)` : ''}` : '') +
+      `\n${OPIS_MUZYKI[muzyka.stan()]}`;
+    const szeptEl = $('szept');
+    szeptEl.hidden = !szept;
+    if (szept) szeptEl.textContent = `„${szept}”`;
+    const podp = $('podpowiedz');
+    podp.hidden = !blisko;
+    if (blisko) podp.textContent = `[E] ${czasownik(blisko)} ${blisko.def.nazwa || blisko.id}`;
+    if (komunikatDo && performance.now() > komunikatDo) { $('komunikat').hidden = true; komunikatDo = 0; window.__gra.komunikat = null; }
+
+    Object.assign(window.__gra, {
+      stan: 'gra', swiat: m.swiat, pokoj: m.id, wersja: m.wersja,
+      x: +gracz.grupa.position.x.toFixed(3), z: +gracz.grupa.position.z.toFixed(3), predkosc: +v.toFixed(2),
+      blisko: blisko?.id ?? null, dialog: okno.otwarty(), skarby: { zebrane, wszystkie: wszystkieSkarby },
+      bryly: b, muzyka: muzyka.stan(), zasieg: ZASIEG,
+    });
+  };
+  renderer.setAnimationLoop(() => klatka());
+  // ?test: testy (i ukryty panel przeglądarki, w którym pętla animacji stoi) kręcą grą klatka po klatce
+  if (parametry.has('test')) window.__klatki = (n: number, dt = 1 / 30) => { for (let i = 0; i < n; i++) klatka(dt); return { x: window.__gra.x, z: window.__gra.z }; };
+}
+
+start().catch((e) => pokazBlad('Gra się nie uruchomiła', [String((e as Error)?.stack ?? e)]));

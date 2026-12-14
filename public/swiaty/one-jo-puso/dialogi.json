@@ -1,0 +1,44 @@
+{
+  "wiesio": {
+    "kto": "Wiesio",
+    "start": "a",
+    "wezly": {
+      "a": {
+        "tekst": "Ahoj! Wiesio jestem, łącznik załogi. Karczma Latarników stoi, choć na razie pachnie nowym drewnem.",
+        "opcje": [
+          { "tekst": "Co tu słychać?", "dalej": "b" },
+          { "tekst": "Szukam skarbów.", "dalej": "c" },
+          { "tekst": "Bywaj.", "dalej": null }
+        ]
+      },
+      "b": {
+        "tekst": "Kapitan liczy mapy przy stole, a Stado ma tu podobno dokładać rzeczy. Ja pilnuję, żeby się nie potłukły.",
+        "opcje": [
+          { "tekst": "A skarby?", "dalej": "c" },
+          { "tekst": "Bywaj.", "dalej": null }
+        ]
+      },
+      "c": {
+        "tekst": "Skrzynię Latarników widać od progu. Ale Nuta Sosu lubi się chować. Posłuchaj kątów, gdzie stoją beczki.",
+        "opcje": [{ "tekst": "Dzięki!", "dalej": null }]
+      }
+    }
+  },
+  "kapitan": {
+    "kto": "Kapitan Arkadiusz",
+    "start": "a",
+    "wezly": {
+      "a": {
+        "tekst": "Morze 0.00G nie znosi pośpiechu. Usiądź, jeśli chcesz posłuchać o naszym Owocu.",
+        "opcje": [
+          { "tekst": "Opowiedz.", "dalej": "b" },
+          { "tekst": "Innym razem.", "dalej": null }
+        ]
+      },
+      "b": {
+        "tekst": "Aksamitne Wspomnienie nie wygrywa bitew. Sprawia, że przestają istnieć. Reszta trafi do dziennika, kiedy Stado zacznie go pisać.",
+        "opcje": [{ "tekst": "Bywaj, Kapitanie.", "dalej": null }]
+      }
+    }
+  }
+}

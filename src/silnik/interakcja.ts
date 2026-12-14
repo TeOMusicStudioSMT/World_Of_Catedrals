@@ -1,0 +1,40 @@
+/**
+ * 🤝 Co jest w zasięgu ręki: najbliższy obiekt z akcją albo odsłonięty, niezebrany skarb.
+ * Odległość liczona do krawędzi prostokąta bryły (nie do jej środka), bo do lady podchodzi się z boku.
+ */
+import * as THREE from 'three';
+import type { ElementPokoju } from './pokoj.ts';
+import type { Obiekt } from './manifest.ts';
+
+export const ZASIEG = 1.1;
+
+export function odlegloscDoBryly(p: THREE.Vector3, b: THREE.Box3): number {
+  const dx = Math.max(b.min.x - p.x, 0, p.x - b.max.x);
+  const dz = Math.max(b.min.z - p.z, 0, p.z - b.max.z);
+  return Math.hypot(dx, dz);
+}
+
+export function czasownik(el: ElementPokoju): string {
+  if (el.rodzaj === 'skarb') return 'Zabierz';
+  const a = (el.def as Obiekt).akcja;
+  if (!a) return '';
+  return a.rodzaj === 'dialog' ? 'Porozmawiaj:' : a.rodzaj === 'opis' ? 'Obejrzyj:' : 'Przejdź:';
+}
+
+/** Czy z elementem da się coś zrobić (skarb: odsłonięty i niezebrany). */
+export function interaktywny(el: ElementPokoju, zebrane: Set<string>): boolean {
+  if (el.stan === 'laduje') return false;
+  if (el.rodzaj === 'skarb') return el.grupa.visible && !zebrane.has(el.id);
+  return (el.def as Obiekt).akcja !== null;
+}
+
+export function najblizszy(p: THREE.Vector3, elementy: Iterable<ElementPokoju>, zebrane: Set<string>): ElementPokoju | null {
+  let naj: ElementPokoju | null = null;
+  let d = ZASIEG;
+  for (const el of elementy) {
+    if (!interaktywny(el, zebrane)) continue;
+    const o = odlegloscDoBryly(p, el.aabb);
+    if (o <= d) { d = o; naj = el; }
+  }
+  return naj;
+}

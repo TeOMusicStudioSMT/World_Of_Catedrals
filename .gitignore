@@ -1,0 +1,10 @@
+node_modules
+dist
+zrzut*.png
+nieudane
+projekt.json
+gdd.json
+
+# dane mostu (PokojeSwiatow): kopie wersji i dziennik zmian pokojów
+historia/
+dziennik/

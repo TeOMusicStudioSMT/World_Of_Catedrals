@@ -1,0 +1,7 @@
+{
+  "id": "katedra-000g",
+  "nazwa": "Katedra 0.00G",
+  "opis": "Zimowa Katedra z albumu 0.00G Christmas: cisza, światło i złota pauza o północy.",
+  "start": "zimowa-nawa",
+  "pokoje": ["zimowa-nawa"]
+}

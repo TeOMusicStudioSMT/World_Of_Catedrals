@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>Światy Katedry</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #07060a; color: #f1e8da; font-family: system-ui, sans-serif; overflow: hidden; }
+      #gra { position: fixed; inset: 0; }
+      #gra canvas { display: block; touch-action: none; }
+      .panel { background: rgba(12, 8, 6, .78); border: 1px solid rgba(255, 194, 120, .28); border-radius: 10px; }
+      #hud { position: fixed; top: 12px; left: 12px; padding: 8px 12px; font-size: 13px; line-height: 1.5; white-space: pre-line; pointer-events: none; }
+      #szept { position: fixed; bottom: 116px; left: 50%; transform: translateX(-50%); padding: 6px 12px; font-size: 13px; font-style: italic; color: #ffd27a; pointer-events: none; }
+      #podpowiedz { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); padding: 7px 14px; font-size: 14px; font-weight: 600; pointer-events: none; }
+      #komunikat { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); max-width: min(560px, calc(100vw - 40px)); padding: 10px 14px; font-size: 14px; line-height: 1.45; pointer-events: none; }
+      #pomoc { position: fixed; left: 12px; bottom: 12px; padding: 6px 10px; font-size: 11px; opacity: .75; pointer-events: none; }
+      #dialog { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(620px, calc(100vw - 32px)); padding: 14px 16px 16px; }
+      #dialog b { display: block; margin-bottom: 6px; color: #ffc27a; font-size: 14px; }
+      #dialog p { margin: 0 0 12px; font-size: 14.5px; line-height: 1.5; }
+      #dialog .urwane { color: #ff8f7a; }
+      #dialog .opcje { display: flex; flex-direction: column; gap: 6px; }
+      #dialog button { text-align: left; padding: 8px 10px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13.5px;
+        color: #f1e8da; background: rgba(60, 38, 20, .7); border: 1px solid rgba(255, 194, 120, .3); }
+      #dialog button:hover { border-color: rgba(255, 194, 120, .9); background: rgba(80, 50, 26, .9); }
+      #blad { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto;
+        padding: 16px 18px; border-color: rgba(255, 143, 122, .6); }
+      #blad h2 { margin: 0 0 8px; font-size: 16px; color: #ff8f7a; }
+      #blad li { font-size: 13px; line-height: 1.5; font-family: ui-monospace, monospace; }
+      #dialog:not([hidden]) ~ #pomoc { display: none; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div id="gra"></div>
+    <div id="hud" class="panel">Ładuję świat…</div>
+    <div id="szept" class="panel" hidden></div>
+    <div id="komunikat" class="panel" hidden></div>
+    <div id="podpowiedz" class="panel" hidden></div>
+    <div id="dialog" class="panel" hidden></div>
+    <div id="blad" class="panel" hidden></div>
+    <div id="pomoc" class="panel">WASD / klik: ruch · Shift: bieg · przeciągnij: obrót · kółko: przybliż · E: akcja · M: muzyka</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

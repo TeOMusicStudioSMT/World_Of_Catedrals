@@ -1,0 +1,50 @@
+/**
+ * 🎵 Muzyka pokoju: jeden utwór z biblioteki Katedry w pętli. Przeglądarka nie pozwala grać przed pierwszym
+ * gestem gracza, więc stan „czeka” jest prawdziwy, a nie usterką. M wycisza (zapamiętane w przeglądarce).
+ */
+const KLUCZ_CISZY = 'swiaty-katedry:cisza';
+
+export type StanMuzyki = 'brak' | 'czeka' | 'gra' | 'cisza' | 'blad';
+
+export interface Muzyka {
+  stan(): StanMuzyki;
+  przelaczCisze(): void;
+}
+
+export function utworzMuzyke(adres: string | null, glosnosc: number): Muzyka {
+  if (!adres) return { stan: () => 'brak', przelaczCisze() {} };
+  const audio = new Audio();
+  audio.loop = true;
+  audio.preload = 'none';
+  audio.src = adres;
+  audio.volume = 0;
+  let stan: StanMuzyki = localStorage.getItem(KLUCZ_CISZY) === '1' ? 'cisza' : 'czeka';
+  let wejscie: number | null = null;
+  audio.addEventListener('error', () => { stan = 'blad'; });
+
+  const wlacz = () => {
+    if (stan !== 'czeka') return;
+    audio.play().then(() => {
+      stan = 'gra';
+      // płynne wejście w 2 s
+      const t0 = performance.now();
+      if (wejscie) clearInterval(wejscie);
+      wejscie = window.setInterval(() => {
+        const k = Math.min(1, (performance.now() - t0) / 2000);
+        audio.volume = glosnosc * k;
+        if (k >= 1 && wejscie) { clearInterval(wejscie); wejscie = null; }
+      }, 50);
+    }, () => { /* gest się nie liczył (np. klawisz modyfikatora); spróbujemy przy następnym */ });
+  };
+  addEventListener('pointerdown', wlacz);
+  addEventListener('keydown', wlacz);
+
+  return {
+    stan: () => stan,
+    przelaczCisze() {
+      if (stan === 'blad') return;
+      if (stan === 'cisza') { localStorage.removeItem(KLUCZ_CISZY); stan = 'czeka'; wlacz(); }
+      else { localStorage.setItem(KLUCZ_CISZY, '1'); audio.pause(); stan = 'cisza'; }
+    },
+  };
+}

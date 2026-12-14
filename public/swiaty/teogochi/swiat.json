@@ -1,0 +1,7 @@
+{
+  "id": "teogochi",
+  "nazwa": "TeOgochi",
+  "opis": "Dom stworków TeOgochi. Komnata Składnicy trzyma bryły całej Katedry na widoku.",
+  "start": "komnata-skladnicy",
+  "pokoje": ["komnata-skladnicy"]
+}

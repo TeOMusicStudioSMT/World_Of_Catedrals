@@ -1,0 +1,41 @@
+{
+  "mistrz-pauzy": {
+    "kto": "Mistrz Pauzy",
+    "start": "a",
+    "wezly": {
+      "a": {
+        "tekst": "Cicho, wędrowcze. W Zimowej Nawie najważniejsze dźwięki to te, których nie zagrano.",
+        "opcje": [
+          { "tekst": "Czym jest Złota Pauza?", "dalej": "b" },
+          { "tekst": "Szukam czegoś cennego.", "dalej": "c" },
+          { "tekst": "Nie przeszkadzam.", "dalej": null }
+        ]
+      },
+      "b": {
+        "tekst": "Złota Pauza przychodzi o północy. Wszystko na chwilę staje, a potem gra dalej, tylko piękniej. Katedra uczy się jej od nowa co zimę.",
+        "opcje": [{ "tekst": "Dziękuję, Mistrzu.", "dalej": null }]
+      },
+      "c": {
+        "tekst": "Skrzynię Kustosza zostawiono przy wejściu, żeby każdy coś dostał. Księga Floom jest bardziej nieśmiała: słuchaj kartek między kolumnami.",
+        "opcje": [{ "tekst": "Posłucham.", "dalej": null }]
+      }
+    }
+  },
+  "nawa": {
+    "kto": "Nawa",
+    "start": "a",
+    "wezly": {
+      "a": {
+        "tekst": "Nazywam się tak jak ta sala. Pilnuję, żeby światło w Katedrze było proste.",
+        "opcje": [
+          { "tekst": "Proste światło?", "dalej": "b" },
+          { "tekst": "Do zobaczenia.", "dalej": null }
+        ]
+      },
+      "b": {
+        "tekst": "The Simple Light. Jedna świeca, która nie musi niczego udowadniać. Drzwi za tobą prowadzą do Komnaty Składnicy, tam światło jest kolorowe.",
+        "opcje": [{ "tekst": "Zajrzę tam.", "dalej": null }]
+      }
+    }
+  }
+}

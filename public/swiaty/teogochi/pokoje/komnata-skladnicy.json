@@ -1,0 +1,34 @@
+{
+  "format": "pokoj-1",
+  "id": "komnata-skladnicy",
+  "swiat": "teogochi",
+  "nazwa": "Komnata Składnicy",
+  "wersja": 1,
+  "wymiary": { "x": 14, "z": 12, "wys": 5 },
+  "wyglad": { "podloga": "#3a2f4a", "sciany": "#5b4a73", "sufit": "#231b30", "tlo": "#0d0a14", "mgla": 0 },
+  "start": { "x": 0, "z": 4.2, "obrot": 0 },
+  "swiatla": [
+    { "id": "poswiata", "rodzaj": "polkula", "kolor": "#e6d4ff", "moc": 0.9 },
+    { "id": "lampa-sceny", "rodzaj": "punkt", "kolor": "#ff9de2", "moc": 7, "poz": [0, 4.2, 0], "zasieg": 10 },
+    { "id": "lampa-polek", "rodzaj": "punkt", "kolor": "#9fd8ff", "moc": 6, "poz": [3, 3.6, -4], "zasieg": 9 },
+    { "id": "lampa-archiwum", "rodzaj": "punkt", "kolor": "#ffd08a", "moc": 5, "poz": [-4, 3.4, -3], "zasieg": 8 }
+  ],
+  "obiekty": [
+    { "id": "scena-tanca", "nazwa": "Scena tańca TeOgochi", "bryla": "skladnica:bryly/scena-tanca-teogochi-okragly-podest-z/model.glb", "poz": [0, 0, -0.5], "wysokosc": 2.6, "akcja": { "rodzaj": "opis", "tekst": "Okrągły podest z kolorowego szkła. Kiedy TeOgochi tańczą, każde pole świeci innym nastrojem." } },
+    { "id": "jadziunia", "nazwa": "Jadziunia", "bryla": "skladnica:bryly/jadziunia-archiwum/model.glb", "poz": [-4.3, 0, -3.2], "obrot": 35, "wysokosc": 1.7, "akcja": { "rodzaj": "dialog", "dialog": "jadziunia" } },
+    { "id": "lada-ekspozycji", "nazwa": "Lada ekspozycji", "ksztalt": "lada", "kolor": "#6a5a86", "poz": [3, 0, -5.4], "wysokosc": 1 },
+    { "id": "eterek", "nazwa": "Eterek", "bryla": "skladnica:bryly/mini-teogochi-eterek-fioletowy-polprz/model.glb", "poz": [1.8, 1, -5.4], "wysokosc": 0.7, "kolizja": false, "akcja": { "rodzaj": "opis", "tekst": "Eterek, półprzezroczysty jak fioletowa mgławica. W karcie Składnicy: bryła z Assety3D, czeka na swój świat." } },
+    { "id": "fungibulba", "nazwa": "Fungibulba", "bryla": "skladnica:bryly/mini-teogochi-fungibulba-ksztalt-grzy/model.glb", "poz": [3, 1, -5.4], "wysokosc": 0.6, "kolizja": false, "akcja": { "rodzaj": "opis", "tekst": "Fungibulba, grzybek, który uśmiecha się do każdego, kto patrzy na niego dłużej niż trzy sekundy." } },
+    { "id": "klockowaty", "nazwa": "Klockowaty stworek", "bryla": "skladnica:bryly/klockowaty-stworek-z-lakierowanego-mahon/model.glb", "poz": [4.2, 1, -5.4], "wysokosc": 0.7, "kolizja": false, "akcja": { "rodzaj": "opis", "tekst": "Stworek z lakierowanego mahoniu. Na piersi ma klawisze, ale nikt jeszcze nie odważył się zagrać." } },
+    { "id": "regal-l", "nazwa": "Regał", "ksztalt": "lada", "kolor": "#4a3d5e", "poz": [-6.4, 0, 1.5], "obrot": 90, "wysokosc": 1.6 },
+    { "id": "beczka-l", "nazwa": "Kosz na bryły", "ksztalt": "beczka", "kolor": "#7a6a96", "poz": [-6.2, 0, -1], "wysokosc": 0.9 },
+    { "id": "drzwi-nawa", "nazwa": "Drzwi do Zimowej Nawy", "ksztalt": "plyta", "kolor": "#2e2540", "poz": [-4, 0, 5.95], "obrot": 180, "wysokosc": 2.4, "akcja": { "rodzaj": "przejscie", "swiat": "katedra-000g", "pokoj": "zimowa-nawa" } },
+    { "id": "drzwi-karczma", "nazwa": "Drzwi do Karczmy Latarników", "ksztalt": "plyta", "kolor": "#4a3020", "poz": [4, 0, 5.95], "obrot": 180, "wysokosc": 2.4, "akcja": { "rodzaj": "przejscie", "swiat": "one-jo-puso", "pokoj": "karczma" } }
+  ],
+  "skarby": [
+    { "id": "nuta-sosu-krysztalowa", "nazwa": "Kryształowa Nuta Sosu", "bryla": "skladnica:bryly/nuta-sosu-krysztalowa-nuta-muzyczna-z-2/model.glb", "poz": [-5.8, 0.1, 4.6], "wysokosc": 0.5 },
+    { "id": "zagubiony-stworek", "nazwa": "Zagubiony stworek", "bryla": "skladnica:bryly/teogochi-maly-przyjazny-stworek-dusze/model.glb", "poz": [6.3, 0, 0.5], "wysokosc": 0.5, "ukryty": true, "podpowiedz": "Przy prawej ścianie ktoś cichutko mruczy, jakby się zgubił." }
+  ],
+  "muzyka": { "plik": "muzyka:Pomysł_na_nowy_projekt_jakim_mogą_sie_zająć_nasze_teogochi_1790533867288.mp3", "glosnosc": 0.35 },
+  "autor_zmiany": "klaudiusz"
+}

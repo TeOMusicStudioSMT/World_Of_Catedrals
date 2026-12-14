@@ -1,0 +1,257 @@
+/**
+ * 🧾 Manifest pokoju: jedyny kształt danych, który Stado Światów może zmieniać.
+ * Projekt: TeO_Genesis/docs/designs/swiaty-katedry.md.
+ *
+ * ⚠️ BLIŹNIAK: ta sama logika żyje w moście (TeO_Genesis/services/SwiatyKatedry.js → oczyscManifest).
+ * Test mostu (tests/swiaty-katedry.test.mjs) wczytuje TEN plik i porównuje oba na tych samych wejściach.
+ * Zmieniasz jedno, zmień drugie, bo test padnie.
+ *
+ * Zasady:
+ *  · tylko znane pola: nieznane pole to błąd, nie cicha strata (agent ma się dowiedzieć, że pisze obok),
+ *  · liczby poza zakresem to błąd, a nie przycinanie: zmiana Stada ma przejść albo odpaść z powodem,
+ *  · brakujące pola opcjonalne dostają wartości domyślne, a wynik jest kanoniczny (ta sama treść = ten sam JSON),
+ *  · wszystko, co stoi w pokoju, musi być w jego granicach.
+ */
+
+export const FORMAT = 'pokoj-1';
+export const LIMITY = {
+  bokMin: 2, bokMax: 60, wysMin: 2, wysMax: 30,
+  swiatel: 12, obiektow: 60, skarbow: 20, mocMax: 20, zasiegMax: 100,
+  nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000,
+} as const;
+export const KSZTALTY = ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'kolumna', 'kula', 'plyta'] as const;
+export const RODZAJE_SWIATLA = ['otoczenie', 'polkula', 'punkt', 'kierunkowe'] as const;
+export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie'] as const;
+
+export type Ksztalt = (typeof KSZTALTY)[number];
+export type RodzajSwiatla = (typeof RODZAJE_SWIATLA)[number];
+export type Wektor3 = [number, number, number];
+
+export interface Swiatlo { id: string; rodzaj: RodzajSwiatla; kolor: string; moc: number; poz: Wektor3 | null; zasieg: number | null }
+export type Akcja =
+  | { rodzaj: 'dialog'; dialog: string }
+  | { rodzaj: 'opis'; tekst: string }
+  | { rodzaj: 'przejscie'; pokoj: string; swiat: string | null };
+export interface Obiekt {
+  id: string; nazwa: string; bryla: string | null; ksztalt: Ksztalt | null; kolor: string | null;
+  poz: Wektor3; obrot: number; wysokosc: number; kolizja: boolean; akcja: Akcja | null;
+}
+export interface Skarb {
+  id: string; nazwa: string; bryla: string | null; ksztalt: Ksztalt | null; kolor: string | null;
+  poz: Wektor3; wysokosc: number; ukryty: boolean; podpowiedz: string;
+}
+export interface ManifestPokoju {
+  format: typeof FORMAT; id: string; swiat: string; nazwa: string; wersja: number;
+  wymiary: { x: number; z: number; wys: number };
+  wyglad: { podloga: string; sciany: string; sufit: string | null; tlo: string; mgla: number };
+  start: { x: number; z: number; obrot: number };
+  swiatla: Swiatlo[]; obiekty: Obiekt[]; skarby: Skarb[];
+  muzyka: { plik: string; glosnosc: number } | null;
+  autor_zmiany: string | null;
+}
+export type WynikManifestu = { ok: true; manifest: ManifestPokoju; bledy: [] } | { ok: false; manifest: null; bledy: string[] };
+
+const ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
+const KOLOR = /^#[0-9a-fA-F]{6}$/;
+/** Bryła ze Składnicy Katedry: skladnica:bryly/<id>/<plik>.glb (plik jak w Skladnica.bezpiecznaNazwaPliku). */
+export const BRYLA = /^skladnica:bryly\/[a-z0-9][a-z0-9-]{0,47}\/[A-Za-z0-9 _.()-]{1,100}\.glb$/;
+/** Utwór z biblioteki muzyki Katedry (_OtakOs_Muzyka, most: /music/…). */
+export const MUZYKA = /^muzyka:[^\\:*?"<>|]{1,300}\.(mp3|ogg|wav|m4a)$/i;
+
+const POLA = {
+  manifest: ['format', 'id', 'swiat', 'nazwa', 'wersja', 'wymiary', 'wyglad', 'start', 'swiatla', 'obiekty', 'skarby', 'muzyka', 'autor_zmiany'],
+  wymiary: ['x', 'z', 'wys'],
+  wyglad: ['podloga', 'sciany', 'sufit', 'tlo', 'mgla'],
+  start: ['x', 'z', 'obrot'],
+  swiatlo: ['id', 'rodzaj', 'kolor', 'moc', 'poz', 'zasieg'],
+  obiekt: ['id', 'nazwa', 'bryla', 'ksztalt', 'kolor', 'poz', 'obrot', 'wysokosc', 'kolizja', 'akcja'],
+  skarb: ['id', 'nazwa', 'bryla', 'ksztalt', 'kolor', 'poz', 'wysokosc', 'ukryty', 'podpowiedz'],
+  muzyka: ['plik', 'glosnosc'],
+  akcja: { dialog: ['rodzaj', 'dialog'], opis: ['rodzaj', 'tekst'], przejscie: ['rodzaj', 'pokoj', 'swiat'] },
+} as const;
+
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+const jestObiektem = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Czyści surowy manifest. Zwraca kanoniczny manifest albo listę błędów (najwyżej LIMITY.bledow). */
+export function oczyscManifest(surowy: unknown): WynikManifestu {
+  const bledy: string[] = [];
+  const blad = (gdzie: string, co: string) => { if (bledy.length < LIMITY.bledow) bledy.push(`${gdzie}: ${co}`); };
+
+  const pola = (o: Record<string, unknown>, dozwolone: readonly string[], gdzie: string) => {
+    for (const k of Object.keys(o)) if (!dozwolone.includes(k)) blad(gdzie, `nieznane pole „${k}”`);
+  };
+  const liczba = (v: unknown, gdzie: string, min: number, max: number, domyslna?: number): number => {
+    if (v === undefined && domyslna !== undefined) return domyslna;
+    if (typeof v !== 'number' || !Number.isFinite(v)) { blad(gdzie, 'ma być liczbą'); return min; }
+    if (v < min || v > max) { blad(gdzie, `poza zakresem ${min}…${max} (jest ${v})`); return min; }
+    return r3(v);
+  };
+  const tekst = (v: unknown, gdzie: string, max: number, domyslny?: string): string => {
+    if (v === undefined && domyslny !== undefined) return domyslny;
+    if (typeof v !== 'string') { blad(gdzie, 'ma być tekstem'); return ''; }
+    const t = v.trim();
+    if (t.length > max) { blad(gdzie, `za długi (${t.length} > ${max})`); return t.slice(0, max); }
+    return t;
+  };
+  const id = (v: unknown, gdzie: string): string => {
+    if (typeof v !== 'string' || !ID.test(v)) { blad(gdzie, 'id: a–z, 0–9 i „-”, do 48 znaków'); return ''; }
+    return v;
+  };
+  const kolor = (v: unknown, gdzie: string, pusty = false): string | null => {
+    if (pusty && (v === undefined || v === null)) return null;
+    if (typeof v !== 'string' || !KOLOR.test(v)) { blad(gdzie, 'kolor w zapisie #rrggbb'); return null; }
+    return v.toLowerCase();
+  };
+  const logiczna = (v: unknown, gdzie: string, domyslna: boolean): boolean => {
+    if (v === undefined) return domyslna;
+    if (typeof v !== 'boolean') { blad(gdzie, 'ma być true albo false'); return domyslna; }
+    return v;
+  };
+  const lista = (v: unknown, gdzie: string, max: number): unknown[] => {
+    if (v === undefined) return [];
+    if (!Array.isArray(v)) { blad(gdzie, 'ma być listą'); return []; }
+    if (v.length > max) { blad(gdzie, `najwyżej ${max} (jest ${v.length})`); return v.slice(0, max); }
+    return v;
+  };
+
+  if (!jestObiektem(surowy)) return { ok: false, manifest: null, bledy: ['manifest: ma być obiektem JSON'] };
+  const m = surowy;
+  pola(m, POLA.manifest, 'manifest');
+  if (m.format !== FORMAT) blad('format', `ma być „${FORMAT}”`);
+
+  // wymiary najpierw: od nich zależą granice wszystkiego innego
+  const czesc = (v: unknown, gdzie: string): Record<string, unknown> => {
+    if (jestObiektem(v)) return v;
+    blad(gdzie, 'brak albo nie obiekt');
+    return {};
+  };
+  const wy = czesc(m.wymiary, 'wymiary');
+  pola(wy, POLA.wymiary, 'wymiary');
+  const wymiary = {
+    x: liczba(wy.x, 'wymiary.x', LIMITY.bokMin, LIMITY.bokMax),
+    z: liczba(wy.z, 'wymiary.z', LIMITY.bokMin, LIMITY.bokMax),
+    wys: liczba(wy.wys, 'wymiary.wys', LIMITY.wysMin, LIMITY.wysMax),
+  };
+  const pX = wymiary.x / 2, pZ = wymiary.z / 2;
+  const wPokoju = (x: number, z: number, gdzie: string) => {
+    if (Math.abs(x) > pX || Math.abs(z) > pZ) blad(gdzie, `poza pokojem (x ${x}, z ${z}; pokój ±${pX} × ±${pZ})`);
+  };
+  const pozycja = (v: unknown, gdzie: string): Wektor3 => {
+    if (!Array.isArray(v) || v.length !== 3 || !v.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+      blad(gdzie, 'ma być [x, y, z]'); return [0, 0, 0];
+    }
+    const p: Wektor3 = [r3(v[0]), r3(v[1]), r3(v[2])];
+    wPokoju(p[0], p[2], gdzie);
+    if (p[1] < 0 || p[1] > wymiary.wys) blad(gdzie, `wysokość y poza 0…${wymiary.wys} (jest ${p[1]})`);
+    return p;
+  };
+  const ksztaltLubBryla = (o: Record<string, unknown>, gdzie: string) => {
+    const bryla = o.bryla === undefined || o.bryla === null ? null : o.bryla;
+    const ksztalt = o.ksztalt === undefined || o.ksztalt === null ? null : o.ksztalt;
+    if ((bryla === null) === (ksztalt === null)) blad(gdzie, 'podaj dokładnie jedno: „bryla” albo „ksztalt”');
+    if (bryla !== null && (typeof bryla !== 'string' || !BRYLA.test(bryla))) blad(`${gdzie}.bryla`, 'ma być skladnica:bryly/<id>/<plik>.glb');
+    if (ksztalt !== null && !(KSZTALTY as readonly unknown[]).includes(ksztalt)) blad(`${gdzie}.ksztalt`, `jeden z: ${KSZTALTY.join(', ')}`);
+    return { bryla: typeof bryla === 'string' ? bryla : null, ksztalt: (ksztalt as Ksztalt | null) ?? null };
+  };
+
+  const wg = czesc(m.wyglad, 'wyglad');
+  pola(wg, POLA.wyglad, 'wyglad');
+  const wyglad = {
+    podloga: kolor(wg.podloga, 'wyglad.podloga') ?? '#000000',
+    sciany: kolor(wg.sciany, 'wyglad.sciany') ?? '#000000',
+    sufit: kolor(wg.sufit, 'wyglad.sufit', true),
+    tlo: kolor(wg.tlo, 'wyglad.tlo') ?? '#000000',
+    mgla: liczba(wg.mgla, 'wyglad.mgla', 0, 1, 0),
+  };
+
+  const st = czesc(m.start, 'start');
+  pola(st, POLA.start, 'start');
+  const start = { x: liczba(st.x, 'start.x', -LIMITY.bokMax, LIMITY.bokMax), z: liczba(st.z, 'start.z', -LIMITY.bokMax, LIMITY.bokMax), obrot: liczba(st.obrot, 'start.obrot', -360, 360, 0) };
+  wPokoju(start.x, start.z, 'start');
+
+  const swiatla: Swiatlo[] = lista(m.swiatla, 'swiatla', LIMITY.swiatel).map((s, i) => {
+    const g = `swiatla[${i}]`;
+    if (!jestObiektem(s)) { blad(g, 'ma być obiektem'); return null; }
+    pola(s, POLA.swiatlo, g);
+    const rodzaj = (RODZAJE_SWIATLA as readonly unknown[]).includes(s.rodzaj) ? (s.rodzaj as RodzajSwiatla) : (blad(`${g}.rodzaj`, `jeden z: ${RODZAJE_SWIATLA.join(', ')}`), 'otoczenie' as RodzajSwiatla);
+    const potrzebujePoz = rodzaj === 'punkt' || rodzaj === 'kierunkowe';
+    if (!potrzebujePoz && s.poz !== undefined && s.poz !== null) blad(`${g}.poz`, `światło „${rodzaj}” nie ma pozycji`);
+    if (rodzaj !== 'punkt' && s.zasieg !== undefined && s.zasieg !== null) blad(`${g}.zasieg`, 'zasięg ma tylko światło „punkt”');
+    return {
+      id: id(s.id, `${g}.id`), rodzaj, kolor: kolor(s.kolor, `${g}.kolor`) ?? '#ffffff',
+      moc: liczba(s.moc, `${g}.moc`, 0, LIMITY.mocMax),
+      poz: potrzebujePoz ? pozycja(s.poz, `${g}.poz`) : null,
+      zasieg: rodzaj === 'punkt' ? liczba(s.zasieg, `${g}.zasieg`, 0, LIMITY.zasiegMax, 0) : null,
+    };
+  }).filter((s): s is Swiatlo => s !== null);
+
+  const akcja = (v: unknown, g: string): Akcja | null => {
+    if (v === undefined || v === null) return null;
+    if (!jestObiektem(v)) { blad(g, 'ma być obiektem'); return null; }
+    const rodzaj = v.rodzaj;
+    if (rodzaj === 'dialog') { pola(v, POLA.akcja.dialog, g); return { rodzaj, dialog: id(v.dialog, `${g}.dialog`) }; }
+    if (rodzaj === 'opis') { pola(v, POLA.akcja.opis, g); return { rodzaj, tekst: tekst(v.tekst, `${g}.tekst`, LIMITY.tekst) }; }
+    if (rodzaj === 'przejscie') {
+      pola(v, POLA.akcja.przejscie, g);
+      return { rodzaj, pokoj: id(v.pokoj, `${g}.pokoj`), swiat: v.swiat === undefined || v.swiat === null ? null : id(v.swiat, `${g}.swiat`) };
+    }
+    blad(`${g}.rodzaj`, `jeden z: ${RODZAJE_AKCJI.join(', ')}`);
+    return null;
+  };
+
+  const obiekty: Obiekt[] = lista(m.obiekty, 'obiekty', LIMITY.obiektow).map((o, i) => {
+    const g = `obiekty[${i}]`;
+    if (!jestObiektem(o)) { blad(g, 'ma być obiektem'); return null; }
+    pola(o, POLA.obiekt, g);
+    const kb = ksztaltLubBryla(o, g);
+    return {
+      id: id(o.id, `${g}.id`), nazwa: tekst(o.nazwa, `${g}.nazwa`, LIMITY.nazwa, ''), ...kb,
+      kolor: kolor(o.kolor, `${g}.kolor`, true), poz: pozycja(o.poz, `${g}.poz`),
+      obrot: liczba(o.obrot, `${g}.obrot`, -360, 360, 0), wysokosc: liczba(o.wysokosc, `${g}.wysokosc`, 0.05, wymiary.wys),
+      kolizja: logiczna(o.kolizja, `${g}.kolizja`, true), akcja: akcja(o.akcja, `${g}.akcja`),
+    };
+  }).filter((o): o is Obiekt => o !== null);
+
+  const skarby: Skarb[] = lista(m.skarby, 'skarby', LIMITY.skarbow).map((s, i) => {
+    const g = `skarby[${i}]`;
+    if (!jestObiektem(s)) { blad(g, 'ma być obiektem'); return null; }
+    pola(s, POLA.skarb, g);
+    const kb = ksztaltLubBryla(s, g);
+    const nazwa = tekst(s.nazwa, `${g}.nazwa`, LIMITY.nazwa);
+    if (!nazwa) blad(`${g}.nazwa`, 'skarb musi mieć nazwę');
+    return {
+      id: id(s.id, `${g}.id`), nazwa, ...kb, kolor: kolor(s.kolor, `${g}.kolor`, true),
+      poz: pozycja(s.poz, `${g}.poz`), wysokosc: liczba(s.wysokosc, `${g}.wysokosc`, 0.05, wymiary.wys),
+      ukryty: logiczna(s.ukryty, `${g}.ukryty`, false), podpowiedz: tekst(s.podpowiedz, `${g}.podpowiedz`, LIMITY.tekst, ''),
+    };
+  }).filter((s): s is Skarb => s !== null);
+
+  // id jednoznaczne: światła osobno, obiekty i skarby wspólnie (oba da się „dotknąć” w grze)
+  const powtorzone = (ids: string[], gdzie: string) => {
+    const widziane = new Set<string>();
+    for (const x of ids) { if (x && widziane.has(x)) blad(gdzie, `id „${x}” powtórzone`); widziane.add(x); }
+  };
+  powtorzone(swiatla.map((s) => s.id), 'swiatla');
+  powtorzone([...obiekty.map((o) => o.id), ...skarby.map((s) => s.id)], 'obiekty+skarby');
+
+  let muzyka: ManifestPokoju['muzyka'] = null;
+  if (m.muzyka !== undefined && m.muzyka !== null) {
+    if (!jestObiektem(m.muzyka)) blad('muzyka', 'ma być obiektem albo null');
+    else {
+      pola(m.muzyka, POLA.muzyka, 'muzyka');
+      const plik = typeof m.muzyka.plik === 'string' ? m.muzyka.plik : '';
+      if (!MUZYKA.test(plik) || plik.includes('..')) blad('muzyka.plik', 'ma być muzyka:<ścieżka w bibliotece muzyki>.mp3|ogg|wav|m4a, bez „..”');
+      muzyka = { plik, glosnosc: liczba(m.muzyka.glosnosc, 'muzyka.glosnosc', 0, 1, 0.5) };
+    }
+  }
+
+  const manifest: ManifestPokoju = {
+    format: FORMAT, id: id(m.id, 'id'), swiat: id(m.swiat, 'swiat'), nazwa: tekst(m.nazwa, 'nazwa', LIMITY.nazwa),
+    wersja: Number.isInteger(m.wersja) ? liczba(m.wersja, 'wersja', 1, LIMITY.wersjaMax) : (blad('wersja', 'liczba całkowita od 1'), 1),
+    wymiary, wyglad, start, swiatla, obiekty, skarby, muzyka,
+    autor_zmiany: m.autor_zmiany === undefined || m.autor_zmiany === null ? null : tekst(m.autor_zmiany, 'autor_zmiany', LIMITY.nazwa),
+  };
+  if (!manifest.nazwa && !bledy.some((b) => b.startsWith('nazwa'))) blad('nazwa', 'pokój musi mieć nazwę');
+  return bledy.length ? { ok: false, manifest: null, bledy } : { ok: true, manifest, bledy: [] };
+}
