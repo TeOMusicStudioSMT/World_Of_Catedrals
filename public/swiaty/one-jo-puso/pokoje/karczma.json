@@ -3,7 +3,7 @@
   "id": "karczma",
   "swiat": "one-jo-puso",
   "nazwa": "Karczma Latarników",
-  "wersja": 5,
+  "wersja": 8,
   "wymiary": {
     "x": 12,
     "z": 9,
@@ -82,7 +82,23 @@
       "obrot": 0,
       "wysokosc": 1.1,
       "kolizja": true,
-      "akcja": null
+      "akcja": {
+        "rodzaj": "zagadka",
+        "pytanie": "Pod ladą jest szuflada z kłódką o dwóch bębenkach cyfr. Jaki szyfr ją otwiera?",
+        "odpowiedzi": [
+          "34",
+          "3 4",
+          "3-4"
+        ],
+        "podpowiedz": "Pierwszą cyfrę zna mapa na stole kapitana, drugą — burta modelu statku.",
+        "po": "Kłódka puszcza. W szufladzie leży ciężki mosiężny klucz z wyrytą kotwicą.",
+        "wymaga": [
+          "slad-mapy",
+          "slad-burty"
+        ],
+        "zamkniete": "Szuflada pod ladą zamknięta na kłódkę szyfrową. Rozejrzyj się: stół kapitana i model statku coś skrywają.",
+        "daje": "klucz-pokladu"
+      }
     },
     {
       "id": "wiesio",
@@ -136,7 +152,13 @@
       "obrot": 90,
       "wysokosc": 0.8,
       "kolizja": true,
-      "akcja": null
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Mapa Zatoki Latarników",
+        "tekst": "Na mapie ktoś zakreślił zatokę i dorysował przy niej latarnie: jedną przy wejściu, dwie na cyplu.\nPod spodem dopisek ręką kapitana: „Pierwsza cyfra kłódki — tyle, ile latarni”.",
+        "obraz": null,
+        "daje": "slad-mapy"
+      }
     },
     {
       "id": "lawa-kapitana",
@@ -185,8 +207,11 @@
       "wysokosc": 0.6,
       "kolizja": false,
       "akcja": {
-        "rodzaj": "opis",
-        "tekst": "Model Statku Latarni. Ktoś wyrył na burcie: „Nie wygrywamy bitew. Sprawiamy, że przestają istnieć”."
+        "rodzaj": "wskazowka",
+        "tytul": "Burta Statku Latarni",
+        "tekst": "Ktoś wyrył na burcie: „Nie wygrywamy bitew. Sprawiamy, że przestają istnieć”.\nPrzy rufie cztery równe nacięcia, jedno pod drugim, a obok nożem: „druga cyfra”.",
+        "obraz": null,
+        "daje": "slad-burty"
       }
     },
     {
@@ -285,7 +310,11 @@
       "kolizja": true,
       "akcja": {
         "rodzaj": "opis",
-        "tekst": "Drzwi na Pokład. Pokład jeszcze się buduje: wróci w kroku 3 Etapu 1."
+        "tekst": "Klucz z kotwicą pasuje i kłódka spada. Za drzwiami szumi morze — ale Pokład jeszcze się buduje: to następny pokój łańcucha.",
+        "wymaga": [
+          "klucz-pokladu"
+        ],
+        "zamkniete": "Drzwi na Pokład zamknięte na mosiężną kłódkę z wyrytą kotwicą."
       }
     }
   ],
@@ -325,5 +354,5 @@
     "plik": "muzyka:OtakOS RADIO Album's/2Solar Puso/6. Lounge 144/6. Lounge 144.wav",
     "glosnosc": 0.35
   },
-  "autor_zmiany": "klaudiusz: Suweren odrzucil propozycje Palety s-58e01fd7"
+  "autor_zmiany": "klaudiusz: lancuch escape v1 (szkic)"
 }
