@@ -11,6 +11,10 @@
  *  · liczby poza zakresem to błąd, a nie przycinanie: zmiana Stada ma przejść albo odpaść z powodem,
  *  · brakujące pola opcjonalne dostają wartości domyślne, a wynik jest kanoniczny (ta sama treść = ten sam JSON),
  *  · wszystko, co stoi w pokoju, musi być w jego granicach.
+ *
+ * 🗝️ Escape room (§3): akcja może `wymaga` flag (zamknięte, dopóki ich nie ma — wtedy `zamkniete` mówi dlaczego) i `daje`
+ * flagę (wskazówka obejrzana, zagadka rozwiązana, rozmowa, skarb podniesiony). Flagi żyją w świecie, nie w pokoju.
+ * Pola puste znikają z wyniku — stare pokoje bez zagadek mają TEN SAM kanoniczny JSON co przed zmianą.
  */
 
 export const FORMAT = 'pokoj-1';
@@ -18,27 +22,33 @@ export const LIMITY = {
   bokMin: 2, bokMax: 60, wysMin: 2, wysMax: 30,
   swiatel: 12, obiektow: 60, skarbow: 20, mocMax: 20, zasiegMax: 100,
   nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000,
+  wymaga: 6, odpowiedzi: 5, odpowiedz: 60,
 } as const;
 export const KSZTALTY = ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'kolumna', 'kula', 'plyta'] as const;
 export const RODZAJE_SWIATLA = ['otoczenie', 'polkula', 'punkt', 'kierunkowe'] as const;
-export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie'] as const;
+export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka'] as const;
 
 export type Ksztalt = (typeof KSZTALTY)[number];
 export type RodzajSwiatla = (typeof RODZAJE_SWIATLA)[number];
 export type Wektor3 = [number, number, number];
 
 export interface Swiatlo { id: string; rodzaj: RodzajSwiatla; kolor: string; moc: number; poz: Wektor3 | null; zasieg: number | null }
-export type Akcja =
+/** Warunki wspólne dla każdej akcji (puste = nie ma ich w manifeście). */
+export interface Warunki { wymaga?: string[]; zamkniete?: string; daje?: string }
+export type Akcja = Warunki & (
   | { rodzaj: 'dialog'; dialog: string }
   | { rodzaj: 'opis'; tekst: string }
-  | { rodzaj: 'przejscie'; pokoj: string; swiat: string | null };
+  | { rodzaj: 'przejscie'; pokoj: string; swiat: string | null }
+  | { rodzaj: 'wskazowka'; tytul: string; tekst: string; obraz: string | null }
+  | { rodzaj: 'zagadka'; pytanie: string; odpowiedzi: string[]; podpowiedz: string; po: string }
+);
 export interface Obiekt {
   id: string; nazwa: string; bryla: string | null; ksztalt: Ksztalt | null; kolor: string | null;
   poz: Wektor3; obrot: number; wysokosc: number; kolizja: boolean; akcja: Akcja | null;
 }
 export interface Skarb {
   id: string; nazwa: string; bryla: string | null; ksztalt: Ksztalt | null; kolor: string | null;
-  poz: Wektor3; wysokosc: number; ukryty: boolean; podpowiedz: string;
+  poz: Wektor3; wysokosc: number; ukryty: boolean; podpowiedz: string; daje?: string;
 }
 export interface ManifestPokoju {
   format: typeof FORMAT; id: string; swiat: string; nazwa: string; wersja: number;
@@ -57,6 +67,10 @@ const KOLOR = /^#[0-9a-fA-F]{6}$/;
 export const BRYLA = /^skladnica:bryly\/[a-z0-9][a-z0-9-]{0,47}\/[A-Za-z0-9 _.()-]{1,100}\.glb$/;
 /** Utwór z biblioteki muzyki Katedry (_OtakOs_Muzyka, most: /music/…). */
 export const MUZYKA = /^muzyka:[^\\:*?"<>|]{1,300}\.(mp3|ogg|wav|m4a)$/i;
+/** Obraz wskazówki z katalogu świata: public/swiaty/<świat>/obrazy/<plik>. */
+export const OBRAZ = /^obrazy\/[a-z0-9][a-z0-9-]{0,47}\.(png|jpg|jpeg|webp)$/;
+/** Odpowiedź porównywana bez wielkich liter, polskich znaków i odstępów na brzegach (gra i most liczą tak samo). */
+export const naOdpowiedz = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'l').toLowerCase().replace(/\s+/g, ' ').trim();
 
 const POLA = {
   manifest: ['format', 'id', 'swiat', 'nazwa', 'wersja', 'wymiary', 'wyglad', 'start', 'swiatla', 'obiekty', 'skarby', 'muzyka', 'autor_zmiany'],
@@ -65,9 +79,14 @@ const POLA = {
   start: ['x', 'z', 'obrot'],
   swiatlo: ['id', 'rodzaj', 'kolor', 'moc', 'poz', 'zasieg'],
   obiekt: ['id', 'nazwa', 'bryla', 'ksztalt', 'kolor', 'poz', 'obrot', 'wysokosc', 'kolizja', 'akcja'],
-  skarb: ['id', 'nazwa', 'bryla', 'ksztalt', 'kolor', 'poz', 'wysokosc', 'ukryty', 'podpowiedz'],
+  skarb: ['id', 'nazwa', 'bryla', 'ksztalt', 'kolor', 'poz', 'wysokosc', 'ukryty', 'podpowiedz', 'daje'],
   muzyka: ['plik', 'glosnosc'],
-  akcja: { dialog: ['rodzaj', 'dialog'], opis: ['rodzaj', 'tekst'], przejscie: ['rodzaj', 'pokoj', 'swiat'] },
+  akcja: {
+    dialog: ['rodzaj', 'dialog', 'wymaga', 'zamkniete', 'daje'], opis: ['rodzaj', 'tekst', 'wymaga', 'zamkniete', 'daje'],
+    przejscie: ['rodzaj', 'pokoj', 'swiat', 'wymaga', 'zamkniete'],
+    wskazowka: ['rodzaj', 'tytul', 'tekst', 'obraz', 'wymaga', 'zamkniete', 'daje'],
+    zagadka: ['rodzaj', 'pytanie', 'odpowiedzi', 'podpowiedz', 'po', 'wymaga', 'zamkniete', 'daje'],
+  },
 } as const;
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -186,15 +205,52 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
     };
   }).filter((s): s is Swiatlo => s !== null);
 
+  /** `daje` (jedna flaga) — puste znika. */
+  const daje = (v: unknown, g: string): { daje?: string } => (v === undefined || v === null ? {} : { daje: id(v, g) });
+  /** `wymaga` (flagi, bez powtórzeń) i `zamkniete` (co gracz usłyszy przy zamkniętym) — puste znikają. */
+  const warunki = (v: Record<string, unknown>, g: string): Warunki => {
+    const w: Warunki = {};
+    if (v.wymaga !== undefined && v.wymaga !== null) {
+      const l = lista(v.wymaga, `${g}.wymaga`, LIMITY.wymaga).map((f, i) => id(f, `${g}.wymaga[${i}]`));
+      if (new Set(l).size !== l.length) blad(`${g}.wymaga`, 'flaga powtórzona');
+      if (l.length) w.wymaga = l;
+    }
+    if (v.zamkniete !== undefined && v.zamkniete !== null) {
+      const t = tekst(v.zamkniete, `${g}.zamkniete`, LIMITY.tekst);
+      if (t) w.zamkniete = t;
+      if (!w.wymaga) blad(`${g}.zamkniete`, 'tekst zamknięcia bez „wymaga” nigdy się nie pokaże');
+    }
+    return w;
+  };
   const akcja = (v: unknown, g: string): Akcja | null => {
     if (v === undefined || v === null) return null;
     if (!jestObiektem(v)) { blad(g, 'ma być obiektem'); return null; }
     const rodzaj = v.rodzaj;
-    if (rodzaj === 'dialog') { pola(v, POLA.akcja.dialog, g); return { rodzaj, dialog: id(v.dialog, `${g}.dialog`) }; }
-    if (rodzaj === 'opis') { pola(v, POLA.akcja.opis, g); return { rodzaj, tekst: tekst(v.tekst, `${g}.tekst`, LIMITY.tekst) }; }
+    const wspolne = () => ({ ...warunki(v, g), ...daje(v.daje, `${g}.daje`) });
+    if (rodzaj === 'dialog') { pola(v, POLA.akcja.dialog, g); return { rodzaj, dialog: id(v.dialog, `${g}.dialog`), ...wspolne() }; }
+    if (rodzaj === 'opis') { pola(v, POLA.akcja.opis, g); return { rodzaj, tekst: tekst(v.tekst, `${g}.tekst`, LIMITY.tekst), ...wspolne() }; }
     if (rodzaj === 'przejscie') {
       pola(v, POLA.akcja.przejscie, g);
-      return { rodzaj, pokoj: id(v.pokoj, `${g}.pokoj`), swiat: v.swiat === undefined || v.swiat === null ? null : id(v.swiat, `${g}.swiat`) };
+      return { rodzaj, pokoj: id(v.pokoj, `${g}.pokoj`), swiat: v.swiat === undefined || v.swiat === null ? null : id(v.swiat, `${g}.swiat`), ...warunki(v, g) };
+    }
+    if (rodzaj === 'wskazowka') {
+      pola(v, POLA.akcja.wskazowka, g);
+      const obraz = v.obraz === undefined || v.obraz === null ? null : v.obraz;
+      if (obraz !== null && (typeof obraz !== 'string' || !OBRAZ.test(obraz))) blad(`${g}.obraz`, 'ma być obrazy/<nazwa>.png|jpg|webp (katalog świata)');
+      const t = tekst(v.tekst, `${g}.tekst`, LIMITY.tekst);
+      if (!t) blad(`${g}.tekst`, 'wskazówka musi mieć tekst');
+      return { rodzaj, tytul: tekst(v.tytul, `${g}.tytul`, LIMITY.nazwa, ''), tekst: t, obraz: typeof obraz === 'string' ? obraz : null, ...wspolne() };
+    }
+    if (rodzaj === 'zagadka') {
+      pola(v, POLA.akcja.zagadka, g);
+      const pytanie = tekst(v.pytanie, `${g}.pytanie`, LIMITY.tekst);
+      if (!pytanie) blad(`${g}.pytanie`, 'zagadka musi mieć pytanie');
+      if (!Array.isArray(v.odpowiedzi) || !v.odpowiedzi.length) blad(`${g}.odpowiedzi`, 'lista z co najmniej jedną odpowiedzią');
+      const odp = Array.isArray(v.odpowiedzi) ? lista(v.odpowiedzi, `${g}.odpowiedzi`, LIMITY.odpowiedzi).map((o, i) => tekst(o, `${g}.odpowiedzi[${i}]`, LIMITY.odpowiedz)) : [];
+      if (odp.some((o) => !naOdpowiedz(o))) blad(`${g}.odpowiedzi`, 'pusta odpowiedź');
+      const w = wspolne();
+      if (!w.daje) blad(`${g}.daje`, 'zagadka musi coś dawać (flagę), inaczej nic nie otwiera');
+      return { rodzaj, pytanie, odpowiedzi: odp, podpowiedz: tekst(v.podpowiedz, `${g}.podpowiedz`, LIMITY.tekst, ''), po: tekst(v.po, `${g}.po`, LIMITY.tekst, ''), ...w };
     }
     blad(`${g}.rodzaj`, `jeden z: ${RODZAJE_AKCJI.join(', ')}`);
     return null;
@@ -224,6 +280,7 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
       id: id(s.id, `${g}.id`), nazwa, ...kb, kolor: kolor(s.kolor, `${g}.kolor`, true),
       poz: pozycja(s.poz, `${g}.poz`), wysokosc: liczba(s.wysokosc, `${g}.wysokosc`, 0.05, wymiary.wys),
       ukryty: logiczna(s.ukryty, `${g}.ukryty`, false), podpowiedz: tekst(s.podpowiedz, `${g}.podpowiedz`, LIMITY.tekst, ''),
+      ...daje(s.daje, `${g}.daje`),
     };
   }).filter((s): s is Skarb => s !== null);
 

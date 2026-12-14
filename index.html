@@ -28,6 +28,23 @@
       #blad h2 { margin: 0 0 8px; font-size: 16px; color: #ff8f7a; }
       #blad li { font-size: 13px; line-height: 1.5; font-family: ui-monospace, monospace; }
       #dialog:not([hidden]) ~ #pomoc { display: none; }
+      #karta { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto;
+        padding: 16px 18px 18px; border-color: rgba(255, 194, 120, .55); box-shadow: 0 12px 40px rgba(0, 0, 0, .6); }
+      #karta b { display: block; margin-bottom: 8px; color: #ffc27a; font-size: 16px; }
+      #karta p { margin: 0 0 12px; font-size: 14.5px; line-height: 1.55; white-space: pre-line; }
+      #karta img { display: block; width: 100%; max-height: 52vh; object-fit: contain; margin: 0 0 12px; border-radius: 6px; background: #1a120c; }
+      #karta .odpowiedz { display: flex; gap: 8px; margin-bottom: 8px; }
+      #karta input { flex: 1; padding: 8px 10px; border-radius: 8px; font: inherit; color: #f1e8da; background: rgba(0, 0, 0, .45); border: 1px solid rgba(255, 194, 120, .4); }
+      #karta button { padding: 8px 12px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13.5px; color: #f1e8da; background: rgba(90, 56, 24, .85); border: 1px solid rgba(255, 194, 120, .5); }
+      #karta button.drugi { margin: 4px 8px 0 0; background: rgba(40, 26, 14, .7); border-color: rgba(255, 194, 120, .25); }
+      #karta .wynik:empty { display: none; }
+      #karta .zle { color: #ff8f7a; }
+      #karta .dobrze { color: #9be29b; }
+      #karta .podp { color: #ffd27a; font-style: italic; }
+      #karta .urwane { color: #ff8f7a; }
+      #odnowa { position: fixed; right: 12px; bottom: 12px; padding: 6px 10px; font: inherit; font-size: 11px; cursor: pointer; color: #f1e8da; opacity: .7; }
+      #odnowa:hover { opacity: 1; }
+      #karta:not([hidden]) ~ #pomoc { display: none; }
       [hidden] { display: none !important; }
     </style>
   </head>
@@ -38,8 +55,10 @@
     <div id="komunikat" class="panel" hidden></div>
     <div id="podpowiedz" class="panel" hidden></div>
     <div id="dialog" class="panel" hidden></div>
+    <div id="karta" class="panel" hidden></div>
     <div id="blad" class="panel" hidden></div>
     <div id="pomoc" class="panel">WASD / klik: ruch · Shift: bieg · przeciągnij: obrót · kółko: przybliż · E: akcja · M: muzyka</div>
+    <button id="odnowa" class="panel" type="button" title="Zapomnij odkrycia i skarby tego świata">↺ Od nowa</button>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

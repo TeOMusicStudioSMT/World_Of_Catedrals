@@ -14,11 +14,19 @@ export function odlegloscDoBryly(p: THREE.Vector3, b: THREE.Box3): number {
   return Math.hypot(dx, dz);
 }
 
-export function czasownik(el: ElementPokoju): string {
+/** Co zrobi [E]. `flagi` = odkrycia gracza: zamknięte dostaje 🔒, rozwiązana zagadka staje się „Obejrzyj”. */
+export function czasownik(el: ElementPokoju, flagi?: { spelnia(w?: string[]): boolean; ma(f: string): boolean }): string {
   if (el.rodzaj === 'skarb') return 'Zabierz';
   const a = (el.def as Obiekt).akcja;
   if (!a) return '';
-  return a.rodzaj === 'dialog' ? 'Porozmawiaj:' : a.rodzaj === 'opis' ? 'Obejrzyj:' : 'Przejdź:';
+  if (flagi && !flagi.spelnia(a.wymaga)) return '🔒';
+  switch (a.rodzaj) {
+    case 'dialog': return 'Porozmawiaj:';
+    case 'opis': return 'Obejrzyj:';
+    case 'wskazowka': return 'Przeczytaj:';
+    case 'zagadka': return flagi && a.daje && flagi.ma(a.daje) ? 'Obejrzyj:' : 'Rozwiąż:';
+    default: return 'Przejdź:';
+  }
 }
 
 /** Czy z elementem da się coś zrobić (skarb: odsłonięty i niezebrany). */

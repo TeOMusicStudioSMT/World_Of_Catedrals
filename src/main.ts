@@ -10,6 +10,8 @@ import { utworzSkarbiec } from './silnik/skarby.ts';
 import { utworzOknoDialogu, type Dialogi } from './silnik/dialogi.ts';
 import { utworzMuzyke } from './silnik/muzyka.ts';
 import { adresDanych, adresMuzyki } from './silnik/adresy.ts';
+import { utworzFlagi, zacznijOdNowa } from './silnik/flagi.ts';
+import { utworzKarte } from './silnik/karta.ts';
 
 interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[] }
 
@@ -102,13 +104,24 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const pokoj = zbudujPokoj(scena, m);
   if (KADR) {
     scena.fog = null;   // Zimowa Nawa ma mgłę — z kamery nad pokojem zostałaby szara plama
-    for (const id of ['hud', 'szept', 'komunikat', 'podpowiedz', 'dialog', 'pomoc']) $(id).style.display = 'none';
+    for (const id of ['hud', 'szept', 'komunikat', 'podpowiedz', 'dialog', 'pomoc', 'odnowa']) $(id).style.display = 'none';
   }
   const gracz = utworzGracza(scena, m.start.x, m.start.z, m.start.obrot);
   const kam: Kamera = { yaw: THREE.MathUtils.degToRad(m.start.obrot), pitch: 0.62, dystans: 6.5 };
   const skarbiec = utworzSkarbiec(m.swiat, m.id, pokoj.elementy);
   const muzyka = utworzMuzyke(m.muzyka && PROBA === null ? adresMuzyki(m.muzyka.plik) : null, m.muzyka?.glosnosc ?? 0);
   const okno = utworzOknoDialogu($('dialog'), dialogi, () => {});
+  // 🗝️ escape room: odkrycia świata (próba Stada zaczyna bez nich i nic nie zapisuje — patrzy na pokój „od wejścia”)
+  const flagi = PROBA === null ? utworzFlagi(m.swiat) : { ma: () => false, spelnia: (w?: string[]) => !(w ?? []).length, daj: () => false, lista: () => [] };
+  const karta = utworzKarte($('karta'));
+  const zagadkowy = m.obiekty.some((o) => o.akcja?.wymaga || o.akcja?.daje) || m.skarby.some((s) => s.daje);
+  $('odnowa').hidden = !zagadkowy && !flagi.lista().length;
+  $('odnowa').addEventListener('click', () => {
+    if (!confirm(`Zacząć ${swiat.nazwa} od nowa? Zapomnę odkrycia i zebrane skarby tego świata.`)) return;
+    zacznijOdNowa(m.swiat);
+    location.reload();
+  });
+  const zajete = () => !!okno.otwarty() || !!karta.otwarta();
   const elementPoNazwie = new Map<string, ElementPokoju>();
   for (const el of pokoj.elementy.values()) elementPoNazwie.set(el.grupa.name, el);
 
@@ -127,12 +140,16 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     if (!interaktywny(el, skarbiec.zebrane)) return;
     if (el.rodzaj === 'skarb') {
       skarbiec.zbierz(el);
+      flagi.daj((el.def as { daje?: string }).daje);
       komunikat(`💎 Zebrano: ${el.def.nazwa}`);
       return;
     }
     const a = (el.def as Obiekt).akcja!;
-    if (a.rodzaj === 'dialog') okno.otworz(a.dialog);
-    else if (a.rodzaj === 'opis') komunikat(a.tekst, 7000);
+    if (!flagi.spelnia(a.wymaga)) { komunikat(`🔒 ${a.zamkniete ?? 'Zamknięte. Czegoś jeszcze brakuje.'}`, 6000); return; }
+    if (a.rodzaj === 'dialog') { okno.otworz(a.dialog); flagi.daj(a.daje); }
+    else if (a.rodzaj === 'opis') { komunikat(a.tekst, 7000); flagi.daj(a.daje); }
+    else if (a.rodzaj === 'wskazowka') { karta.wskazowka(el.id, a, a.obraz ? adresDanych(m.swiat, a.obraz) : null); flagi.daj(a.daje); }
+    else if (a.rodzaj === 'zagadka') karta.zagadka(el.id, a, !!a.daje && flagi.ma(a.daje), () => flagi.daj(a.daje));
     else {
       const q = new URLSearchParams(location.search);
       q.set('swiat', a.swiat ?? m.swiat);
@@ -145,7 +162,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const klawisze = new Set<string>();
   let oczekujaca: ElementPokoju | null = null;
   addEventListener('keydown', (e) => {
-    if (okno.otwarty() || KADR) return;
+    if (zajete() || KADR) return;
     klawisze.add(e.code);
     if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') {
       const el = najblizszy(gracz.grupa.position, pokoj.elementy.values(), skarbiec.zebrane);
@@ -157,6 +174,16 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   addEventListener('keyup', (e) => klawisze.delete(e.code));
   addEventListener('blur', () => klawisze.clear());
 
+  /** Podejdź do krawędzi bryły od strony gracza i zadziałaj, gdy będzie w zasięgu (klik na rzecz). */
+  const podejdz = (el: ElementPokoju) => {
+    const g = gracz.grupa.position;
+    const bx = THREE.MathUtils.clamp(g.x, el.aabb.min.x, el.aabb.max.x), bz = THREE.MathUtils.clamp(g.z, el.aabb.min.z, el.aabb.max.z);
+    const kier = new THREE.Vector3(g.x - bx, 0, g.z - bz);
+    if (kier.lengthSq() < 1e-6) kier.set(0, 0, 1);
+    kier.normalize().multiplyScalar(PROMIEN + 0.25);
+    gracz.cel = new THREE.Vector3(bx + kier.x, 0, bz + kier.z);
+    oczekujaca = el;
+  };
   const promien = new THREE.Raycaster();
   let przeciaganie: { x: number; y: number; yaw: number; pitch: number; ruszone: boolean } | null = null;
   renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -175,7 +202,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   addEventListener('pointerup', (e) => {
     const p = przeciaganie;
     przeciaganie = null;
-    if (!p || p.ruszone || okno.otwarty() || e.target !== renderer.domElement) return;
+    if (!p || p.ruszone || zajete() || e.target !== renderer.domElement) return;
     const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     promien.setFromCamera(ndc, kamera);
     // najpierw rzeczy, z którymi da się coś zrobić
@@ -183,17 +210,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       let o: THREE.Object3D | null = traf.object;
       while (o && !elementPoNazwie.has(o.name)) o = o.parent;
       const el = o ? elementPoNazwie.get(o.name)! : null;
-      if (el && interaktywny(el, skarbiec.zebrane)) {
-        // podejdź do krawędzi bryły od strony gracza
-        const g = gracz.grupa.position;
-        const bx = THREE.MathUtils.clamp(g.x, el.aabb.min.x, el.aabb.max.x), bz = THREE.MathUtils.clamp(g.z, el.aabb.min.z, el.aabb.max.z);
-        const kier = new THREE.Vector3(g.x - bx, 0, g.z - bz);
-        if (kier.lengthSq() < 1e-6) kier.set(0, 0, 1);
-        kier.normalize().multiplyScalar(PROMIEN + 0.25);
-        gracz.cel = new THREE.Vector3(bx + kier.x, 0, bz + kier.z);
-        oczekujaca = el;
-        return;
-      }
+      if (el && interaktywny(el, skarbiec.zebrane)) { podejdz(el); return; }
       if (el) break;   // trafiona bryła bez akcji zasłania podłogę
     }
     const naPodlodze = promien.intersectObject(pokoj.podloga)[0];
@@ -229,7 +246,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const klatka = (dtTestu?: number) => {
     const dt = dtTestu ?? Math.min(zegar.getDelta(), 0.05);
     const czas = dtTestu === undefined ? zegar.elapsedTime : (czasTestu += dtTestu);
-    const wolny = !okno.otwarty() && !KADR;
+    const wolny = !zajete() && !KADR;
     const przod = wolny ? (+(klawisze.has('KeyW') || klawisze.has('ArrowUp')) - +(klawisze.has('KeyS') || klawisze.has('ArrowDown'))) : 0;
     const bok = wolny ? (+(klawisze.has('KeyD') || klawisze.has('ArrowRight')) - +(klawisze.has('KeyA') || klawisze.has('ArrowLeft'))) : 0;
     if (przod || bok) oczekujaca = null;
@@ -248,6 +265,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     const zebrane = skarbiec.zebrane.size;
     const b = stanBryl();
     $('hud').textContent = `${swiat.nazwa} · ${m.nazwa} (v${m.wersja})\n💎 Skarby: ${zebrane}/${wszystkieSkarby}` +
+      (zagadkowy || flagi.lista().length ? `\n🗝️ Odkrycia: ${flagi.lista().length}` : '') +
       (b.gotowe < b.wszystkie ? `\n🗿 Bryły: ${b.gotowe}/${b.wszystkie}${b.bledy.length ? ` (${b.bledy.length} błąd)` : ''}` : '') +
       `\n${OPIS_MUZYKI[muzyka.stan()]}`;
     const szeptEl = $('szept');
@@ -255,18 +273,25 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     if (szept) szeptEl.textContent = `„${szept}”`;
     const podp = $('podpowiedz');
     podp.hidden = !blisko;
-    if (blisko) podp.textContent = `[E] ${czasownik(blisko)} ${blisko.def.nazwa || blisko.id}`;
+    if (blisko) podp.textContent = `[E] ${czasownik(blisko, flagi)} ${blisko.def.nazwa || blisko.id}`;
     if (komunikatDo && performance.now() > komunikatDo) { $('komunikat').hidden = true; komunikatDo = 0; window.__gra.komunikat = null; }
 
     Object.assign(window.__gra, {
       stan: 'gra', swiat: m.swiat, pokoj: m.id, wersja: m.wersja,
       x: +gracz.grupa.position.x.toFixed(3), z: +gracz.grupa.position.z.toFixed(3), predkosc: +v.toFixed(2),
       blisko: blisko?.id ?? null, dialog: okno.otwarty(), skarby: { zebrane, wszystkie: wszystkieSkarby },
-      bryly: b, muzyka: muzyka.stan(), zasieg: ZASIEG,
+      bryly: b, muzyka: muzyka.stan(), zasieg: ZASIEG, flagi: flagi.lista(), karta: karta.otwarta(),
     });
   };
   renderer.setAnimationLoop(() => klatka());
   // ?test: testy (i ukryty panel przeglądarki, w którym pętla animacji stoi) kręcą grą klatka po klatce
+  if (parametry.has('test')) {
+    window.__gra.odpowiedz = (t: string) => karta.odpowiedz(t);
+    // ta sama droga co klik na rzecz: podejście, a w zasięgu — akcja
+    window.__gra.podejdz = (id: string) => { const el = pokoj.elementy.get(id); if (!el || zajete()) return false; podejdz(el); return true; };
+    window.__gra.zamknijKarte = () => karta.zamknij();
+    window.__gra.idzNa = (x: number, z: number) => { oczekujaca = null; gracz.cel = new THREE.Vector3(x, 0, z); };
+  }
   if (parametry.has('test')) window.__klatki = (n: number, dt = 1 / 30) => { for (let i = 0; i < n; i++) klatka(dt); return { x: window.__gra.x, z: window.__gra.z }; };
 }
 
