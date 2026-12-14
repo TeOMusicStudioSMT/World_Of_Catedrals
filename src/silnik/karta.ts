@@ -7,14 +7,20 @@ import { naOdpowiedz, type Akcja } from './manifest.ts';
 
 type Wskazowka = Extract<Akcja, { rodzaj: 'wskazowka' }>;
 type Zagadka = Extract<Akcja, { rodzaj: 'zagadka' }>;
+type Kurs = Extract<Akcja, { rodzaj: 'kurs' }>;
+export interface WynikKursu { dobrze: boolean; trafione: number }
 
 export interface Karta {
   /** `plansza` = obraz to plansza tablicy, która już niesie tytuł i tekst: karta szersza, bez powtórzenia tekstu. */
   wskazowka(id: string, a: Wskazowka, adresObrazu: string | null, plansza?: boolean): void;
   /** `rozwiazana` = pokaż od razu rozwiązanie (`po`); `poRozwiazaniu` woła się raz, przy dobrej odpowiedzi. */
   zagadka(id: string, a: Zagadka, rozwiazana: boolean, poRozwiazaniu: () => void): void;
+  /** 🧭 tarcze astrolabium: ◀ ▶ zmienia położenie, „Wyznacz kurs” sprawdza wszystkie naraz (położenia pamiętane do przeładowania). */
+  kurs(id: string, a: Kurs, ustawiony: boolean, poUstawieniu: () => void): void;
   zamknij(): void;
   otwarta(): string | null;
+  /** Dla testów: ustaw tarcze (opcjonalnie) i wyznacz kurs w otwartej karcie kursu. */
+  wyznaczKurs(ustawienia?: number[]): WynikKursu | null;
   /** Dla testów: wpisz i sprawdź odpowiedź. */
   odpowiedz(tekst: string): boolean | null;
 }
@@ -22,6 +28,8 @@ export interface Karta {
 export function utworzKarte(el: HTMLElement): Karta {
   let biezaca: string | null = null;
   let sprawdz: ((t: string) => boolean) | null = null;
+  let wyznacz: ((u?: number[]) => WynikKursu) | null = null;
+  const polozenia = new Map<string, number[]>();
   const nowy = <K extends keyof HTMLElementTagNameMap>(tag: K, klasa?: string, tekst?: string) => {
     const e = document.createElement(tag);
     if (klasa) e.className = klasa;
@@ -35,7 +43,7 @@ export function utworzKarte(el: HTMLElement): Karta {
     return b;
   };
   const otworz = (id: string) => { biezaca = id; el.innerHTML = ''; el.hidden = false; el.classList.remove('plansza'); };
-  const zamknij = () => { biezaca = null; sprawdz = null; el.hidden = true; el.innerHTML = ''; };
+  const zamknij = () => { biezaca = null; sprawdz = null; wyznacz = null; el.hidden = true; el.innerHTML = ''; };
 
   addEventListener('keydown', (e) => {
     if (!biezaca) return;
@@ -101,8 +109,46 @@ export function utworzKarte(el: HTMLElement): Karta {
       else setTimeout(() => pole.focus(), 0);
     },
 
+    kurs(id, a, ustawiony, poUstawieniu) {
+      otworz(id);
+      const n = a.tarcze.length;
+      const ust = polozenia.get(id) ?? a.tarcze.map(() => 0);
+      polozenia.set(id, ust);
+      el.append(nowy('b', undefined, '🧭 Kurs nawigatora'), nowy('p', undefined, 'Ustaw tarcze astrolabium i wyznacz kurs.'));
+      const tarcze = nowy('div', 'tarcze');
+      const wartosci: HTMLElement[] = [];
+      const ustaw = (i: number, p: number) => { const t = a.tarcze[i]; ust[i] = ((p % t.pozycje.length) + t.pozycje.length) % t.pozycje.length; wartosci[i].textContent = t.pozycje[ust[i]]; };
+      a.tarcze.forEach((t, i) => {
+        const w = nowy('div', 'tarcza');
+        wartosci[i] = nowy('span', 'wartosc', t.pozycje[ust[i]]);
+        w.append(nowy('span', 'nazwa', t.nazwa), przycisk('◀', () => ustaw(i, ust[i] - 1), 'drugi'), wartosci[i], przycisk('▶', () => ustaw(i, ust[i] + 1), 'drugi'));
+        tarcze.append(w);
+      });
+      const wynik = nowy('p', 'wynik');
+      const pokazUstawiony = () => {
+        wyznacz = null;
+        a.tarcze.forEach((t, i) => ustaw(i, t.dobra));
+        tarcze.querySelectorAll('button').forEach((b) => b.remove());
+        przyciskKursu.remove();
+        wynik.className = 'wynik dobrze';
+        wynik.textContent = `✓ ${a.po || 'Kurs wyznaczony.'}`;
+      };
+      wyznacz = (u) => {
+        if (u) u.slice(0, n).forEach((p, i) => ustaw(i, p));
+        const trafione = a.tarcze.filter((t, i) => ust[i] === t.dobra).length;
+        if (trafione === n) { poUstawieniu(); pokazUstawiony(); return { dobrze: true, trafione }; }
+        wynik.className = 'wynik zle';
+        wynik.textContent = trafione ? `Igła drży i opada: ${trafione} z ${n} tarcz wskazuje kurs.` : 'Igła ani drgnie: żadna tarcza nie wskazuje kursu.';
+        return { dobrze: false, trafione };
+      };
+      const przyciskKursu = przycisk('🧭 Wyznacz kurs', () => wyznacz?.());
+      el.append(tarcze, przyciskKursu, wynik, przycisk('Zamknij (Esc)', zamknij, 'drugi'));
+      if (ustawiony) pokazUstawiony();
+    },
+
     zamknij,
     otwarta: () => biezaca,
+    wyznaczKurs: (u) => (wyznacz ? wyznacz(u) : null),
     odpowiedz: (t) => (sprawdz ? sprawdz(t) : null),
   };
 }

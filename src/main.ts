@@ -163,6 +163,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       flagi.daj(a.daje);
     }
     else if (a.rodzaj === 'zagadka') karta.zagadka(el.id, a, !!a.daje && flagi.ma(a.daje), () => flagi.daj(a.daje));
+    else if (a.rodzaj === 'kurs') karta.kurs(el.id, a, !!a.daje && flagi.ma(a.daje), () => flagi.daj(a.daje));
     else if (a.rodzaj === 'pokretlo') {
       const p = pokretla.obroc(el.id);
       komunikat(p === a.dobra && a.po ? a.po : `🔁 ${el.def.nazwa || el.id} patrzy teraz: ${a.pozycje[p]}`, 4000);
@@ -272,6 +273,8 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     // `znikaPo`: rzecz znika, gdy świat ma flagę (runy topnieją po zagadce) — bez kolizji i bez akcji
     for (const e of pokoj.elementy.values()) { const f = (e.def as Obiekt).znikaPo; if (f) e.grupa.visible = !flagi.ma(f); }
     pokretla.krok(dt);
+    // 🧭 wyznaczony kurs: astrolabium powoli się obraca (pierścienie „ruszyły”)
+    for (const e of pokoj.elementy.values()) { const a = (e.def as Obiekt).akcja; if (a?.rodzaj === 'kurs' && a.daje && flagi.ma(a.daje)) e.grupa.rotation.y += dt * 0.5; }
     const kolizje = [...pokoj.elementy.values()].filter((e) => e.rodzaj === 'obiekt' && e.grupa.visible && (e.def as Obiekt).kolizja && e.stan !== 'laduje').map((e) => e.aabb);
     const v = wolny ? krokRuchu(gracz, dt, { przod, bok, bieg: klawisze.has('ShiftLeft') || klawisze.has('ShiftRight') }, kam.yaw, kolizje, m.wymiary.x / 2, m.wymiary.z / 2) : 0;
 
@@ -314,6 +317,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     // ta sama droga co klik na rzecz: podejście, a w zasięgu — akcja
     window.__gra.podejdz = (id: string) => { const el = pokoj.elementy.get(id); if (!el || zajete()) return false; podejdz(el); return true; };
     window.__gra.zamknijKarte = () => karta.zamknij();
+    window.__gra.kurs = (u?: number[]) => karta.wyznaczKurs(u);
     window.__gra.idzNa = (x: number, z: number) => { oczekujaca = null; gracz.cel = new THREE.Vector3(x, 0, z); };
   }
   if (parametry.has('test')) window.__klatki = (n: number, dt = 1 / 30) => { for (let i = 0; i < n; i++) klatka(dt); return { x: window.__gra.x, z: window.__gra.z }; };

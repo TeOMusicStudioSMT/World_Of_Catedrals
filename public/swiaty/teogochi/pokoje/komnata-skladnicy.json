@@ -3,7 +3,7 @@
   "id": "komnata-skladnicy",
   "swiat": "teogochi",
   "nazwa": "Komnata Składnicy",
-  "wersja": 5,
+  "wersja": 6,
   "wymiary": {
     "x": 14,
     "z": 12,
@@ -253,15 +253,15 @@
       "wysokosc": 2.4,
       "kolizja": true,
       "akcja": {
-        "rodzaj": "opis",
-        "tekst": "Koło obraca się samo, rygle cofają się z hukiem i właz uchyla się na zawiasach. W dół prowadzą schody, czuć sól i smołę: Ładownia Statku. Jeszcze się buduje — to następny pokój łańcucha.",
+        "rodzaj": "przejscie",
+        "pokoj": "ladownia-statku",
+        "swiat": "one-jo-puso",
         "wymaga": [
           "kamyk-ustawiony",
           "pierscien-ustawiony",
           "kolo-ustawione"
         ],
-        "zamkniete": "Koło włazu ani drgnie. Trzej strażnicy na postumentach patrzą w złe strony — dziennik na biurku archiwisty mówi, dokąd mają patrzeć.",
-        "daje": "wlaz-otwarty"
+        "zamkniete": "Koło włazu ani drgnie. Trzej strażnicy na postumentach patrzą w złe strony — dziennik na biurku archiwisty mówi, dokąd mają patrzeć."
       }
     },
     {

@@ -3,5 +3,8 @@
   "nazwa": "One Jo-Puso",
   "opis": "Piraci 0.00G. Latarnicy, ich karczma i pokład.",
   "start": "karczma",
-  "pokoje": ["karczma"]
+  "pokoje": [
+    "karczma",
+    "ladownia-statku"
+  ]
 }

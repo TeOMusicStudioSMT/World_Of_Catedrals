@@ -24,20 +24,24 @@
  * ❄️ Zimowa Nawa (pokój 2): `motyw.snieg` 0–1 = zaspy na posadzce przy ścianach (0 = brak, pole znika z wyniku).
  * Kształty `witraz` (świecące okno z ołowianą siatką), `runy` (lodowe runy na drzwiach), `pulpit`, `swiecznik`.
  * Obiekt może `znikaPo` fladze świata (runy topnieją, gdy zagadka rozwiązana) — puste znika z wyniku.
+ *
+ * 🧭 Ładownia (pokój 4): akcja `kurs` = astrolabium z 1–4 tarczami {nazwa, pozycje 2–8, dobra}. Gracz ustawia tarcze
+ * na karcie (każda zaczyna w położeniu 0) i „wyznacza kurs”: wszystkie dobre = flaga na stałe, inaczej igła mówi,
+ * ile tarcz trafia. Kurs, który już stoi dobrze od startu (każde `dobra` = 0), to błąd.
  */
 
 export const FORMAT = 'pokoj-1';
 export const LIMITY = {
   bokMin: 2, bokMax: 60, wysMin: 2, wysMax: 30,
   swiatel: 12, obiektow: 60, skarbow: 20, mocMax: 20, zasiegMax: 100,
-  nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000, pozycjiMax: 8,
+  nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000, pozycjiMax: 8, tarczMax: 4,
   wymaga: 6, odpowiedzi: 5, odpowiedz: 60,
   ekspozycjaMin: 0.3, ekspozycjaMax: 3,
 } as const;
 export const KSZTALTY = ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'kolumna', 'kula', 'plyta', 'tablica', 'witraz', 'runy', 'pulpit', 'swiecznik'] as const;
 export const MATERIALY = ['gladka', 'deski', 'kamien', 'tynk'] as const;
 export const RODZAJE_SWIATLA = ['otoczenie', 'polkula', 'punkt', 'kierunkowe'] as const;
-export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka', 'pokretlo'] as const;
+export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka', 'pokretlo', 'kurs'] as const;
 
 export type Ksztalt = (typeof KSZTALTY)[number];
 export type RodzajSwiatla = (typeof RODZAJE_SWIATLA)[number];
@@ -57,7 +61,10 @@ export type Akcja = Warunki & (
   | { rodzaj: 'zagadka'; pytanie: string; odpowiedzi: string[]; podpowiedz: string; po: string }
   /** 🔁 klik = następne położenie; `daje` tylko w położeniu `dobra`, obrót dalej flagę zabiera */
   | { rodzaj: 'pokretlo'; pozycje: string[]; dobra: number; start: number; po: string }
+  /** 🧭 tarcze ustawiane na karcie (start: położenie 0); „Wyznacz kurs” daje flagę, gdy WSZYSTKIE stoją na `dobra` */
+  | { rodzaj: 'kurs'; tarcze: Tarcza[]; po: string }
 );
+export interface Tarcza { nazwa: string; pozycje: string[]; dobra: number }
 export interface Obiekt {
   id: string; nazwa: string; bryla: string | null; ksztalt: Ksztalt | null; kolor: string | null;
   poz: Wektor3; obrot: number; wysokosc: number; kolizja: boolean; akcja: Akcja | null; znikaPo?: string;
@@ -105,7 +112,9 @@ const POLA = {
     wskazowka: ['rodzaj', 'tytul', 'tekst', 'obraz', 'wymaga', 'zamkniete', 'daje'],
     zagadka: ['rodzaj', 'pytanie', 'odpowiedzi', 'podpowiedz', 'po', 'wymaga', 'zamkniete', 'daje'],
     pokretlo: ['rodzaj', 'pozycje', 'dobra', 'start', 'po', 'wymaga', 'zamkniete', 'daje'],
+    kurs: ['rodzaj', 'tarcze', 'po', 'wymaga', 'zamkniete', 'daje'],
   },
+  tarcza: ['nazwa', 'pozycje', 'dobra'],
 } as const;
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -294,6 +303,30 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
       const w = wspolne();
       if (!w.daje) blad(`${g}.daje`, 'pokrętło musi coś dawać (flagę), inaczej nic nie otwiera');
       return { rodzaj, pozycje, dobra, start, po: tekst(v.po, `${g}.po`, LIMITY.tekst, ''), ...w };
+    }
+    if (rodzaj === 'kurs') {
+      pola(v, POLA.akcja.kurs, g);
+      const surowe: unknown[] = Array.isArray(v.tarcze) ? v.tarcze : [];
+      if (surowe.length < 1 || surowe.length > LIMITY.tarczMax) blad(`${g}.tarcze`, `lista od 1 do ${LIMITY.tarczMax} tarcz`);
+      const tarcze: Tarcza[] = surowe.slice(0, LIMITY.tarczMax).map((t, i) => {
+        const gt = `${g}.tarcze[${i}]`;
+        if (!jestObiektem(t)) { blad(gt, 'ma być obiektem {nazwa, pozycje, dobra}'); return { nazwa: '', pozycje: [], dobra: 0 }; }
+        pola(t, POLA.tarcza, gt);
+        const nazwa = tekst(t.nazwa, `${gt}.nazwa`, LIMITY.nazwa);
+        if (!nazwa) blad(`${gt}.nazwa`, 'tarcza musi mieć nazwę');
+        const poz: unknown[] = Array.isArray(t.pozycje) ? t.pozycje : [];
+        if (poz.length < 2 || poz.length > LIMITY.pozycjiMax) blad(`${gt}.pozycje`, `lista od 2 do ${LIMITY.pozycjiMax} nazw położeń`);
+        const pozycje = poz.slice(0, LIMITY.pozycjiMax).map((p, j) => tekst(p, `${gt}.pozycje[${j}]`, LIMITY.nazwa));
+        if (pozycje.some((p) => !p)) blad(`${gt}.pozycje`, 'pusta nazwa położenia');
+        let dobra = 0;
+        if (!Number.isInteger(t.dobra) || (t.dobra as number) < 0 || (t.dobra as number) >= Math.max(pozycje.length, 1)) blad(`${gt}.dobra`, `numer położenia od 0 do ${Math.max(pozycje.length - 1, 0)}`);
+        else dobra = (t.dobra as number);
+        return { nazwa, pozycje, dobra };
+      });
+      if (tarcze.length && tarcze.every((t) => t.dobra === 0)) blad(`${g}.tarcze`, 'kurs zaczyna już ustawiony (każda tarcza startuje z położenia 0) — nie ma czego ustawiać');
+      const w = wspolne();
+      if (!w.daje) blad(`${g}.daje`, 'kurs musi coś dawać (flagę), inaczej nic nie otwiera');
+      return { rodzaj, tarcze, po: tekst(v.po, `${g}.po`, LIMITY.tekst, ''), ...w };
     }
     blad(`${g}.rodzaj`, `jeden z: ${RODZAJE_AKCJI.join(', ')}`);
     return null;
