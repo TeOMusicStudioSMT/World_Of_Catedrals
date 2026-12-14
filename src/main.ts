@@ -12,6 +12,7 @@ import { utworzOknoDialogu, type Dialogi } from './silnik/dialogi.ts';
 import { utworzMuzyke } from './silnik/muzyka.ts';
 import { adresDanych, adresMuzyki } from './silnik/adresy.ts';
 import { utworzFlagi, zacznijOdNowa } from './silnik/flagi.ts';
+import { utworzPokretla } from './silnik/pokretla.ts';
 import { utworzKarte } from './silnik/karta.ts';
 
 interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[] }
@@ -117,7 +118,9 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const muzyka = utworzMuzyke(m.muzyka && PROBA === null ? adresMuzyki(m.muzyka.plik) : null, m.muzyka?.glosnosc ?? 0);
   const okno = utworzOknoDialogu($('dialog'), dialogi, () => {});
   // 🗝️ escape room: odkrycia świata (próba Stada zaczyna bez nich i nic nie zapisuje — patrzy na pokój „od wejścia”)
-  const flagi = PROBA === null ? utworzFlagi(m.swiat) : { ma: () => false, spelnia: (w?: string[]) => !(w ?? []).length, daj: () => false, lista: () => [] };
+  const flagi = PROBA === null ? utworzFlagi(m.swiat) : { ma: () => false, spelnia: (w?: string[]) => !(w ?? []).length, daj: () => false, zabierz: () => false, lista: () => [] };
+  // 🔁 pokrętła: położenia z przeglądarki, flaga zgodna z położeniem (próba Stada patrzy od startu i nic nie zapisuje)
+  const pokretla = utworzPokretla(m.swiat, m.id, pokoj.elementy, flagi, PROBA === null);
   const karta = utworzKarte($('karta'));
   const zagadkowy = m.obiekty.some((o) => o.akcja?.wymaga || o.akcja?.daje) || m.skarby.some((s) => s.daje);
   $('odnowa').hidden = !zagadkowy && !flagi.lista().length;
@@ -160,6 +163,10 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       flagi.daj(a.daje);
     }
     else if (a.rodzaj === 'zagadka') karta.zagadka(el.id, a, !!a.daje && flagi.ma(a.daje), () => flagi.daj(a.daje));
+    else if (a.rodzaj === 'pokretlo') {
+      const p = pokretla.obroc(el.id);
+      komunikat(p === a.dobra && a.po ? a.po : `🔁 ${el.def.nazwa || el.id} patrzy teraz: ${a.pozycje[p]}`, 4000);
+    }
     else {
       const q = new URLSearchParams(location.search);
       q.set('swiat', a.swiat ?? m.swiat);
@@ -264,6 +271,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     if (przod || bok) oczekujaca = null;
     // `znikaPo`: rzecz znika, gdy świat ma flagę (runy topnieją po zagadce) — bez kolizji i bez akcji
     for (const e of pokoj.elementy.values()) { const f = (e.def as Obiekt).znikaPo; if (f) e.grupa.visible = !flagi.ma(f); }
+    pokretla.krok(dt);
     const kolizje = [...pokoj.elementy.values()].filter((e) => e.rodzaj === 'obiekt' && e.grupa.visible && (e.def as Obiekt).kolizja && e.stan !== 'laduje').map((e) => e.aabb);
     const v = wolny ? krokRuchu(gracz, dt, { przod, bok, bieg: klawisze.has('ShiftLeft') || klawisze.has('ShiftRight') }, kam.yaw, kolizje, m.wymiary.x / 2, m.wymiary.z / 2) : 0;
 
@@ -296,7 +304,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       stan: 'gra', swiat: m.swiat, pokoj: m.id, wersja: m.wersja,
       x: +gracz.grupa.position.x.toFixed(3), z: +gracz.grupa.position.z.toFixed(3), predkosc: +v.toFixed(2),
       blisko: blisko?.id ?? null, dialog: okno.otwarty(), skarby: { zebrane, wszystkie: wszystkieSkarby },
-      bryly: b, muzyka: muzyka.stan(), zasieg: ZASIEG, flagi: flagi.lista(), karta: karta.otwarta(),
+      bryly: b, muzyka: muzyka.stan(), zasieg: ZASIEG, flagi: flagi.lista(), karta: karta.otwarta(), pokretla: pokretla.stan(),
     });
   };
   renderer.setAnimationLoop(() => klatka());

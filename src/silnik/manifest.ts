@@ -30,14 +30,14 @@ export const FORMAT = 'pokoj-1';
 export const LIMITY = {
   bokMin: 2, bokMax: 60, wysMin: 2, wysMax: 30,
   swiatel: 12, obiektow: 60, skarbow: 20, mocMax: 20, zasiegMax: 100,
-  nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000,
+  nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000, pozycjiMax: 8,
   wymaga: 6, odpowiedzi: 5, odpowiedz: 60,
   ekspozycjaMin: 0.3, ekspozycjaMax: 3,
 } as const;
 export const KSZTALTY = ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'kolumna', 'kula', 'plyta', 'tablica', 'witraz', 'runy', 'pulpit', 'swiecznik'] as const;
 export const MATERIALY = ['gladka', 'deski', 'kamien', 'tynk'] as const;
 export const RODZAJE_SWIATLA = ['otoczenie', 'polkula', 'punkt', 'kierunkowe'] as const;
-export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka'] as const;
+export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka', 'pokretlo'] as const;
 
 export type Ksztalt = (typeof KSZTALTY)[number];
 export type RodzajSwiatla = (typeof RODZAJE_SWIATLA)[number];
@@ -55,6 +55,8 @@ export type Akcja = Warunki & (
   | { rodzaj: 'przejscie'; pokoj: string; swiat: string | null }
   | { rodzaj: 'wskazowka'; tytul: string; tekst: string; obraz: string | null }
   | { rodzaj: 'zagadka'; pytanie: string; odpowiedzi: string[]; podpowiedz: string; po: string }
+  /** 🔁 klik = następne położenie; `daje` tylko w położeniu `dobra`, obrót dalej flagę zabiera */
+  | { rodzaj: 'pokretlo'; pozycje: string[]; dobra: number; start: number; po: string }
 );
 export interface Obiekt {
   id: string; nazwa: string; bryla: string | null; ksztalt: Ksztalt | null; kolor: string | null;
@@ -102,6 +104,7 @@ const POLA = {
     przejscie: ['rodzaj', 'pokoj', 'swiat', 'wymaga', 'zamkniete'],
     wskazowka: ['rodzaj', 'tytul', 'tekst', 'obraz', 'wymaga', 'zamkniete', 'daje'],
     zagadka: ['rodzaj', 'pytanie', 'odpowiedzi', 'podpowiedz', 'po', 'wymaga', 'zamkniete', 'daje'],
+    pokretlo: ['rodzaj', 'pozycje', 'dobra', 'start', 'po', 'wymaga', 'zamkniete', 'daje'],
   },
 } as const;
 
@@ -273,6 +276,24 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
       const w = wspolne();
       if (!w.daje) blad(`${g}.daje`, 'zagadka musi coś dawać (flagę), inaczej nic nie otwiera');
       return { rodzaj, pytanie, odpowiedzi: odp, podpowiedz: tekst(v.podpowiedz, `${g}.podpowiedz`, LIMITY.tekst, ''), po: tekst(v.po, `${g}.po`, LIMITY.tekst, ''), ...w };
+    }
+    if (rodzaj === 'pokretlo') {
+      pola(v, POLA.akcja.pokretlo, g);
+      const poz: unknown[] = Array.isArray(v.pozycje) ? v.pozycje : [];
+      if (poz.length < 2 || poz.length > LIMITY.pozycjiMax) blad(`${g}.pozycje`, `lista od 2 do ${LIMITY.pozycjiMax} nazw położeń`);
+      const pozycje = poz.slice(0, LIMITY.pozycjiMax).map((p, i) => tekst(p, `${g}.pozycje[${i}]`, LIMITY.nazwa));
+      if (pozycje.some((p) => !p)) blad(`${g}.pozycje`, 'pusta nazwa położenia');
+      const indeks = (x: unknown, pole: string, dom: number): number => {
+        if (x === undefined || x === null) return dom;
+        if (!Number.isInteger(x) || (x as number) < 0 || (x as number) >= Math.max(pozycje.length, 1)) { blad(`${g}.${pole}`, `numer położenia od 0 do ${Math.max(pozycje.length - 1, 0)}`); return dom; }
+        return x as number;
+      };
+      const dobra = indeks(v.dobra, 'dobra', 0), start = indeks(v.start, 'start', 0);
+      if (v.dobra === undefined || v.dobra === null) blad(`${g}.dobra`, 'pokrętło musi mieć dobre położenie');
+      else if (dobra === start) blad(`${g}.start`, 'pokrętło zaczyna w dobrym położeniu — nie ma czego ustawiać');
+      const w = wspolne();
+      if (!w.daje) blad(`${g}.daje`, 'pokrętło musi coś dawać (flagę), inaczej nic nie otwiera');
+      return { rodzaj, pozycje, dobra, start, po: tekst(v.po, `${g}.po`, LIMITY.tekst, ''), ...w };
     }
     blad(`${g}.rodzaj`, `jeden z: ${RODZAJE_AKCJI.join(', ')}`);
     return null;

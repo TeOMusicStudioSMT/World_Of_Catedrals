@@ -4,6 +4,7 @@
  * jak skarby. „Zacznij od nowa” czyści flagi i skarby świata.
  */
 import { kluczSkarbow } from './skarby.ts';
+import { kluczPokretel } from './pokretla.ts';
 
 const klucz = (swiat: string) => `swiaty-katedry:flagi:${swiat}`;
 
@@ -13,6 +14,8 @@ export interface Flagi {
   spelnia(wymaga: string[] | undefined): boolean;
   /** true = nowa flaga (pierwszy raz). */
   daj(f: string | undefined): boolean;
+  /** Pokrętło obrócone z dobrego położenia oddaje flagę. true = była. */
+  zabierz(f: string | undefined): boolean;
   lista(): string[];
 }
 
@@ -31,12 +34,18 @@ export function utworzFlagi(swiat: string): Flagi {
       localStorage.setItem(klucz(swiat), JSON.stringify([...zbior]));
       return true;
     },
+    zabierz(f) {
+      if (!f || !zbior.delete(f)) return false;
+      localStorage.setItem(klucz(swiat), JSON.stringify([...zbior]));
+      return true;
+    },
     lista: () => [...zbior],
   };
 }
 
-/** Świat od początku: bez flag i bez zebranych skarbów. */
+/** Świat od początku: bez flag, zebranych skarbów i ustawionych pokręteł. */
 export function zacznijOdNowa(swiat: string) {
   localStorage.removeItem(klucz(swiat));
   localStorage.removeItem(kluczSkarbow(swiat));
+  localStorage.removeItem(kluczPokretel(swiat));
 }

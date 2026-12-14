@@ -167,8 +167,8 @@ export function zbudujPokoj(scena: THREE.Scene, m: ManifestPokoju): Pokoj {
   }
   const matScian = materialPowierzchni(motyw.sciany, m.wyglad.sciany, 2);
   const matCokolu = motyw.cokol ? materialPowierzchni(motyw.cokol, motyw.cokol === 'kamien' ? ciemniej(m.wyglad.sciany, 1).lerp(new THREE.Color('#6d6a62'), 0.55).getStyle() : m.wyglad.sciany, 3) : null;
-  // belki: w kamiennym pokoju to kamienne filary (jaśniejsze od muru), inaczej ciemne drewno
-  const matBelek = motyw.sciany === 'kamien'
+  // belki: w całkiem kamiennym pokoju (ściany i podłoga) to kamienne filary (jaśniejsze od muru), inaczej ciemne drewno
+  const matBelek = motyw.sciany === 'kamien' && motyw.podloga === 'kamien'
     ? materialPowierzchni('kamien', new THREE.Color(m.wyglad.sciany).multiplyScalar(1.12).getStyle(), 6)
     : new THREE.MeshStandardMaterial({ color: ciemniej(m.wyglad.sciany, 0.55), roughness: 0.8, bumpMap: materialPowierzchni('deski', m.wyglad.sciany, 4).bumpMap, bumpScale: 1.5 });
   const sciany: { grupa: THREE.Group; punkt: THREE.Vector3; normalna: THREE.Vector3 }[] = [];
