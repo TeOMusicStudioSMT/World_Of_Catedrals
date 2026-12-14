@@ -3,7 +3,7 @@
   "id": "komnata-skladnicy",
   "swiat": "teogochi",
   "nazwa": "Komnata Składnicy",
-  "wersja": 4,
+  "wersja": 5,
   "wymiary": {
     "x": 14,
     "z": 12,
@@ -571,7 +571,7 @@
     }
   ],
   "muzyka": {
-    "plik": "muzyka:Pomysł_na_nowy_projekt_jakim_mogą_sie_zająć_nasze_teogochi_1790533867288.mp3",
+    "plik": "muzyka:Track 03_ The Architecture of Whispers (B).wav",
     "glosnosc": 0.35
   },
   "autor_zmiany": "klaudiusz",
