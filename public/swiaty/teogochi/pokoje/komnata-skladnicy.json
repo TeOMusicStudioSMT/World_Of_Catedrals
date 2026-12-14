@@ -3,32 +3,585 @@
   "id": "komnata-skladnicy",
   "swiat": "teogochi",
   "nazwa": "Komnata Składnicy",
-  "wersja": 1,
-  "wymiary": { "x": 14, "z": 12, "wys": 5 },
-  "wyglad": { "podloga": "#3a2f4a", "sciany": "#5b4a73", "sufit": "#231b30", "tlo": "#0d0a14", "mgla": 0 },
-  "start": { "x": 0, "z": 4.2, "obrot": 0 },
+  "wersja": 6,
+  "wymiary": {
+    "x": 14,
+    "z": 12,
+    "wys": 5.5
+  },
+  "wyglad": {
+    "podloga": "#6e4c31",
+    "sciany": "#857a6d",
+    "sufit": "#2a1f17",
+    "tlo": "#0b0806",
+    "mgla": 0
+  },
+  "start": {
+    "x": 0,
+    "z": 3,
+    "obrot": 0
+  },
   "swiatla": [
-    { "id": "poswiata", "rodzaj": "polkula", "kolor": "#e6d4ff", "moc": 0.9 },
-    { "id": "lampa-sceny", "rodzaj": "punkt", "kolor": "#ff9de2", "moc": 7, "poz": [0, 4.2, 0], "zasieg": 10 },
-    { "id": "lampa-polek", "rodzaj": "punkt", "kolor": "#9fd8ff", "moc": 6, "poz": [3, 3.6, -4], "zasieg": 9 },
-    { "id": "lampa-archiwum", "rodzaj": "punkt", "kolor": "#ffd08a", "moc": 5, "poz": [-4, 3.4, -3], "zasieg": 8 }
+    {
+      "id": "poswiata",
+      "rodzaj": "polkula",
+      "kolor": "#ffe2bf",
+      "moc": 0.55,
+      "poz": null,
+      "zasieg": null
+    },
+    {
+      "id": "latarnia-biurka",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 3.2,
+      "poz": [
+        -6.72,
+        2.5,
+        -2.2
+      ],
+      "zasieg": 9,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-zachodnia",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 2.6,
+      "poz": [
+        -6.72,
+        2.5,
+        2.6
+      ],
+      "zasieg": 9,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-regalow",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 3.2,
+      "poz": [
+        -0.9,
+        2.7,
+        -5.72
+      ],
+      "zasieg": 9,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-wlazu",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 3.4,
+      "poz": [
+        5.3,
+        2.9,
+        -5.72
+      ],
+      "zasieg": 9,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-wschodnia",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 2.8,
+      "poz": [
+        6.72,
+        2.5,
+        -0.4
+      ],
+      "zasieg": 9,
+      "latarnia": true
+    },
+    {
+      "id": "swiece-biurka",
+      "rodzaj": "punkt",
+      "kolor": "#ffc98a",
+      "moc": 0.9,
+      "poz": [
+        -5.7,
+        1.5,
+        0.9
+      ],
+      "zasieg": 4
+    },
+    {
+      "id": "blask-krysztalow",
+      "rodzaj": "punkt",
+      "kolor": "#7fe6ff",
+      "moc": 0.9,
+      "poz": [
+        6.2,
+        1.4,
+        -2.4
+      ],
+      "zasieg": 4
+    },
+    {
+      "id": "nad-postumentami",
+      "rodzaj": "punkt",
+      "kolor": "#ffcf96",
+      "moc": 2.2,
+      "poz": [
+        0,
+        4.6,
+        -0.3
+      ],
+      "zasieg": 8
+    }
   ],
   "obiekty": [
-    { "id": "scena-tanca", "nazwa": "Scena tańca TeOgochi", "bryla": "skladnica:bryly/scena-tanca-teogochi-okragly-podest-z/model.glb", "poz": [0, 0, -0.5], "wysokosc": 2.6, "akcja": { "rodzaj": "opis", "tekst": "Okrągły podest z kolorowego szkła. Kiedy TeOgochi tańczą, każde pole świeci innym nastrojem." } },
-    { "id": "jadziunia", "nazwa": "Jadziunia", "bryla": "skladnica:bryly/jadziunia-archiwum/model.glb", "poz": [-4.3, 0, -3.2], "obrot": 35, "wysokosc": 1.7, "akcja": { "rodzaj": "dialog", "dialog": "jadziunia" } },
-    { "id": "lada-ekspozycji", "nazwa": "Lada ekspozycji", "ksztalt": "lada", "kolor": "#6a5a86", "poz": [3, 0, -5.4], "wysokosc": 1 },
-    { "id": "eterek", "nazwa": "Eterek", "bryla": "skladnica:bryly/mini-teogochi-eterek-fioletowy-polprz/model.glb", "poz": [1.8, 1, -5.4], "wysokosc": 0.7, "kolizja": false, "akcja": { "rodzaj": "opis", "tekst": "Eterek, półprzezroczysty jak fioletowa mgławica. W karcie Składnicy: bryła z Assety3D, czeka na swój świat." } },
-    { "id": "fungibulba", "nazwa": "Fungibulba", "bryla": "skladnica:bryly/mini-teogochi-fungibulba-ksztalt-grzy/model.glb", "poz": [3, 1, -5.4], "wysokosc": 0.6, "kolizja": false, "akcja": { "rodzaj": "opis", "tekst": "Fungibulba, grzybek, który uśmiecha się do każdego, kto patrzy na niego dłużej niż trzy sekundy." } },
-    { "id": "klockowaty", "nazwa": "Klockowaty stworek", "bryla": "skladnica:bryly/klockowaty-stworek-z-lakierowanego-mahon/model.glb", "poz": [4.2, 1, -5.4], "wysokosc": 0.7, "kolizja": false, "akcja": { "rodzaj": "opis", "tekst": "Stworek z lakierowanego mahoniu. Na piersi ma klawisze, ale nikt jeszcze nie odważył się zagrać." } },
-    { "id": "regal-l", "nazwa": "Regał", "ksztalt": "lada", "kolor": "#4a3d5e", "poz": [-6.4, 0, 1.5], "obrot": 90, "wysokosc": 1.6 },
-    { "id": "beczka-l", "nazwa": "Kosz na bryły", "ksztalt": "beczka", "kolor": "#7a6a96", "poz": [-6.2, 0, -1], "wysokosc": 0.9 },
-    { "id": "drzwi-nawa", "nazwa": "Drzwi do Zimowej Nawy", "ksztalt": "plyta", "kolor": "#2e2540", "poz": [-4, 0, 5.95], "obrot": 180, "wysokosc": 2.4, "akcja": { "rodzaj": "przejscie", "swiat": "katedra-000g", "pokoj": "zimowa-nawa" } },
-    { "id": "drzwi-karczma", "nazwa": "Drzwi do Karczmy Latarników", "ksztalt": "plyta", "kolor": "#4a3020", "poz": [4, 0, 5.95], "obrot": 180, "wysokosc": 2.4, "akcja": { "rodzaj": "przejscie", "swiat": "one-jo-puso", "pokoj": "karczma" } }
+    {
+      "id": "regal-polnoc-1",
+      "nazwa": "Regał z kryształami",
+      "bryla": "skladnica:bryly/regal-archiwisty-z-krysztalami/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -5.4,
+        0,
+        -5.78
+      ],
+      "obrot": 0,
+      "wysokosc": 2.2,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "regal-polnoc-2",
+      "nazwa": "Regał z księgami",
+      "bryla": "skladnica:bryly/regal-archiwisty-z-krysztalami/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -3.7,
+        0,
+        -5.78
+      ],
+      "obrot": 0,
+      "wysokosc": 2.2,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "lada-ekspozycji",
+      "nazwa": "Lada ekspozycji",
+      "bryla": null,
+      "ksztalt": "lada",
+      "kolor": "#5a3c26",
+      "poz": [
+        -0.6,
+        0,
+        -5.5
+      ],
+      "obrot": 0,
+      "wysokosc": 1,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "eterek",
+      "nazwa": "Eterek",
+      "bryla": "skladnica:bryly/mini-teogochi-eterek-fioletowy-polprz/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -1.8,
+        1,
+        -5.5
+      ],
+      "obrot": 0,
+      "wysokosc": 0.7,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Eterek, półprzezroczysty jak fioletowa mgławica. W karcie Składnicy: bryła z Assety3D, czeka na swój świat."
+      }
+    },
+    {
+      "id": "fungibulba",
+      "nazwa": "Fungibulba",
+      "bryla": "skladnica:bryly/mini-teogochi-fungibulba-ksztalt-grzy/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -0.6,
+        1,
+        -5.5
+      ],
+      "obrot": 0,
+      "wysokosc": 0.6,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Fungibulba, grzybek, który uśmiecha się do każdego, kto patrzy na niego dłużej niż trzy sekundy."
+      }
+    },
+    {
+      "id": "klockowaty",
+      "nazwa": "Klockowaty stworek",
+      "bryla": "skladnica:bryly/klockowaty-stworek-z-lakierowanego-mahon/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        0.6,
+        1,
+        -5.5
+      ],
+      "obrot": 0,
+      "wysokosc": 0.7,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Stworek z lakierowanego mahoniu. Na piersi ma klawisze, ale nikt jeszcze nie odważył się zagrać."
+      }
+    },
+    {
+      "id": "wlaz-skarbca",
+      "nazwa": "Pancerny właz skarbca",
+      "bryla": "skladnica:bryly/pancerny-wlaz-skarbca/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        3.6,
+        0,
+        -5.78
+      ],
+      "obrot": 0,
+      "wysokosc": 2.4,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "przejscie",
+        "pokoj": "ladownia-statku",
+        "swiat": "one-jo-puso",
+        "wymaga": [
+          "kamyk-ustawiony",
+          "pierscien-ustawiony",
+          "kolo-ustawione"
+        ],
+        "zamkniete": "Koło włazu ani drgnie. Trzej strażnicy na postumentach patrzą w złe strony — dziennik na biurku archiwisty mówi, dokąd mają patrzeć."
+      }
+    },
+    {
+      "id": "regal-wschod-1",
+      "nazwa": "Regał z kryształami",
+      "bryla": "skladnica:bryly/regal-archiwisty-z-krysztalami/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        6.78,
+        0,
+        -2.6
+      ],
+      "obrot": -90,
+      "wysokosc": 2.2,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "regal-wschod-2",
+      "nazwa": "Regał z artefaktami",
+      "bryla": "skladnica:bryly/regal-archiwisty-z-krysztalami/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        6.78,
+        0,
+        1.6
+      ],
+      "obrot": -90,
+      "wysokosc": 2.2,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "biurko-archiwisty",
+      "nazwa": "Biurko archiwisty",
+      "bryla": null,
+      "ksztalt": "stol",
+      "kolor": "#5a3a22",
+      "poz": [
+        -6.05,
+        0,
+        0.3
+      ],
+      "obrot": 90,
+      "wysokosc": 0.85,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Dziennik Archiwisty",
+        "tekst": "Strażnicy Składnicy patrzą tam, gdzie leży ich klucz:\n— Kamyk patrzy na drogę, którą tu przyszedłeś.\n— Pierścień patrzy na tego, kto spisuje.\n— Koło patrzy na to, czego strzeże.\nGdy trzej patrzą właściwie, koło włazu obróci się samo.",
+        "obraz": null,
+        "daje": "dziennik-archiwisty"
+      }
+    },
+    {
+      "id": "swiecznik-biurka",
+      "nazwa": "Świecznik",
+      "bryla": null,
+      "ksztalt": "swiecznik",
+      "kolor": null,
+      "poz": [
+        -5.75,
+        0,
+        1.75
+      ],
+      "obrot": 0,
+      "wysokosc": 1.4,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "jadziunia",
+      "nazwa": "Jadziunia",
+      "bryla": "skladnica:bryly/jadziunia-archiwum/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -4.6,
+        0,
+        -2.6
+      ],
+      "obrot": 60,
+      "wysokosc": 1.7,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "dialog",
+        "dialog": "jadziunia"
+      }
+    },
+    {
+      "id": "postument-kamyka",
+      "nazwa": "Postument Kamyka",
+      "bryla": "skladnica:bryly/postument-obrotowy/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -0.3,
+        0,
+        -1.7
+      ],
+      "obrot": 180,
+      "wysokosc": 0.84,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "kamyk",
+      "nazwa": "Kamyk",
+      "bryla": "skladnica:bryly/mini-teogochi-mini-kamien-maly-stwork/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -0.3,
+        0.84,
+        -1.7
+      ],
+      "obrot": 180,
+      "wysokosc": 0.75,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "pokretlo",
+        "pozycje": [
+          "na właz skarbca (północ)",
+          "na regały z kryształami (wschód)",
+          "na wejście (południe)",
+          "na biurko archiwisty (zachód)"
+        ],
+        "dobra": 2,
+        "start": 0,
+        "po": "",
+        "daje": "kamyk-ustawiony"
+      }
+    },
+    {
+      "id": "postument-pierscienia",
+      "nazwa": "Postument Pierścienia",
+      "bryla": "skladnica:bryly/postument-obrotowy/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -1.9,
+        0,
+        0.9
+      ],
+      "obrot": 180,
+      "wysokosc": 0.84,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "pokretlo",
+        "pozycje": [
+          "na właz skarbca (północ)",
+          "na regały z kryształami (wschód)",
+          "na wejście (południe)",
+          "na biurko archiwisty (zachód)"
+        ],
+        "dobra": 3,
+        "start": 2,
+        "po": "",
+        "daje": "pierscien-ustawiony"
+      }
+    },
+    {
+      "id": "postument-kola",
+      "nazwa": "Postument Koła",
+      "bryla": "skladnica:bryly/postument-obrotowy/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        2,
+        0,
+        0.2
+      ],
+      "obrot": 180,
+      "wysokosc": 0.84,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "pokretlo",
+        "pozycje": [
+          "na właz skarbca (północ)",
+          "na regały z kryształami (wschód)",
+          "na wejście (południe)",
+          "na biurko archiwisty (zachód)"
+        ],
+        "dobra": 0,
+        "start": 1,
+        "po": "",
+        "daje": "kolo-ustawione"
+      }
+    },
+    {
+      "id": "beczka-1",
+      "nazwa": "Beczka",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#5a4330",
+      "poz": [
+        6.25,
+        0,
+        4.9
+      ],
+      "obrot": 0,
+      "wysokosc": 0.9,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "beczka-2",
+      "nazwa": "Beczka",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#523c2a",
+      "poz": [
+        5.35,
+        0,
+        5.25
+      ],
+      "obrot": 0,
+      "wysokosc": 0.85,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "beczka-3",
+      "nazwa": "Beczka",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#5a4330",
+      "poz": [
+        6.25,
+        0,
+        3.95
+      ],
+      "obrot": 0,
+      "wysokosc": 0.9,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "skrzynia-zwojow",
+      "nazwa": "Skrzynia zwojów",
+      "bryla": null,
+      "ksztalt": "skrzynia",
+      "kolor": "#4f3826",
+      "poz": [
+        -5.9,
+        0,
+        5
+      ],
+      "obrot": 0,
+      "wysokosc": 0.6,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "drzwi-nawa",
+      "nazwa": "Drzwi do Zimowej Nawy",
+      "bryla": null,
+      "ksztalt": "plyta",
+      "kolor": "#3a2614",
+      "poz": [
+        0,
+        0,
+        5.95
+      ],
+      "obrot": 180,
+      "wysokosc": 2.4,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "przejscie",
+        "pokoj": "zimowa-nawa",
+        "swiat": "katedra-000g"
+      }
+    }
   ],
   "skarby": [
-    { "id": "nuta-sosu-krysztalowa", "nazwa": "Kryształowa Nuta Sosu", "bryla": "skladnica:bryly/nuta-sosu-krysztalowa-nuta-muzyczna-z-2/model.glb", "poz": [-5.8, 0.1, 4.6], "wysokosc": 0.5 },
-    { "id": "zagubiony-stworek", "nazwa": "Zagubiony stworek", "bryla": "skladnica:bryly/teogochi-maly-przyjazny-stworek-dusze/model.glb", "poz": [6.3, 0, 0.5], "wysokosc": 0.5, "ukryty": true, "podpowiedz": "Przy prawej ścianie ktoś cichutko mruczy, jakby się zgubił." }
+    {
+      "id": "nuta-sosu-krysztalowa",
+      "nazwa": "Kryształowa Nuta Sosu",
+      "bryla": "skladnica:bryly/nuta-sosu-krysztalowa-nuta-muzyczna-z-2/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -5.5,
+        0.1,
+        3.6
+      ],
+      "wysokosc": 0.5,
+      "ukryty": false,
+      "podpowiedz": ""
+    },
+    {
+      "id": "zagubiony-stworek",
+      "nazwa": "Zagubiony stworek",
+      "bryla": "skladnica:bryly/teogochi-maly-przyjazny-stworek-dusze/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        5.9,
+        0,
+        -0.5
+      ],
+      "wysokosc": 0.5,
+      "ukryty": true,
+      "podpowiedz": "Przy prawej ścianie ktoś cichutko mruczy, jakby się zgubił."
+    }
   ],
-  "muzyka": { "plik": "muzyka:Pomysł_na_nowy_projekt_jakim_mogą_sie_zająć_nasze_teogochi_1790533867288.mp3", "glosnosc": 0.35 },
-  "autor_zmiany": "klaudiusz"
+  "muzyka": {
+    "plik": "muzyka:Track 03_ The Architecture of Whispers (B).wav",
+    "glosnosc": 0.35
+  },
+  "autor_zmiany": "klaudiusz",
+  "motyw": {
+    "podloga": "deski",
+    "sciany": "kamien",
+    "cokol": null,
+    "cokolWys": 0,
+    "belki": true,
+    "cienie": true,
+    "ekspozycja": 1.15
+  }
 }

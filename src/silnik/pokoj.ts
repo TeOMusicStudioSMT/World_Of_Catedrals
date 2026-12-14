@@ -19,10 +19,13 @@ import type { ManifestPokoju, Obiekt, Skarb } from './manifest.ts';
 import { zbudujKsztalt } from './ksztalty.ts';
 import { adresBryly } from './adresy.ts';
 import { materialPowierzchni, plaszczyzna } from './tekstury.ts';
+import { teksturaZasp } from './zima.ts';
 import type { Motyw, Swiatlo } from './manifest.ts';
 
 /** Moc z manifestu → natężenie three.js. Punkt świeci fizycznie (spadek z kwadratem odległości), więc dostaje mnożnik. */
 export const MNOZNIK_PUNKTU = 4;
+/** Części kształtów, które nie rzucają cienia: papier tablicy i szkło witraża, runy, płomienie świec. */
+const BEZ_CIENIA = new Set(['papier', 'runy', 'plomien']);
 
 export interface ElementPokoju {
   id: string;
@@ -150,9 +153,24 @@ export function zbudujPokoj(scena: THREE.Scene, m: ManifestPokoju): Pokoj {
   podloga.name = 'podloga';
   podloga.receiveShadow = cienie;
   korzen.add(podloga);
+  if (motyw.snieg) {
+    // zaspy: druga płaszczyzna tuż nad posadzką, śnieg w kanale alfa (gęsto przy ścianach, płaty w środku)
+    const zaspy = new THREE.Mesh(new THREE.PlaneGeometry(X, Z), new THREE.MeshStandardMaterial({
+      color: '#eef4fb', alphaMap: teksturaZasp(X, Z, motyw.snieg), transparent: true, depthWrite: false, roughness: 0.8,
+      bumpMap: materialPowierzchni('tynk', '#ffffff', 9).bumpMap, bumpScale: 1.5,
+    }));
+    zaspy.rotation.x = -Math.PI / 2;
+    zaspy.position.y = 0.006;
+    zaspy.name = 'zaspy';
+    zaspy.receiveShadow = cienie;
+    korzen.add(zaspy);
+  }
   const matScian = materialPowierzchni(motyw.sciany, m.wyglad.sciany, 2);
   const matCokolu = motyw.cokol ? materialPowierzchni(motyw.cokol, motyw.cokol === 'kamien' ? ciemniej(m.wyglad.sciany, 1).lerp(new THREE.Color('#6d6a62'), 0.55).getStyle() : m.wyglad.sciany, 3) : null;
-  const matBelek = new THREE.MeshStandardMaterial({ color: ciemniej(m.wyglad.sciany, 0.55), roughness: 0.8, bumpMap: materialPowierzchni('deski', m.wyglad.sciany, 4).bumpMap, bumpScale: 1.5 });
+  // belki: w całkiem kamiennym pokoju (ściany i podłoga) to kamienne filary (jaśniejsze od muru), inaczej ciemne drewno
+  const matBelek = motyw.sciany === 'kamien' && motyw.podloga === 'kamien'
+    ? materialPowierzchni('kamien', new THREE.Color(m.wyglad.sciany).multiplyScalar(1.12).getStyle(), 6)
+    : new THREE.MeshStandardMaterial({ color: ciemniej(m.wyglad.sciany, 0.55), roughness: 0.8, bumpMap: materialPowierzchni('deski', m.wyglad.sciany, 4).bumpMap, bumpScale: 1.5 });
   const sciany: { grupa: THREE.Group; punkt: THREE.Vector3; normalna: THREE.Vector3 }[] = [];
   const sciana = (w: number, x: number, z: number, obrot: number) => {
     const grupa = new THREE.Group();
@@ -238,7 +256,7 @@ export function zbudujPokoj(scena: THREE.Scene, m: ManifestPokoju): Pokoj {
   }
   const zCieniem = (o: THREE.Object3D) => {
     if (!cienie) return;
-    o.traverse((x) => { if ((x as THREE.Mesh).isMesh && x.name !== 'papier') { x.castShadow = true; x.receiveShadow = true; } });
+    o.traverse((x) => { if ((x as THREE.Mesh).isMesh && !BEZ_CIENIA.has(x.name)) { x.castShadow = true; x.receiveShadow = true; } });
   };
 
   // ── obiekty i skarby ──

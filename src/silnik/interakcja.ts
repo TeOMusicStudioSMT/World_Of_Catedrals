@@ -25,13 +25,15 @@ export function czasownik(el: ElementPokoju, flagi?: { spelnia(w?: string[]): bo
     case 'opis': return 'Obejrzyj:';
     case 'wskazowka': return 'Przeczytaj:';
     case 'zagadka': return flagi && a.daje && flagi.ma(a.daje) ? 'Obejrzyj:' : 'Rozwiąż:';
+    case 'pokretlo': return 'Obróć:';
+    case 'kurs': return flagi && a.daje && flagi.ma(a.daje) ? 'Obejrzyj:' : 'Wyznacz kurs:';
     default: return 'Przejdź:';
   }
 }
 
 /** Czy z elementem da się coś zrobić (skarb: odsłonięty i niezebrany). */
 export function interaktywny(el: ElementPokoju, zebrane: Set<string>): boolean {
-  if (el.stan === 'laduje') return false;
+  if (el.stan === 'laduje' || !el.grupa.visible) return false;
   if (el.rodzaj === 'skarb') return el.grupa.visible && !zebrane.has(el.id);
   return (el.def as Obiekt).akcja !== null;
 }

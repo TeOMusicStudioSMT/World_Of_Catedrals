@@ -20,20 +20,28 @@
  * Kolory dalej daje `wyglad` — motyw mówi, Z CZEGO jest pokój, nie jakiego koloru. Brak `motyw` = stary gładki wygląd.
  * Światło „punkt” może być `latarnia` (widać oprawę z płomieniem, migocze, przy cieniach rzuca cień).
  * Kształt `tablica` = plansza na ścianie z czytelnym napisem (nazwa obiektu + tekst wskazówki).
+ *
+ * ❄️ Zimowa Nawa (pokój 2): `motyw.snieg` 0–1 = zaspy na posadzce przy ścianach (0 = brak, pole znika z wyniku).
+ * Kształty `witraz` (świecące okno z ołowianą siatką), `runy` (lodowe runy na drzwiach), `pulpit`, `swiecznik`.
+ * Obiekt może `znikaPo` fladze świata (runy topnieją, gdy zagadka rozwiązana) — puste znika z wyniku.
+ *
+ * 🧭 Ładownia (pokój 4): akcja `kurs` = astrolabium z 1–4 tarczami {nazwa, pozycje 2–8, dobra}. Gracz ustawia tarcze
+ * na karcie (każda zaczyna w położeniu 0) i „wyznacza kurs”: wszystkie dobre = flaga na stałe, inaczej igła mówi,
+ * ile tarcz trafia. Kurs, który już stoi dobrze od startu (każde `dobra` = 0), to błąd.
  */
 
 export const FORMAT = 'pokoj-1';
 export const LIMITY = {
   bokMin: 2, bokMax: 60, wysMin: 2, wysMax: 30,
   swiatel: 12, obiektow: 60, skarbow: 20, mocMax: 20, zasiegMax: 100,
-  nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000,
+  nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000, pozycjiMax: 8, tarczMax: 4,
   wymaga: 6, odpowiedzi: 5, odpowiedz: 60,
   ekspozycjaMin: 0.3, ekspozycjaMax: 3,
 } as const;
-export const KSZTALTY = ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'kolumna', 'kula', 'plyta', 'tablica'] as const;
+export const KSZTALTY = ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'kolumna', 'kula', 'plyta', 'tablica', 'witraz', 'runy', 'pulpit', 'swiecznik'] as const;
 export const MATERIALY = ['gladka', 'deski', 'kamien', 'tynk'] as const;
 export const RODZAJE_SWIATLA = ['otoczenie', 'polkula', 'punkt', 'kierunkowe'] as const;
-export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka'] as const;
+export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka', 'pokretlo', 'kurs'] as const;
 
 export type Ksztalt = (typeof KSZTALTY)[number];
 export type RodzajSwiatla = (typeof RODZAJE_SWIATLA)[number];
@@ -42,7 +50,7 @@ export type Material = (typeof MATERIALY)[number];
 
 export interface Swiatlo { id: string; rodzaj: RodzajSwiatla; kolor: string; moc: number; poz: Wektor3 | null; zasieg: number | null; latarnia?: true }
 /** Z czego jest skorupa pokoju. `cokol` = dolny pas ścian z innego materiału (wysokość `cokolWys`). */
-export interface Motyw { podloga: Material; sciany: Material; cokol: Material | null; cokolWys: number; belki: boolean; cienie: boolean; ekspozycja: number }
+export interface Motyw { podloga: Material; sciany: Material; cokol: Material | null; cokolWys: number; belki: boolean; cienie: boolean; ekspozycja: number; snieg?: number }
 /** Warunki wspólne dla każdej akcji (puste = nie ma ich w manifeście). */
 export interface Warunki { wymaga?: string[]; zamkniete?: string; daje?: string }
 export type Akcja = Warunki & (
@@ -51,10 +59,15 @@ export type Akcja = Warunki & (
   | { rodzaj: 'przejscie'; pokoj: string; swiat: string | null }
   | { rodzaj: 'wskazowka'; tytul: string; tekst: string; obraz: string | null }
   | { rodzaj: 'zagadka'; pytanie: string; odpowiedzi: string[]; podpowiedz: string; po: string }
+  /** 🔁 klik = następne położenie; `daje` tylko w położeniu `dobra`, obrót dalej flagę zabiera */
+  | { rodzaj: 'pokretlo'; pozycje: string[]; dobra: number; start: number; po: string }
+  /** 🧭 tarcze ustawiane na karcie (start: położenie 0); „Wyznacz kurs” daje flagę, gdy WSZYSTKIE stoją na `dobra` */
+  | { rodzaj: 'kurs'; tarcze: Tarcza[]; po: string }
 );
+export interface Tarcza { nazwa: string; pozycje: string[]; dobra: number }
 export interface Obiekt {
   id: string; nazwa: string; bryla: string | null; ksztalt: Ksztalt | null; kolor: string | null;
-  poz: Wektor3; obrot: number; wysokosc: number; kolizja: boolean; akcja: Akcja | null;
+  poz: Wektor3; obrot: number; wysokosc: number; kolizja: boolean; akcja: Akcja | null; znikaPo?: string;
 }
 export interface Skarb {
   id: string; nazwa: string; bryla: string | null; ksztalt: Ksztalt | null; kolor: string | null;
@@ -85,12 +98,12 @@ export const naOdpowiedz = (t: string) => t.normalize('NFD').replace(/[\u0300-\u
 
 const POLA = {
   manifest: ['format', 'id', 'swiat', 'nazwa', 'wersja', 'wymiary', 'wyglad', 'start', 'swiatla', 'obiekty', 'skarby', 'muzyka', 'autor_zmiany', 'motyw'],
-  motyw: ['podloga', 'sciany', 'cokol', 'cokolWys', 'belki', 'cienie', 'ekspozycja'],
+  motyw: ['podloga', 'sciany', 'cokol', 'cokolWys', 'belki', 'cienie', 'ekspozycja', 'snieg'],
   wymiary: ['x', 'z', 'wys'],
   wyglad: ['podloga', 'sciany', 'sufit', 'tlo', 'mgla'],
   start: ['x', 'z', 'obrot'],
   swiatlo: ['id', 'rodzaj', 'kolor', 'moc', 'poz', 'zasieg', 'latarnia'],
-  obiekt: ['id', 'nazwa', 'bryla', 'ksztalt', 'kolor', 'poz', 'obrot', 'wysokosc', 'kolizja', 'akcja'],
+  obiekt: ['id', 'nazwa', 'bryla', 'ksztalt', 'kolor', 'poz', 'obrot', 'wysokosc', 'kolizja', 'akcja', 'znikaPo'],
   skarb: ['id', 'nazwa', 'bryla', 'ksztalt', 'kolor', 'poz', 'wysokosc', 'ukryty', 'podpowiedz', 'daje'],
   muzyka: ['plik', 'glosnosc'],
   akcja: {
@@ -98,7 +111,10 @@ const POLA = {
     przejscie: ['rodzaj', 'pokoj', 'swiat', 'wymaga', 'zamkniete'],
     wskazowka: ['rodzaj', 'tytul', 'tekst', 'obraz', 'wymaga', 'zamkniete', 'daje'],
     zagadka: ['rodzaj', 'pytanie', 'odpowiedzi', 'podpowiedz', 'po', 'wymaga', 'zamkniete', 'daje'],
+    pokretlo: ['rodzaj', 'pozycje', 'dobra', 'start', 'po', 'wymaga', 'zamkniete', 'daje'],
+    kurs: ['rodzaj', 'tarcze', 'po', 'wymaga', 'zamkniete', 'daje'],
   },
+  tarcza: ['nazwa', 'pozycje', 'dobra'],
 } as const;
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -270,6 +286,48 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
       if (!w.daje) blad(`${g}.daje`, 'zagadka musi coś dawać (flagę), inaczej nic nie otwiera');
       return { rodzaj, pytanie, odpowiedzi: odp, podpowiedz: tekst(v.podpowiedz, `${g}.podpowiedz`, LIMITY.tekst, ''), po: tekst(v.po, `${g}.po`, LIMITY.tekst, ''), ...w };
     }
+    if (rodzaj === 'pokretlo') {
+      pola(v, POLA.akcja.pokretlo, g);
+      const poz: unknown[] = Array.isArray(v.pozycje) ? v.pozycje : [];
+      if (poz.length < 2 || poz.length > LIMITY.pozycjiMax) blad(`${g}.pozycje`, `lista od 2 do ${LIMITY.pozycjiMax} nazw położeń`);
+      const pozycje = poz.slice(0, LIMITY.pozycjiMax).map((p, i) => tekst(p, `${g}.pozycje[${i}]`, LIMITY.nazwa));
+      if (pozycje.some((p) => !p)) blad(`${g}.pozycje`, 'pusta nazwa położenia');
+      const indeks = (x: unknown, pole: string, dom: number): number => {
+        if (x === undefined || x === null) return dom;
+        if (!Number.isInteger(x) || (x as number) < 0 || (x as number) >= Math.max(pozycje.length, 1)) { blad(`${g}.${pole}`, `numer położenia od 0 do ${Math.max(pozycje.length - 1, 0)}`); return dom; }
+        return x as number;
+      };
+      const dobra = indeks(v.dobra, 'dobra', 0), start = indeks(v.start, 'start', 0);
+      if (v.dobra === undefined || v.dobra === null) blad(`${g}.dobra`, 'pokrętło musi mieć dobre położenie');
+      else if (dobra === start) blad(`${g}.start`, 'pokrętło zaczyna w dobrym położeniu — nie ma czego ustawiać');
+      const w = wspolne();
+      if (!w.daje) blad(`${g}.daje`, 'pokrętło musi coś dawać (flagę), inaczej nic nie otwiera');
+      return { rodzaj, pozycje, dobra, start, po: tekst(v.po, `${g}.po`, LIMITY.tekst, ''), ...w };
+    }
+    if (rodzaj === 'kurs') {
+      pola(v, POLA.akcja.kurs, g);
+      const surowe: unknown[] = Array.isArray(v.tarcze) ? v.tarcze : [];
+      if (surowe.length < 1 || surowe.length > LIMITY.tarczMax) blad(`${g}.tarcze`, `lista od 1 do ${LIMITY.tarczMax} tarcz`);
+      const tarcze: Tarcza[] = surowe.slice(0, LIMITY.tarczMax).map((t, i) => {
+        const gt = `${g}.tarcze[${i}]`;
+        if (!jestObiektem(t)) { blad(gt, 'ma być obiektem {nazwa, pozycje, dobra}'); return { nazwa: '', pozycje: [], dobra: 0 }; }
+        pola(t, POLA.tarcza, gt);
+        const nazwa = tekst(t.nazwa, `${gt}.nazwa`, LIMITY.nazwa);
+        if (!nazwa) blad(`${gt}.nazwa`, 'tarcza musi mieć nazwę');
+        const poz: unknown[] = Array.isArray(t.pozycje) ? t.pozycje : [];
+        if (poz.length < 2 || poz.length > LIMITY.pozycjiMax) blad(`${gt}.pozycje`, `lista od 2 do ${LIMITY.pozycjiMax} nazw położeń`);
+        const pozycje = poz.slice(0, LIMITY.pozycjiMax).map((p, j) => tekst(p, `${gt}.pozycje[${j}]`, LIMITY.nazwa));
+        if (pozycje.some((p) => !p)) blad(`${gt}.pozycje`, 'pusta nazwa położenia');
+        let dobra = 0;
+        if (!Number.isInteger(t.dobra) || (t.dobra as number) < 0 || (t.dobra as number) >= Math.max(pozycje.length, 1)) blad(`${gt}.dobra`, `numer położenia od 0 do ${Math.max(pozycje.length - 1, 0)}`);
+        else dobra = (t.dobra as number);
+        return { nazwa, pozycje, dobra };
+      });
+      if (tarcze.length && tarcze.every((t) => t.dobra === 0)) blad(`${g}.tarcze`, 'kurs zaczyna już ustawiony (każda tarcza startuje z położenia 0) — nie ma czego ustawiać');
+      const w = wspolne();
+      if (!w.daje) blad(`${g}.daje`, 'kurs musi coś dawać (flagę), inaczej nic nie otwiera');
+      return { rodzaj, tarcze, po: tekst(v.po, `${g}.po`, LIMITY.tekst, ''), ...w };
+    }
     blad(`${g}.rodzaj`, `jeden z: ${RODZAJE_AKCJI.join(', ')}`);
     return null;
   };
@@ -284,6 +342,7 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
       kolor: kolor(o.kolor, `${g}.kolor`, true), poz: pozycja(o.poz, `${g}.poz`),
       obrot: liczba(o.obrot, `${g}.obrot`, -360, 360, 0), wysokosc: liczba(o.wysokosc, `${g}.wysokosc`, 0.05, wymiary.wys),
       kolizja: logiczna(o.kolizja, `${g}.kolizja`, true), akcja: akcja(o.akcja, `${g}.akcja`),
+      ...(o.znikaPo === undefined || o.znikaPo === null ? {} : { znikaPo: id(o.znikaPo, `${g}.znikaPo`) }),
     };
   }).filter((o): o is Obiekt => o !== null);
 
@@ -333,13 +392,15 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
       const mo = m.motyw;
       pola(mo, POLA.motyw, 'motyw');
       const cokol = mo.cokol === undefined || mo.cokol === null ? null : material(mo.cokol, 'motyw.cokol', 'kamien');
-      if (cokol === null && mo.cokolWys !== undefined) blad('motyw.cokolWys', 'wysokość cokołu bez „cokol” nic nie zmienia');
+      if (cokol === null && mo.cokolWys !== undefined && mo.cokolWys !== 0) blad('motyw.cokolWys', 'wysokość cokołu bez „cokol” nic nie zmienia');
       motyw = {
         podloga: material(mo.podloga, 'motyw.podloga', 'gladka'), sciany: material(mo.sciany, 'motyw.sciany', 'gladka'),
         cokol, cokolWys: cokol === null ? 0 : liczba(mo.cokolWys, 'motyw.cokolWys', 0.2, wymiary.wys - 0.2, Math.min(1.2, wymiary.wys / 3)),
         belki: logiczna(mo.belki, 'motyw.belki', false), cienie: logiczna(mo.cienie, 'motyw.cienie', false),
         ekspozycja: liczba(mo.ekspozycja, 'motyw.ekspozycja', LIMITY.ekspozycjaMin, LIMITY.ekspozycjaMax, 1),
       };
+      const snieg = liczba(mo.snieg, 'motyw.snieg', 0, 1, 0);
+      if (snieg > 0) motyw.snieg = snieg;
     }
   }
 

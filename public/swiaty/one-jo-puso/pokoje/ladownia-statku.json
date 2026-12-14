@@ -1,0 +1,668 @@
+{
+  "format": "pokoj-1",
+  "id": "ladownia-statku",
+  "swiat": "one-jo-puso",
+  "nazwa": "Ładownia Statku",
+  "wersja": 3,
+  "wymiary": {
+    "x": 14,
+    "z": 12,
+    "wys": 4.6
+  },
+  "wyglad": {
+    "podloga": "#5c3e27",
+    "sciany": "#4d3423",
+    "sufit": "#1d130b",
+    "tlo": "#070504",
+    "mgla": 0.04
+  },
+  "start": {
+    "x": 0,
+    "z": 4.3,
+    "obrot": 0
+  },
+  "swiatla": [
+    {
+      "id": "polmrok",
+      "rodzaj": "polkula",
+      "kolor": "#ffd9b0",
+      "moc": 0.75,
+      "poz": null,
+      "zasieg": null
+    },
+    {
+      "id": "latarnia-stolu",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 3.6,
+      "poz": [
+        0.9,
+        3.3,
+        -0.9
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-beczek",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 2.8,
+      "poz": [
+        -6.72,
+        2.4,
+        -3.2
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-zachodnia",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 2.8,
+      "poz": [
+        -6.72,
+        2.6,
+        1.9
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-grodzi",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 3.2,
+      "poz": [
+        6.72,
+        2.6,
+        -3.6
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-skrzyn",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 2.6,
+      "poz": [
+        6.72,
+        2.4,
+        3.4
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-polnocna",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 2.8,
+      "poz": [
+        -2.6,
+        2.6,
+        -5.72
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "blask-astrolabium",
+      "rodzaj": "punkt",
+      "kolor": "#ffc27a",
+      "moc": 1.4,
+      "poz": [
+        0,
+        1.9,
+        -0.8
+      ],
+      "zasieg": 4
+    }
+  ],
+  "obiekty": [
+    {
+      "id": "zebro-z1",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "kolumna",
+      "kolor": "#3a2617",
+      "poz": [
+        -6.75,
+        0,
+        -4.4
+      ],
+      "obrot": 0,
+      "wysokosc": 4.6,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "zebro-z2",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "kolumna",
+      "kolor": "#3a2617",
+      "poz": [
+        -6.75,
+        0,
+        -0.4
+      ],
+      "obrot": 0,
+      "wysokosc": 4.6,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "zebro-z3",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "kolumna",
+      "kolor": "#3a2617",
+      "poz": [
+        -6.75,
+        0,
+        5.5
+      ],
+      "obrot": 0,
+      "wysokosc": 4.6,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "zebro-w1",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "kolumna",
+      "kolor": "#3a2617",
+      "poz": [
+        6.75,
+        0,
+        -5.4
+      ],
+      "obrot": 0,
+      "wysokosc": 4.6,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "zebro-w2",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "kolumna",
+      "kolor": "#3a2617",
+      "poz": [
+        6.75,
+        0,
+        0.6
+      ],
+      "obrot": 0,
+      "wysokosc": 4.6,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "zebro-w3",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "kolumna",
+      "kolor": "#3a2617",
+      "poz": [
+        6.75,
+        0,
+        4.6
+      ],
+      "obrot": 0,
+      "wysokosc": 4.6,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "maszt",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "kolumna",
+      "kolor": "#5a3b22",
+      "poz": [
+        2.9,
+        0,
+        -0.6
+      ],
+      "obrot": 0,
+      "wysokosc": 4.6,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "stol-nawigatora",
+      "nazwa": "Stół nawigatora",
+      "bryla": null,
+      "ksztalt": "stol",
+      "kolor": "#6e4a2c",
+      "poz": [
+        0,
+        0,
+        -0.8
+      ],
+      "obrot": 0,
+      "wysokosc": 1,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Mapa nawigatora",
+        "tekst": "Na mapie ktoś zakreślił Latarnię w Grudniu i dopisał:\n„Astrolabium wyznaczy kurs, gdy ustawisz trzy tarcze: kierunek, gwiazdę i dni żeglugi.\nZapiski schowałem w ładowni: przy beczkach, pod kratą pokładową i w skrzyni z dziennikiem.”",
+        "obraz": null,
+        "daje": "mapa-nawigatora"
+      }
+    },
+    {
+      "id": "astrolabium",
+      "nazwa": "Astrolabium nawigatora",
+      "bryla": "skladnica:bryly/astrolabium-nawigatora/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -0.35,
+        1,
+        -0.85
+      ],
+      "obrot": 0,
+      "wysokosc": 0.62,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "kurs",
+        "tarcze": [
+          {
+            "nazwa": "Róża wiatrów",
+            "pozycje": [
+              "północ",
+              "północny wschód",
+              "wschód",
+              "południowy wschód",
+              "południe",
+              "południowy zachód",
+              "zachód",
+              "północny zachód"
+            ],
+            "dobra": 3
+          },
+          {
+            "nazwa": "Gwiazda prowadząca",
+            "pozycje": [
+              "Słońce",
+              "Księżyc",
+              "Gwiazda Polarna",
+              "Syriusz",
+              "Wenus"
+            ],
+            "dobra": 2
+          },
+          {
+            "nazwa": "Dni żeglugi",
+            "pozycje": [
+              "1 dzień",
+              "2 dni",
+              "3 dni",
+              "4 dni",
+              "5 dni",
+              "6 dni",
+              "7 dni"
+            ],
+            "dobra": 3
+          }
+        ],
+        "po": "Pierścienie astrolabium ruszają same, igła kursu staje na południowym wschodzie. Gdzieś za grodzią koło sterowe skrzypi i puszcza.",
+        "daje": "kurs-wyznaczony"
+      }
+    },
+    {
+      "id": "swiecznik-stolu",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "swiecznik",
+      "kolor": "#c9a36a",
+      "poz": [
+        0.75,
+        1,
+        -1.05
+      ],
+      "obrot": 0,
+      "wysokosc": 0.35,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "nawigator",
+      "nazwa": "Nawigator Wyrwy",
+      "bryla": "skladnica:bryly/badacz-wyrwy-w-goglach-i-plaszczu-z-mapa/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -1.8,
+        0,
+        -1.9
+      ],
+      "obrot": 35,
+      "wysokosc": 1.75,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "„Kurs do Latarni w Grudniu ustawia się na astrolabium, nie na kole sterowym. Koło puści dopiero, gdy igła wskaże drogę. Ja już nie pamiętam szczegółów — wszystko spisałem i rozrzuciłem po ładowni.”"
+      }
+    },
+    {
+      "id": "beczka-1",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#6b4527",
+      "poz": [
+        -6,
+        0,
+        -4.6
+      ],
+      "obrot": 0,
+      "wysokosc": 1,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "beczka-2",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#6b4527",
+      "poz": [
+        -5.2,
+        0,
+        -4.9
+      ],
+      "obrot": 0,
+      "wysokosc": 1,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "beczka-3",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#5d3b20",
+      "poz": [
+        -6.1,
+        0,
+        -3.7
+      ],
+      "obrot": 0,
+      "wysokosc": 1,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "beczka-4",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#7a5230",
+      "poz": [
+        -5.25,
+        0,
+        -4
+      ],
+      "obrot": 0,
+      "wysokosc": 0.9,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "beczka-5",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#6b4527",
+      "poz": [
+        -6.05,
+        0,
+        -1.6
+      ],
+      "obrot": 0,
+      "wysokosc": 1,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "beczka-6",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#5d3b20",
+      "poz": [
+        -5.35,
+        0,
+        -2.1
+      ],
+      "obrot": 0,
+      "wysokosc": 0.9,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "beczka-z-napisem",
+      "nazwa": "Beczka z wyrytym napisem",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#7b4a2a",
+      "poz": [
+        -6,
+        0,
+        1.2
+      ],
+      "obrot": 0,
+      "wysokosc": 1,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Napis na denku beczki",
+        "tekst": "Wyryte nożem:\n„Latarnia w Grudniu stoi tam, gdzie w grudniu wschodzi słońce — nisko, między wschodem a południem.”",
+        "obraz": null
+      }
+    },
+    {
+      "id": "krata-pokladowa",
+      "nazwa": "Krata pokładowa",
+      "bryla": "skladnica:bryly/krata-pokladowa-ladowni/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        0,
+        0,
+        2.3
+      ],
+      "obrot": 0,
+      "wysokosc": 0.07,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Pod kratą pokładową",
+        "tekst": "Na spodzie prętów ktoś wydrapał:\n„W grudniowe noce nie ufaj Słońcu ani Księżycowi. Prowadzi ta, która jedna nie wędruje po niebie.”",
+        "obraz": null
+      }
+    },
+    {
+      "id": "skrzynia-1",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "skrzynia",
+      "kolor": "#7a5634",
+      "poz": [
+        5.75,
+        0,
+        5.1
+      ],
+      "obrot": 90,
+      "wysokosc": 0.85,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "skrzynia-2",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "skrzynia",
+      "kolor": "#6a482b",
+      "poz": [
+        4.2,
+        0,
+        5.2
+      ],
+      "obrot": 0,
+      "wysokosc": 0.85,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "skrzynia-3",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "skrzynia",
+      "kolor": "#86603b",
+      "poz": [
+        5.75,
+        0.85,
+        5.1
+      ],
+      "obrot": 80,
+      "wysokosc": 0.7,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "skrzynia-4",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "skrzynia",
+      "kolor": "#6a482b",
+      "poz": [
+        5.9,
+        0,
+        2.9
+      ],
+      "obrot": 90,
+      "wysokosc": 0.75,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "skrzynia-z-dziennikiem",
+      "nazwa": "Skrzynia z dziennikiem",
+      "bryla": "skladnica:bryly/skrzynia/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        5.9,
+        0,
+        -4.9
+      ],
+      "obrot": -15,
+      "wysokosc": 0.8,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Dziennik pokładowy",
+        "tekst": "Ostatni wpis:\n„Ze Składnicy do Latarni płynęliśmy siedem dni bez wiatru. Z wiatrem w plecy — o trzy dni mniej. W grudniu wiatr zawsze wieje w plecy.”",
+        "obraz": null
+      }
+    },
+    {
+      "id": "drzwi-grodziowe",
+      "nazwa": "Drzwi grodziowe z kołem sterowym",
+      "bryla": "skladnica:bryly/drzwi-grodziowe-z-kolem-sterowym/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        6.78,
+        0,
+        -1.6
+      ],
+      "obrot": -90,
+      "wysokosc": 2.45,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Koło sterowe obraca się lekko jak w dłoni sternika, grodź otwiera się z sykiem. Za nią mroźny wiatr i światło na horyzoncie: Latarnia w Grudniu. Jeszcze się buduje — to następny pokój łańcucha.",
+        "wymaga": [
+          "kurs-wyznaczony"
+        ],
+        "zamkniete": "Koło sterowe ani drgnie. Ktoś je zablokował, dopóki astrolabium na stole nawigatora nie wyznaczy kursu.",
+        "daje": "grodz-otwarta"
+      }
+    },
+    {
+      "id": "wlaz-komnaty",
+      "nazwa": "Właz do Komnaty Składnicy",
+      "bryla": "skladnica:bryly/pancerny-wlaz-skarbca/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -6.78,
+        0,
+        3.9
+      ],
+      "obrot": 90,
+      "wysokosc": 2.4,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "przejscie",
+        "pokoj": "komnata-skladnicy",
+        "swiat": "teogochi"
+      }
+    }
+  ],
+  "skarby": [
+    {
+      "id": "zlota-moneta",
+      "nazwa": "Złota moneta z kotwicą",
+      "bryla": null,
+      "ksztalt": "kula",
+      "kolor": "#e3b341",
+      "poz": [
+        -5.25,
+        0.98,
+        -4
+      ],
+      "wysokosc": 0.12,
+      "ukryty": false,
+      "podpowiedz": ""
+    },
+    {
+      "id": "mini-lampion",
+      "nazwa": "Mini-TeOgochi Lampion",
+      "bryla": "skladnica:bryly/mini-teogochi-lampion-okraglutki-stwor/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        4.9,
+        0,
+        4
+      ],
+      "wysokosc": 0.55,
+      "ukryty": true,
+      "podpowiedz": "Między skrzyniami przy wschodniej burcie coś cicho świeci."
+    }
+  ],
+  "muzyka": {
+    "plik": "muzyka:melancholic_amb_-_MiniMax_FP16_1789239336314.mp3",
+    "glosnosc": 0.35
+  },
+  "autor_zmiany": "klaudiusz",
+  "motyw": {
+    "podloga": "deski",
+    "sciany": "deski",
+    "cokol": null,
+    "cokolWys": 0,
+    "belki": true,
+    "cienie": true,
+    "ekspozycja": 1.3
+  }
+}

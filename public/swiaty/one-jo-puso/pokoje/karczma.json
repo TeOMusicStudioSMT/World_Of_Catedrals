@@ -3,7 +3,7 @@
   "id": "karczma",
   "swiat": "one-jo-puso",
   "nazwa": "Karczma Latarników",
-  "wersja": 10,
+  "wersja": 11,
   "wymiary": {
     "x": 12,
     "z": 9,
@@ -325,7 +325,7 @@
     },
     {
       "id": "drzwi-poklad",
-      "nazwa": "Drzwi na Pokład",
+      "nazwa": "Drzwi z kotwicą",
       "bryla": null,
       "ksztalt": "plyta",
       "kolor": "#3a2614",
@@ -338,8 +338,9 @@
       "wysokosc": 2.2,
       "kolizja": true,
       "akcja": {
-        "rodzaj": "opis",
-        "tekst": "Klucz z kotwicą pasuje i kłódka spada. Za drzwiami szumi morze — ale Pokład jeszcze się buduje: to następny pokój łańcucha.",
+        "rodzaj": "przejscie",
+        "pokoj": "zimowa-nawa",
+        "swiat": "katedra-000g",
         "wymaga": [
           "klucz-pokladu"
         ],

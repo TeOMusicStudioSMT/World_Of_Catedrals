@@ -27,6 +27,8 @@ declare global {
       karta?: string | null;
       /** Tylko z ?test: odpowiedź w otwartej zagadce (true/false; null = żadna zagadka nie czeka). */
       odpowiedz?: (tekst: string) => boolean | null;
+      /** Tylko z ?test: ustaw tarcze i wyznacz kurs w otwartej karcie astrolabium (null = żadna karta kursu). */
+      kurs?: (ustawienia?: number[]) => { dobrze: boolean; trafione: number } | null;
       /** Tylko z ?test: podejdź do rzeczy jak po kliknięciu (akcja w zasięgu) / zamknij kartę. */
       podejdz?: (id: string) => boolean;
       zamknijKarte?: () => void;
