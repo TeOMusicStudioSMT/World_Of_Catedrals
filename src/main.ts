@@ -6,7 +6,7 @@ import { oczyscManifest, type ManifestPokoju, type Obiekt } from './silnik/manif
 import { zbudujPokoj, napisTablicy, type ElementPokoju } from './silnik/pokoj.ts';
 import { rysujPlansze } from './silnik/plansza.ts';
 import { utworzGracza, krokRuchu, ustawKamere, PROMIEN, type Kamera } from './silnik/ruch.ts';
-import { najblizszy, czasownik, interaktywny, ZASIEG } from './silnik/interakcja.ts';
+import { najblizszy, czasownik, interaktywny, odlegloscDoBryly, ZASIEG } from './silnik/interakcja.ts';
 import { utworzSkarbiec } from './silnik/skarby.ts';
 import { utworzOknoDialogu, type Dialogi } from './silnik/dialogi.ts';
 import { utworzMuzyke } from './silnik/muzyka.ts';
@@ -216,7 +216,9 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     promien.setFromCamera(ndc, kamera);
     // najpierw rzeczy, z którymi da się coś zrobić
-    for (const traf of promien.intersectObjects([...pokoj.elementy.values()].map((el) => el.grupa), true)) {
+    // runy to świecąca nakładka na drzwiach — klik przechodzi przez nie do drzwi; ukryte rzeczy nie łapią klików
+    const klikalne = [...pokoj.elementy.values()].filter((el) => el.grupa.visible && (el.def as Obiekt).ksztalt !== 'runy');
+    for (const traf of promien.intersectObjects(klikalne.map((el) => el.grupa), true)) {
       let o: THREE.Object3D | null = traf.object;
       while (o && !elementPoNazwie.has(o.name)) o = o.parent;
       const el = o ? elementPoNazwie.get(o.name)! : null;
@@ -260,12 +262,15 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     const przod = wolny ? (+(klawisze.has('KeyW') || klawisze.has('ArrowUp')) - +(klawisze.has('KeyS') || klawisze.has('ArrowDown'))) : 0;
     const bok = wolny ? (+(klawisze.has('KeyD') || klawisze.has('ArrowRight')) - +(klawisze.has('KeyA') || klawisze.has('ArrowLeft'))) : 0;
     if (przod || bok) oczekujaca = null;
-    const kolizje = [...pokoj.elementy.values()].filter((e) => e.rodzaj === 'obiekt' && (e.def as Obiekt).kolizja && e.stan !== 'laduje').map((e) => e.aabb);
+    // `znikaPo`: rzecz znika, gdy świat ma flagę (runy topnieją po zagadce) — bez kolizji i bez akcji
+    for (const e of pokoj.elementy.values()) { const f = (e.def as Obiekt).znikaPo; if (f) e.grupa.visible = !flagi.ma(f); }
+    const kolizje = [...pokoj.elementy.values()].filter((e) => e.rodzaj === 'obiekt' && e.grupa.visible && (e.def as Obiekt).kolizja && e.stan !== 'laduje').map((e) => e.aabb);
     const v = wolny ? krokRuchu(gracz, dt, { przod, bok, bieg: klawisze.has('ShiftLeft') || klawisze.has('ShiftRight') }, kam.yaw, kolizje, m.wymiary.x / 2, m.wymiary.z / 2) : 0;
 
     const szept = skarbiec.krok(gracz.grupa.position, czas);
     const blisko = wolny ? najblizszy(gracz.grupa.position, pokoj.elementy.values(), skarbiec.zebrane) : null;
-    if (oczekujaca && blisko === oczekujaca) { dzialaj(oczekujaca); oczekujaca = null; gracz.cel = null; }
+    // kliknięta rzecz działa, gdy jest w zasięgu — nawet jeśli coś innego stoi bliżej (postument tuż przy drzwiach)
+    if (oczekujaca && wolny && (blisko === oczekujaca || (interaktywny(oczekujaca, skarbiec.zebrane) && odlegloscDoBryly(gracz.grupa.position, oczekujaca.aabb) <= ZASIEG))) { dzialaj(oczekujaca); oczekujaca = null; gracz.cel = null; }
     if (oczekujaca && !gracz.cel) oczekujaca = null;
 
     ustawWidok(dt);

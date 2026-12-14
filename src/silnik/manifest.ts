@@ -20,6 +20,10 @@
  * Kolory dalej daje `wyglad` — motyw mówi, Z CZEGO jest pokój, nie jakiego koloru. Brak `motyw` = stary gładki wygląd.
  * Światło „punkt” może być `latarnia` (widać oprawę z płomieniem, migocze, przy cieniach rzuca cień).
  * Kształt `tablica` = plansza na ścianie z czytelnym napisem (nazwa obiektu + tekst wskazówki).
+ *
+ * ❄️ Zimowa Nawa (pokój 2): `motyw.snieg` 0–1 = zaspy na posadzce przy ścianach (0 = brak, pole znika z wyniku).
+ * Kształty `witraz` (świecące okno z ołowianą siatką), `runy` (lodowe runy na drzwiach), `pulpit`, `swiecznik`.
+ * Obiekt może `znikaPo` fladze świata (runy topnieją, gdy zagadka rozwiązana) — puste znika z wyniku.
  */
 
 export const FORMAT = 'pokoj-1';
@@ -30,7 +34,7 @@ export const LIMITY = {
   wymaga: 6, odpowiedzi: 5, odpowiedz: 60,
   ekspozycjaMin: 0.3, ekspozycjaMax: 3,
 } as const;
-export const KSZTALTY = ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'kolumna', 'kula', 'plyta', 'tablica'] as const;
+export const KSZTALTY = ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'kolumna', 'kula', 'plyta', 'tablica', 'witraz', 'runy', 'pulpit', 'swiecznik'] as const;
 export const MATERIALY = ['gladka', 'deski', 'kamien', 'tynk'] as const;
 export const RODZAJE_SWIATLA = ['otoczenie', 'polkula', 'punkt', 'kierunkowe'] as const;
 export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka'] as const;
@@ -42,7 +46,7 @@ export type Material = (typeof MATERIALY)[number];
 
 export interface Swiatlo { id: string; rodzaj: RodzajSwiatla; kolor: string; moc: number; poz: Wektor3 | null; zasieg: number | null; latarnia?: true }
 /** Z czego jest skorupa pokoju. `cokol` = dolny pas ścian z innego materiału (wysokość `cokolWys`). */
-export interface Motyw { podloga: Material; sciany: Material; cokol: Material | null; cokolWys: number; belki: boolean; cienie: boolean; ekspozycja: number }
+export interface Motyw { podloga: Material; sciany: Material; cokol: Material | null; cokolWys: number; belki: boolean; cienie: boolean; ekspozycja: number; snieg?: number }
 /** Warunki wspólne dla każdej akcji (puste = nie ma ich w manifeście). */
 export interface Warunki { wymaga?: string[]; zamkniete?: string; daje?: string }
 export type Akcja = Warunki & (
@@ -54,7 +58,7 @@ export type Akcja = Warunki & (
 );
 export interface Obiekt {
   id: string; nazwa: string; bryla: string | null; ksztalt: Ksztalt | null; kolor: string | null;
-  poz: Wektor3; obrot: number; wysokosc: number; kolizja: boolean; akcja: Akcja | null;
+  poz: Wektor3; obrot: number; wysokosc: number; kolizja: boolean; akcja: Akcja | null; znikaPo?: string;
 }
 export interface Skarb {
   id: string; nazwa: string; bryla: string | null; ksztalt: Ksztalt | null; kolor: string | null;
@@ -85,12 +89,12 @@ export const naOdpowiedz = (t: string) => t.normalize('NFD').replace(/[\u0300-\u
 
 const POLA = {
   manifest: ['format', 'id', 'swiat', 'nazwa', 'wersja', 'wymiary', 'wyglad', 'start', 'swiatla', 'obiekty', 'skarby', 'muzyka', 'autor_zmiany', 'motyw'],
-  motyw: ['podloga', 'sciany', 'cokol', 'cokolWys', 'belki', 'cienie', 'ekspozycja'],
+  motyw: ['podloga', 'sciany', 'cokol', 'cokolWys', 'belki', 'cienie', 'ekspozycja', 'snieg'],
   wymiary: ['x', 'z', 'wys'],
   wyglad: ['podloga', 'sciany', 'sufit', 'tlo', 'mgla'],
   start: ['x', 'z', 'obrot'],
   swiatlo: ['id', 'rodzaj', 'kolor', 'moc', 'poz', 'zasieg', 'latarnia'],
-  obiekt: ['id', 'nazwa', 'bryla', 'ksztalt', 'kolor', 'poz', 'obrot', 'wysokosc', 'kolizja', 'akcja'],
+  obiekt: ['id', 'nazwa', 'bryla', 'ksztalt', 'kolor', 'poz', 'obrot', 'wysokosc', 'kolizja', 'akcja', 'znikaPo'],
   skarb: ['id', 'nazwa', 'bryla', 'ksztalt', 'kolor', 'poz', 'wysokosc', 'ukryty', 'podpowiedz', 'daje'],
   muzyka: ['plik', 'glosnosc'],
   akcja: {
@@ -284,6 +288,7 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
       kolor: kolor(o.kolor, `${g}.kolor`, true), poz: pozycja(o.poz, `${g}.poz`),
       obrot: liczba(o.obrot, `${g}.obrot`, -360, 360, 0), wysokosc: liczba(o.wysokosc, `${g}.wysokosc`, 0.05, wymiary.wys),
       kolizja: logiczna(o.kolizja, `${g}.kolizja`, true), akcja: akcja(o.akcja, `${g}.akcja`),
+      ...(o.znikaPo === undefined || o.znikaPo === null ? {} : { znikaPo: id(o.znikaPo, `${g}.znikaPo`) }),
     };
   }).filter((o): o is Obiekt => o !== null);
 
@@ -333,13 +338,15 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
       const mo = m.motyw;
       pola(mo, POLA.motyw, 'motyw');
       const cokol = mo.cokol === undefined || mo.cokol === null ? null : material(mo.cokol, 'motyw.cokol', 'kamien');
-      if (cokol === null && mo.cokolWys !== undefined) blad('motyw.cokolWys', 'wysokość cokołu bez „cokol” nic nie zmienia');
+      if (cokol === null && mo.cokolWys !== undefined && mo.cokolWys !== 0) blad('motyw.cokolWys', 'wysokość cokołu bez „cokol” nic nie zmienia');
       motyw = {
         podloga: material(mo.podloga, 'motyw.podloga', 'gladka'), sciany: material(mo.sciany, 'motyw.sciany', 'gladka'),
         cokol, cokolWys: cokol === null ? 0 : liczba(mo.cokolWys, 'motyw.cokolWys', 0.2, wymiary.wys - 0.2, Math.min(1.2, wymiary.wys / 3)),
         belki: logiczna(mo.belki, 'motyw.belki', false), cienie: logiczna(mo.cienie, 'motyw.cienie', false),
         ekspozycja: liczba(mo.ekspozycja, 'motyw.ekspozycja', LIMITY.ekspozycjaMin, LIMITY.ekspozycjaMax, 1),
       };
+      const snieg = liczba(mo.snieg, 'motyw.snieg', 0, 1, 0);
+      if (snieg > 0) motyw.snieg = snieg;
     }
   }
 
