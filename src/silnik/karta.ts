@@ -3,7 +3,8 @@
  * Odpowiedź porównywana `naOdpowiedz` (bez wielkich liter i polskich znaków) z listą z manifestu.
  * Esc zamyka, Enter sprawdza. Gdy karta jest otwarta, gra stoi (main.ts pyta `otwarta()`).
  */
-import { naOdpowiedz, type Akcja, type CelBramy } from './manifest.ts';
+import type { Akcja, CelBramy } from './manifest.ts';
+import { dobreHaslo, opisHasla, ocenKurs, opisKursu, ocenWywar, opisWywaru, zawin } from './zasady.ts';
 
 type Wskazowka = Extract<Akcja, { rodzaj: 'wskazowka' }>;
 type Zagadka = Extract<Akcja, { rodzaj: 'zagadka' }>;
@@ -98,7 +99,7 @@ export function utworzKarte(el: HTMLElement): Karta {
         formularz.remove();
         podp?.remove();
         wynik.className = 'wynik dobrze';
-        wynik.textContent = `✓ ${a.po || 'Rozwiązane.'}`;
+        wynik.textContent = opisHasla(true, a, 0);
       };
       const formularz = nowy('form', 'odpowiedz');
       const pole = nowy('input');
@@ -109,11 +110,10 @@ export function utworzKarte(el: HTMLElement): Karta {
       formularz.append(pole, przycisk('Sprawdź', () => formularz.requestSubmit()));
       let prob = 0;
       sprawdz = (t) => {
-        const dobra = !!naOdpowiedz(t) && a.odpowiedzi.some((o) => naOdpowiedz(o) === naOdpowiedz(t));
-        if (dobra) { poRozwiazaniu(); pokazRozwiazana(); return true; }
+        if (dobreHaslo(a, t)) { poRozwiazaniu(); pokazRozwiazana(); return true; }
         prob++;
         wynik.className = 'wynik zle';
-        wynik.textContent = prob > 1 ? `To nie to (${prob}).` : 'To nie to.';
+        wynik.textContent = opisHasla(false, a, prob);
         pole.select();
         return false;
       };
@@ -134,7 +134,7 @@ export function utworzKarte(el: HTMLElement): Karta {
       el.append(nowy('b', undefined, '🧭 Kurs nawigatora'), nowy('p', undefined, 'Ustaw tarcze astrolabium i wyznacz kurs.'));
       const tarcze = nowy('div', 'tarcze');
       const wartosci: HTMLElement[] = [];
-      const ustaw = (i: number, p: number) => { const t = a.tarcze[i]; ust[i] = ((p % t.pozycje.length) + t.pozycje.length) % t.pozycje.length; wartosci[i].textContent = t.pozycje[ust[i]]; };
+      const ustaw = (i: number, p: number) => { const t = a.tarcze[i]; ust[i] = zawin(p, t.pozycje.length); wartosci[i].textContent = t.pozycje[ust[i]]; };
       a.tarcze.forEach((t, i) => {
         const w = nowy('div', 'tarcza');
         wartosci[i] = nowy('span', 'wartosc', t.pozycje[ust[i]]);
@@ -148,15 +148,15 @@ export function utworzKarte(el: HTMLElement): Karta {
         tarcze.querySelectorAll('button').forEach((b) => b.remove());
         przyciskKursu.remove();
         wynik.className = 'wynik dobrze';
-        wynik.textContent = `✓ ${a.po || 'Kurs wyznaczony.'}`;
+        wynik.textContent = opisKursu({ dobrze: true, trafione: n }, a);
       };
       wyznacz = (u) => {
         if (u) u.slice(0, n).forEach((p, i) => ustaw(i, p));
-        const trafione = a.tarcze.filter((t, i) => ust[i] === t.dobra).length;
-        if (trafione === n) { poUstawieniu(); pokazUstawiony(); return { dobrze: true, trafione }; }
+        const o = ocenKurs(a, ust);
+        if (o.dobrze) { poUstawieniu(); pokazUstawiony(); return o; }
         wynik.className = 'wynik zle';
-        wynik.textContent = trafione ? `Igła drży i opada: ${trafione} z ${n} tarcz wskazuje kurs.` : 'Igła ani drgnie: żadna tarcza nie wskazuje kursu.';
-        return { dobrze: false, trafione };
+        wynik.textContent = opisKursu(o, a);
+        return o;
       };
       const przyciskKursu = przycisk('🧭 Wyznacz kurs', () => wyznacz?.());
       el.append(tarcze, przyciskKursu, wynik, przycisk('Zamknij (Esc)', zamknij, 'drugi'));
@@ -177,19 +177,16 @@ export function utworzKarte(el: HTMLElement): Karta {
         wkociole.splice(0, wkociole.length, ...a.kolejnosc); pokaz();
         polka.remove(); przyciskWarz.remove(); przyciskWylej.remove();
         wynik.className = 'wynik dobrze';
-        wynik.textContent = `✓ ${a.po || 'Eliksir uwarzony.'}`;
+        wynik.textContent = opisWywaru({ dobrze: true, trafione: a.kolejnosc.length, zaMalo: false }, a);
       };
       warzenie = (u) => {
         if (u) { wkociole.splice(0, wkociole.length, ...u.slice(0, a.kolejnosc.length)); pokaz(); }
-        let trafione = 0;
-        while (trafione < a.kolejnosc.length && wkociole[trafione] === a.kolejnosc[trafione]) trafione++;
-        if (trafione === a.kolejnosc.length && wkociole.length === a.kolejnosc.length) { poUwarzeniu(); pokazUwarzona(); return { dobrze: true, trafione }; }
+        const o = ocenWywar(a, wkociole);
+        if (o.dobrze) { poUwarzeniu(); pokazUwarzona(); return { dobrze: true, trafione: o.trafione }; }
         wynik.className = 'wynik zle';
-        wynik.textContent = wkociole.length < a.kolejnosc.length
-          ? `Za mało składników: receptura ma ich ${a.kolejnosc.length}.`
-          : trafione ? `Wywar mętnieje — ${trafione === 1 ? 'dobry był tylko pierwszy składnik' : `dobre były tylko ${trafione} pierwsze składniki`}. Wylewasz i zaczynasz od nowa.` : 'Wywar od razu mętnieje — już pierwszy składnik był zły. Wylewasz i zaczynasz od nowa.';
-        if (wkociole.length >= a.kolejnosc.length) { wkociole.length = 0; pokaz(); }
-        return { dobrze: false, trafione };
+        wynik.textContent = opisWywaru(o, a);
+        if (!o.zaMalo) { wkociole.length = 0; pokaz(); }
+        return { dobrze: false, trafione: o.trafione };
       };
       const przyciskWarz = przycisk('⚗️ Warz', () => warzenie?.());
       const przyciskWylej = przycisk('🫗 Wylej', () => { wkociole.length = 0; pokaz(); wynik.textContent = ''; }, 'drugi');
