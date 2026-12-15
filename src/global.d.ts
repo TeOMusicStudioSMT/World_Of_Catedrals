@@ -22,6 +22,24 @@ declare global {
       komunikat: string | null;
       bledy: string[];
       zasieg?: number;
+      /** 🗝️ Odkrycia gracza w tym świecie (flagi escape roomu) i otwarta karta wskazówki/zagadki (id obiektu). */
+      flagi?: string[];
+      karta?: string | null;
+      /** Tylko z ?test: odpowiedź w otwartej zagadce (true/false; null = żadna zagadka nie czeka). */
+      odpowiedz?: (tekst: string) => boolean | null;
+      /** Tylko z ?test: ustaw tarcze i wyznacz kurs w otwartej karcie astrolabium (null = żadna karta kursu). */
+      kurs?: (ustawienia?: number[]) => { dobrze: boolean; trafione: number } | null;
+      wiazki?: () => string[];
+      warz?: (skladniki?: number[]) => { dobrze: boolean; trafione: number } | null;
+      znicze?: () => Record<string, number>;
+      brama?: (i: number) => string | null;
+      paszport?: () => unknown;
+      stworz?: (slowo: string) => Promise<unknown>;
+      slowo?: () => string | null;
+      /** Tylko z ?test: podejdź do rzeczy jak po kliknięciu (akcja w zasięgu) / zamknij kartę. */
+      podejdz?: (id: string) => boolean;
+      zamknijKarte?: () => void;
+      idzNa?: (x: number, z: number) => void;
       /** Prostokąty brył po wczytaniu (świat, metry). */
       elementy?: { id: string; stan: string; min: number[]; max: number[] }[];
     };

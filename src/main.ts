@@ -3,13 +3,21 @@
 // sprawdzony walidatorem (src/silnik/manifest.ts); zły manifest nie buduje pokoju, tylko pokazuje błędy.
 import * as THREE from 'three';
 import { oczyscManifest, type ManifestPokoju, type Obiekt } from './silnik/manifest.ts';
-import { zbudujPokoj, type ElementPokoju } from './silnik/pokoj.ts';
+import { zbudujPokoj, napisTablicy, type ElementPokoju } from './silnik/pokoj.ts';
+import { rysujPlansze } from './silnik/plansza.ts';
 import { utworzGracza, krokRuchu, ustawKamere, PROMIEN, type Kamera } from './silnik/ruch.ts';
-import { najblizszy, czasownik, interaktywny, ZASIEG } from './silnik/interakcja.ts';
+import { najblizszy, czasownik, interaktywny, odlegloscDoBryly, ZASIEG } from './silnik/interakcja.ts';
 import { utworzSkarbiec } from './silnik/skarby.ts';
 import { utworzOknoDialogu, type Dialogi } from './silnik/dialogi.ts';
 import { utworzMuzyke } from './silnik/muzyka.ts';
 import { adresDanych, adresMuzyki } from './silnik/adresy.ts';
+import { utworzFlagi, zacznijOdNowa } from './silnik/flagi.ts';
+import { utworzPokretla } from './silnik/pokretla.ts';
+import { utworzZnicze } from './silnik/znicze.ts';
+import { utworzOltarzSlowa } from './silnik/oltarzSlowa.ts';
+import { czytajPaszport, odwiedz, ukoncz, zapomnijPaszport } from './silnik/paszport.ts';
+import { utworzWiazki } from './silnik/wiazki.ts';
+import { utworzKarte } from './silnik/karta.ts';
 
 interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[] }
 
@@ -90,6 +98,9 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = m.motyw?.ekspozycja ?? 1;
+  renderer.shadowMap.enabled = !!m.motyw?.cienie;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   kontener.append(renderer.domElement);
   const scena = new THREE.Scene();
   const kamera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 200);
@@ -102,13 +113,31 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const pokoj = zbudujPokoj(scena, m);
   if (KADR) {
     scena.fog = null;   // Zimowa Nawa ma mgłę — z kamery nad pokojem zostałaby szara plama
-    for (const id of ['hud', 'szept', 'komunikat', 'podpowiedz', 'dialog', 'pomoc']) $(id).style.display = 'none';
+    for (const id of ['hud', 'szept', 'komunikat', 'podpowiedz', 'dialog', 'pomoc', 'odnowa']) $(id).style.display = 'none';
   }
   const gracz = utworzGracza(scena, m.start.x, m.start.z, m.start.obrot);
+  if (m.motyw?.cienie) gracz.grupa.traverse((o) => { o.castShadow = true; });
   const kam: Kamera = { yaw: THREE.MathUtils.degToRad(m.start.obrot), pitch: 0.62, dystans: 6.5 };
   const skarbiec = utworzSkarbiec(m.swiat, m.id, pokoj.elementy);
   const muzyka = utworzMuzyke(m.muzyka && PROBA === null ? adresMuzyki(m.muzyka.plik) : null, m.muzyka?.glosnosc ?? 0);
   const okno = utworzOknoDialogu($('dialog'), dialogi, () => {});
+  // 🗝️ escape room: odkrycia świata (próba Stada zaczyna bez nich i nic nie zapisuje — patrzy na pokój „od wejścia”)
+  const flagi = PROBA === null ? utworzFlagi(m.swiat) : { ma: () => false, spelnia: (w?: string[]) => !(w ?? []).length, daj: () => false, zabierz: () => false, lista: () => [] };
+  // 🔁 pokrętła: położenia z przeglądarki, flaga zgodna z położeniem (próba Stada patrzy od startu i nic nie zapisuje)
+  const pokretla = utworzPokretla(m.swiat, m.id, pokoj.elementy, flagi, PROBA === null);
+  const wiazki = utworzWiazki(scena, m.wiazki ?? [], flagi);
+  const znicze = utworzZnicze(pokoj.elementy, flagi);
+  const oltarz = utworzOltarzSlowa(scena);
+  if (PROBA === null) odwiedz(m.swiat, m.id);   // 🛂 Paszport Gracza: pokój odwiedzony
+  const karta = utworzKarte($('karta'));
+  const zagadkowy = m.obiekty.some((o) => o.akcja?.wymaga || o.akcja?.daje) || m.skarby.some((s) => s.daje);
+  $('odnowa').hidden = !zagadkowy && !flagi.lista().length;
+  $('odnowa').addEventListener('click', () => {
+    if (!confirm(`Zacząć ${swiat.nazwa} od nowa? Zapomnę odkrycia i zebrane skarby tego świata.`)) return;
+    zacznijOdNowa(m.swiat);
+    location.reload();
+  });
+  const zajete = () => !!okno.otwarty() || !!karta.otwarta();
   const elementPoNazwie = new Map<string, ElementPokoju>();
   for (const el of pokoj.elementy.values()) elementPoNazwie.set(el.grupa.name, el);
 
@@ -127,25 +156,68 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     if (!interaktywny(el, skarbiec.zebrane)) return;
     if (el.rodzaj === 'skarb') {
       skarbiec.zbierz(el);
+      flagi.daj((el.def as { daje?: string }).daje);
       komunikat(`💎 Zebrano: ${el.def.nazwa}`);
       return;
     }
     const a = (el.def as Obiekt).akcja!;
-    if (a.rodzaj === 'dialog') okno.otworz(a.dialog);
-    else if (a.rodzaj === 'opis') komunikat(a.tekst, 7000);
-    else {
-      const q = new URLSearchParams(location.search);
-      q.set('swiat', a.swiat ?? m.swiat);
-      q.set('pokoj', a.pokoj);
-      location.search = q.toString();
+    if (!flagi.spelnia(a.wymaga)) { komunikat(`🔒 ${a.zamkniete ?? 'Zamknięte. Czegoś jeszcze brakuje.'}`, 6000); return; }
+    if (a.rodzaj === 'dialog') { okno.otworz(a.dialog); flagi.daj(a.daje); }
+    else if (a.rodzaj === 'opis') { komunikat(a.tekst, 7000); flagi.daj(a.daje); }
+    else if (a.rodzaj === 'wskazowka') {
+      // tablica bez własnego obrazu: karta pokazuje tę samą planszę, którą widać na ścianie (ostry tekst z manifestu)
+      const plansza = !a.obraz && (el.def as Obiekt).ksztalt === 'tablica' ? rysujPlansze(napisTablicy(el.def).tytul, napisTablicy(el.def).tekst, el.def.kolor).toDataURL('image/png') : null;
+      karta.wskazowka(el.id, a, a.obraz ? adresDanych(m.swiat, a.obraz) : plansza, !!plansza);
+      flagi.daj(a.daje);
     }
+    else if (a.rodzaj === 'zagadka') karta.zagadka(el.id, a, !!a.daje && flagi.ma(a.daje), () => flagi.daj(a.daje));
+    else if (a.rodzaj === 'kurs') karta.kurs(el.id, a, !!a.daje && flagi.ma(a.daje), () => flagi.daj(a.daje));
+    else if (a.rodzaj === 'znicz') {
+      const w = znicze.zapal(el.id);
+      komunikat(w === 'zgasly' ? '💨 Wszystkie kule gasną — nie ta kolejność. Zacznij od nowa.'
+        : w === 'juz' ? `${el.def.nazwa || 'Kula'} już płonie.`
+        : a.po || `✨ ${el.def.nazwa || 'Kula'} rozbłyska.`, 5000);
+    }
+    else if (a.rodzaj === 'receptura') karta.receptura(el.id, a, !!a.daje && flagi.ma(a.daje), () => flagi.daj(a.daje));
+    else if (a.rodzaj === 'pokretlo') {
+      const p = pokretla.obroc(el.id);
+      komunikat(p === a.dobra && a.po ? a.po : `🔁 ${el.def.nazwa || el.id} patrzy teraz: ${a.pozycje[p]}`, 4000);
+    }
+    else if (a.rodzaj === 'stworz_ze_slowa') {
+      if (PROBA !== null) { komunikat('Ołtarz Słowa śpi w próbie Stada.'); return; }
+      karta.slowo(el.id, oltarz.slowa(), async (slowo) => {
+        const w = await oltarz.stworz(slowo, a.miejsce, a.wysokosc);
+        return w.ok && a.po ? { ...w, komunikat: `${w.komunikat} ${a.po}` } : w;
+      });
+    }
+    else if (a.rodzaj === 'brama') {
+      // 🛂 otwarta brama = wpis ukończenia (raz; próba Stada niczego nie zapisuje)
+      const nowe = PROBA === null && !!a.ukonczenie && ukoncz(a.ukonczenie, m.swiat, m.id);
+      if (nowe) komunikat('🛂 Paszport Gracza: wpisano ukończenie.', 5000);
+      const p = czytajPaszport();
+      const wpisy = Object.values(p.ukonczone).filter((u) => u?.gra === 'swiaty-katedry');
+      const opis = a.ukonczenie && p.ukonczone[a.ukonczenie]
+        ? `🛂 Paszport: ukończone ${new Date(p.ukonczone[a.ukonczenie].data).toLocaleDateString('pl-PL')} · odwiedzone pokoje: ${(p.odwiedzone[`swiaty-katedry/${m.swiat}`] ?? []).length}`
+        : `🛂 Paszport: wpisów ${wpisy.length}`;
+      karta.brama(el.id, a, opis, (c) => {
+        if ('pokoj' in c) przejdz(c.swiat ?? m.swiat, c.pokoj);
+        else if ('apka' in c) location.href = new URL(`../${c.apka}/`, location.href).href;   // ta sama gałąź /apki/ mostu
+      }, zapomnijPaszport);
+    }
+    else przejdz(a.swiat ?? m.swiat, a.pokoj);
   };
+  function przejdz(swiatCelu: string, pokojCelu: string) {
+    const q = new URLSearchParams(location.search);
+    q.set('swiat', swiatCelu);
+    q.set('pokoj', pokojCelu);
+    location.search = q.toString();
+  }
 
   // ── wejście ──
   const klawisze = new Set<string>();
   let oczekujaca: ElementPokoju | null = null;
   addEventListener('keydown', (e) => {
-    if (okno.otwarty() || KADR) return;
+    if (zajete() || KADR) return;
     klawisze.add(e.code);
     if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') {
       const el = najblizszy(gracz.grupa.position, pokoj.elementy.values(), skarbiec.zebrane);
@@ -157,6 +229,16 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   addEventListener('keyup', (e) => klawisze.delete(e.code));
   addEventListener('blur', () => klawisze.clear());
 
+  /** Podejdź do krawędzi bryły od strony gracza i zadziałaj, gdy będzie w zasięgu (klik na rzecz). */
+  const podejdz = (el: ElementPokoju) => {
+    const g = gracz.grupa.position;
+    const bx = THREE.MathUtils.clamp(g.x, el.aabb.min.x, el.aabb.max.x), bz = THREE.MathUtils.clamp(g.z, el.aabb.min.z, el.aabb.max.z);
+    const kier = new THREE.Vector3(g.x - bx, 0, g.z - bz);
+    if (kier.lengthSq() < 1e-6) kier.set(0, 0, 1);
+    kier.normalize().multiplyScalar(PROMIEN + 0.25);
+    gracz.cel = new THREE.Vector3(bx + kier.x, 0, bz + kier.z);
+    oczekujaca = el;
+  };
   const promien = new THREE.Raycaster();
   let przeciaganie: { x: number; y: number; yaw: number; pitch: number; ruszone: boolean } | null = null;
   renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -175,25 +257,17 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   addEventListener('pointerup', (e) => {
     const p = przeciaganie;
     przeciaganie = null;
-    if (!p || p.ruszone || okno.otwarty() || e.target !== renderer.domElement) return;
+    if (!p || p.ruszone || zajete() || e.target !== renderer.domElement) return;
     const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     promien.setFromCamera(ndc, kamera);
     // najpierw rzeczy, z którymi da się coś zrobić
-    for (const traf of promien.intersectObjects([...pokoj.elementy.values()].map((el) => el.grupa), true)) {
+    // runy to świecąca nakładka na drzwiach — klik przechodzi przez nie do drzwi; ukryte rzeczy nie łapią klików
+    const klikalne = [...pokoj.elementy.values()].filter((el) => el.grupa.visible && (el.def as Obiekt).ksztalt !== 'runy');
+    for (const traf of promien.intersectObjects(klikalne.map((el) => el.grupa), true)) {
       let o: THREE.Object3D | null = traf.object;
       while (o && !elementPoNazwie.has(o.name)) o = o.parent;
       const el = o ? elementPoNazwie.get(o.name)! : null;
-      if (el && interaktywny(el, skarbiec.zebrane)) {
-        // podejdź do krawędzi bryły od strony gracza
-        const g = gracz.grupa.position;
-        const bx = THREE.MathUtils.clamp(g.x, el.aabb.min.x, el.aabb.max.x), bz = THREE.MathUtils.clamp(g.z, el.aabb.min.z, el.aabb.max.z);
-        const kier = new THREE.Vector3(g.x - bx, 0, g.z - bz);
-        if (kier.lengthSq() < 1e-6) kier.set(0, 0, 1);
-        kier.normalize().multiplyScalar(PROMIEN + 0.25);
-        gracz.cel = new THREE.Vector3(bx + kier.x, 0, bz + kier.z);
-        oczekujaca = el;
-        return;
-      }
+      if (el && interaktywny(el, skarbiec.zebrane)) { podejdz(el); return; }
       if (el) break;   // trafiona bryła bez akcji zasłania podłogę
     }
     const naPodlodze = promien.intersectObject(pokoj.podloga)[0];
@@ -229,25 +303,46 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const klatka = (dtTestu?: number) => {
     const dt = dtTestu ?? Math.min(zegar.getDelta(), 0.05);
     const czas = dtTestu === undefined ? zegar.elapsedTime : (czasTestu += dtTestu);
-    const wolny = !okno.otwarty() && !KADR;
+    const wolny = !zajete() && !KADR;
     const przod = wolny ? (+(klawisze.has('KeyW') || klawisze.has('ArrowUp')) - +(klawisze.has('KeyS') || klawisze.has('ArrowDown'))) : 0;
     const bok = wolny ? (+(klawisze.has('KeyD') || klawisze.has('ArrowRight')) - +(klawisze.has('KeyA') || klawisze.has('ArrowLeft'))) : 0;
     if (przod || bok) oczekujaca = null;
-    const kolizje = [...pokoj.elementy.values()].filter((e) => e.rodzaj === 'obiekt' && (e.def as Obiekt).kolizja && e.stan !== 'laduje').map((e) => e.aabb);
+    // `znikaPo`: rzecz znika, gdy świat ma flagę (runy topnieją po zagadce) — bez kolizji i bez akcji
+    for (const e of pokoj.elementy.values()) { const f = (e.def as Obiekt).znikaPo; if (f) e.grupa.visible = !flagi.ma(f); }
+    pokretla.krok(dt);
+    wiazki.krok(dt);
+    znicze.krok(dt, czas);
+    oltarz.krok(dt, czas);
+    // 🧭 wyznaczony kurs: astrolabium powoli się obraca (pierścienie „ruszyły”)
+    for (const e of pokoj.elementy.values()) { const a = (e.def as Obiekt).akcja; if (a?.rodzaj === 'kurs' && a.daje && flagi.ma(a.daje)) e.grupa.rotation.y += dt * 0.5; }
+    // ⚗️ uwarzony eliksir: nad kociołkiem pulsuje zielony blask
+    for (const e of pokoj.elementy.values()) {
+      const a = (e.def as Obiekt).akcja;
+      if (a?.rodzaj !== 'receptura' || !a.daje) continue;
+      let blask = e.grupa.getObjectByName('blask-eliksiru') as THREE.PointLight | undefined;
+      if (flagi.ma(a.daje)) {
+        if (!blask) { blask = new THREE.PointLight('#5dff8a', 0, 5, 1.6); blask.name = 'blask-eliksiru'; blask.position.y = (e.def as Obiekt).wysokosc + 0.4; e.grupa.add(blask); }
+        blask.intensity = 2.2 + Math.sin(czas * 3) * 0.8;
+      } else if (blask) blask.intensity = 0;
+    }
+    const kolizje = [...pokoj.elementy.values()].filter((e) => e.rodzaj === 'obiekt' && e.grupa.visible && (e.def as Obiekt).kolizja && e.stan !== 'laduje').map((e) => e.aabb);
     const v = wolny ? krokRuchu(gracz, dt, { przod, bok, bieg: klawisze.has('ShiftLeft') || klawisze.has('ShiftRight') }, kam.yaw, kolizje, m.wymiary.x / 2, m.wymiary.z / 2) : 0;
 
     const szept = skarbiec.krok(gracz.grupa.position, czas);
     const blisko = wolny ? najblizszy(gracz.grupa.position, pokoj.elementy.values(), skarbiec.zebrane) : null;
-    if (oczekujaca && blisko === oczekujaca) { dzialaj(oczekujaca); oczekujaca = null; gracz.cel = null; }
+    // kliknięta rzecz działa, gdy jest w zasięgu — nawet jeśli coś innego stoi bliżej (postument tuż przy drzwiach)
+    if (oczekujaca && wolny && (blisko === oczekujaca || (interaktywny(oczekujaca, skarbiec.zebrane) && odlegloscDoBryly(gracz.grupa.position, oczekujaca.aabb) <= ZASIEG))) { dzialaj(oczekujaca); oczekujaca = null; gracz.cel = null; }
     if (oczekujaca && !gracz.cel) oczekujaca = null;
 
     ustawWidok(dt);
+    pokoj.aktualizuj(czas, kamera);
     renderer.render(scena, kamera);
 
     // HUD
     const zebrane = skarbiec.zebrane.size;
     const b = stanBryl();
     $('hud').textContent = `${swiat.nazwa} · ${m.nazwa} (v${m.wersja})\n💎 Skarby: ${zebrane}/${wszystkieSkarby}` +
+      (zagadkowy || flagi.lista().length ? `\n🗝️ Odkrycia: ${flagi.lista().length}` : '') +
       (b.gotowe < b.wszystkie ? `\n🗿 Bryły: ${b.gotowe}/${b.wszystkie}${b.bledy.length ? ` (${b.bledy.length} błąd)` : ''}` : '') +
       `\n${OPIS_MUZYKI[muzyka.stan()]}`;
     const szeptEl = $('szept');
@@ -255,18 +350,33 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     if (szept) szeptEl.textContent = `„${szept}”`;
     const podp = $('podpowiedz');
     podp.hidden = !blisko;
-    if (blisko) podp.textContent = `[E] ${czasownik(blisko)} ${blisko.def.nazwa || blisko.id}`;
+    if (blisko) podp.textContent = `[E] ${czasownik(blisko, flagi)} ${blisko.def.nazwa || blisko.id}`;
     if (komunikatDo && performance.now() > komunikatDo) { $('komunikat').hidden = true; komunikatDo = 0; window.__gra.komunikat = null; }
 
     Object.assign(window.__gra, {
       stan: 'gra', swiat: m.swiat, pokoj: m.id, wersja: m.wersja,
       x: +gracz.grupa.position.x.toFixed(3), z: +gracz.grupa.position.z.toFixed(3), predkosc: +v.toFixed(2),
       blisko: blisko?.id ?? null, dialog: okno.otwarty(), skarby: { zebrane, wszystkie: wszystkieSkarby },
-      bryly: b, muzyka: muzyka.stan(), zasieg: ZASIEG,
+      bryly: b, muzyka: muzyka.stan(), zasieg: ZASIEG, flagi: flagi.lista(), karta: karta.otwarta(), pokretla: pokretla.stan(),
     });
   };
   renderer.setAnimationLoop(() => klatka());
   // ?test: testy (i ukryty panel przeglądarki, w którym pętla animacji stoi) kręcą grą klatka po klatce
+  if (parametry.has('test')) {
+    window.__gra.odpowiedz = (t: string) => karta.odpowiedz(t);
+    // ta sama droga co klik na rzecz: podejście, a w zasięgu — akcja
+    window.__gra.podejdz = (id: string) => { const el = pokoj.elementy.get(id); if (!el || zajete()) return false; podejdz(el); return true; };
+    window.__gra.zamknijKarte = () => karta.zamknij();
+    window.__gra.kurs = (u?: number[]) => karta.wyznaczKurs(u);
+    window.__gra.warz = (u?: number[]) => karta.warz(u);
+    window.__gra.znicze = () => znicze.stan();
+    window.__gra.brama = (i: number) => karta.wybierzCel(i);
+    window.__gra.stworz = (slowo: string) => { const a = [...pokoj.elementy.values()].map((e) => (e.def as Obiekt).akcja).find((x) => x?.rodzaj === 'stworz_ze_slowa'); return a?.rodzaj === 'stworz_ze_slowa' ? oltarz.stworz(slowo, a.miejsce, a.wysokosc) : Promise.resolve(null); };
+    window.__gra.slowo = () => oltarz.obecne();
+    window.__gra.paszport = () => czytajPaszport();
+    window.__gra.wiazki = () => wiazki.swieca();
+    window.__gra.idzNa = (x: number, z: number) => { oczekujaca = null; gracz.cel = new THREE.Vector3(x, 0, z); };
+  }
   if (parametry.has('test')) window.__klatki = (n: number, dt = 1 / 30) => { for (let i = 0; i < n; i++) klatka(dt); return { x: window.__gra.x, z: window.__gra.z }; };
 }
 

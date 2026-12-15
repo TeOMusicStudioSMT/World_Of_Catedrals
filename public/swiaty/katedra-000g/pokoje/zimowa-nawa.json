@@ -3,40 +3,713 @@
   "id": "zimowa-nawa",
   "swiat": "katedra-000g",
   "nazwa": "Zimowa Nawa",
-  "wersja": 1,
-  "wymiary": { "x": 10, "z": 22, "wys": 10 },
-  "wyglad": { "podloga": "#c9d3df", "sciany": "#8e9bb0", "sufit": "#2a3242", "tlo": "#0a0e16", "mgla": 0.25 },
-  "start": { "x": 0, "z": 9.6, "obrot": 0 },
+  "wersja": 4,
+  "wymiary": {
+    "x": 12,
+    "z": 18,
+    "wys": 8
+  },
+  "wyglad": {
+    "podloga": "#7f848c",
+    "sciany": "#8c9097",
+    "sufit": "#1b1f27",
+    "tlo": "#05070b",
+    "mgla": 0.12
+  },
+  "start": {
+    "x": 0,
+    "z": 7.3,
+    "obrot": 0
+  },
   "swiatla": [
-    { "id": "zimowa-poswiata", "rodzaj": "polkula", "kolor": "#cfe0ff", "moc": 0.8 },
-    { "id": "ksiezyc", "rodzaj": "kierunkowe", "kolor": "#9fb8ff", "moc": 0.9, "poz": [-4, 9, 6] },
-    { "id": "swiece-oltarza", "rodzaj": "punkt", "kolor": "#ffcf8a", "moc": 9, "poz": [0, 3.5, -8.5], "zasieg": 12 },
-    { "id": "swieca-lewa", "rodzaj": "punkt", "kolor": "#ffd9a0", "moc": 4, "poz": [-3.2, 2.6, -2], "zasieg": 8 },
-    { "id": "swieca-prawa", "rodzaj": "punkt", "kolor": "#ffd9a0", "moc": 4, "poz": [3.2, 2.6, 4], "zasieg": 8 }
+    {
+      "id": "zimowa-poswiata",
+      "rodzaj": "polkula",
+      "kolor": "#b8c8e8",
+      "moc": 0.45,
+      "poz": null,
+      "zasieg": null
+    },
+    {
+      "id": "ksiezyc",
+      "rodzaj": "kierunkowe",
+      "kolor": "#9fb8ff",
+      "moc": 0.5,
+      "poz": [
+        0,
+        7,
+        -8
+      ],
+      "zasieg": null
+    },
+    {
+      "id": "blask-witrazy",
+      "rodzaj": "punkt",
+      "kolor": "#8fb0ff",
+      "moc": 2,
+      "poz": [
+        0,
+        5.5,
+        -7.8
+      ],
+      "zasieg": 12
+    },
+    {
+      "id": "latarnia-dzwonow-n",
+      "rodzaj": "punkt",
+      "kolor": "#ffb46b",
+      "moc": 3.4,
+      "poz": [
+        -5.72,
+        3.6,
+        -3.4
+      ],
+      "zasieg": 10,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-dzwonow-s",
+      "rodzaj": "punkt",
+      "kolor": "#ffb46b",
+      "moc": 3.4,
+      "poz": [
+        -5.72,
+        3.6,
+        2.4
+      ],
+      "zasieg": 10,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-run",
+      "rodzaj": "punkt",
+      "kolor": "#ffb46b",
+      "moc": 3.2,
+      "poz": [
+        5.72,
+        3,
+        -3.4
+      ],
+      "zasieg": 9,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-wschodnia",
+      "rodzaj": "punkt",
+      "kolor": "#ffb46b",
+      "moc": 3,
+      "poz": [
+        5.72,
+        3,
+        3.6
+      ],
+      "zasieg": 9,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-pulpitu",
+      "rodzaj": "punkt",
+      "kolor": "#ffc07a",
+      "moc": 3.6,
+      "poz": [
+        0,
+        4.2,
+        1.4
+      ],
+      "zasieg": 10,
+      "latarnia": true
+    },
+    {
+      "id": "swieca-lewa",
+      "rodzaj": "punkt",
+      "kolor": "#ffc98a",
+      "moc": 0.8,
+      "poz": [
+        -1.7,
+        1.6,
+        -0.8
+      ],
+      "zasieg": 4
+    },
+    {
+      "id": "swieca-prawa",
+      "rodzaj": "punkt",
+      "kolor": "#ffc98a",
+      "moc": 0.8,
+      "poz": [
+        1.7,
+        1.6,
+        -0.8
+      ],
+      "zasieg": 4
+    }
   ],
   "obiekty": [
-    { "id": "luk-biblioteki", "nazwa": "Łuk Biblioteki Katedry", "bryla": "skladnica:bryly/katedra-biblioteka-monumentalna-polok/model.glb", "poz": [0, 0, -9.6], "wysokosc": 4.2, "akcja": { "rodzaj": "opis", "tekst": "Łuk z półek pełnych świateł. Każda księga to czyjaś pauza, odłożona na później. Za łukiem kiedyś otworzy się Biblioteka." } },
-    { "id": "mistrz-pauzy", "nazwa": "Mistrz Pauzy", "bryla": "skladnica:bryly/mistrz-pauzy/model.glb", "poz": [-1.9, 0, -7.2], "obrot": 25, "wysokosc": 1.85, "akcja": { "rodzaj": "dialog", "dialog": "mistrz-pauzy" } },
-    { "id": "bohater-nawa", "nazwa": "Nawa", "bryla": "skladnica:bryly/bohater-nawa/model.glb", "poz": [1.9, 0, 1.2], "obrot": -30, "wysokosc": 1.8, "akcja": { "rodzaj": "dialog", "dialog": "nawa" } },
-    { "id": "choinka", "nazwa": "Drzewo Gaju", "bryla": "skladnica:bryly/drzewo-gaju-gruby-skrecony-pien-z-kora/model.glb", "poz": [3.7, 0, -8.6], "wysokosc": 3.6, "akcja": { "rodzaj": "opis", "tekst": "Drzewo Gaju przyszło do Katedry na zimę. Ktoś zawiesił na nim siedem iskier wokół ogniska." } },
-    { "id": "kolumna-l1", "nazwa": "Kolumna", "ksztalt": "kolumna", "kolor": "#dfe6f0", "poz": [-3.3, 0, -6], "wysokosc": 10 },
-    { "id": "kolumna-l2", "nazwa": "Kolumna", "ksztalt": "kolumna", "kolor": "#dfe6f0", "poz": [-3.3, 0, -1], "wysokosc": 10 },
-    { "id": "kolumna-l3", "nazwa": "Kolumna", "ksztalt": "kolumna", "kolor": "#dfe6f0", "poz": [-3.3, 0, 4], "wysokosc": 10 },
-    { "id": "kolumna-p1", "nazwa": "Kolumna", "ksztalt": "kolumna", "kolor": "#dfe6f0", "poz": [3.3, 0, -6], "wysokosc": 10 },
-    { "id": "kolumna-p2", "nazwa": "Kolumna", "ksztalt": "kolumna", "kolor": "#dfe6f0", "poz": [3.3, 0, -1], "wysokosc": 10 },
-    { "id": "kolumna-p3", "nazwa": "Kolumna", "ksztalt": "kolumna", "kolor": "#dfe6f0", "poz": [3.3, 0, 4], "wysokosc": 10 },
-    { "id": "lawa-l1", "nazwa": "Ława", "ksztalt": "lawa", "kolor": "#5b4636", "poz": [-1.5, 0, -3.5], "wysokosc": 0.5 },
-    { "id": "lawa-p1", "nazwa": "Ława", "ksztalt": "lawa", "kolor": "#5b4636", "poz": [1.5, 0, -3.5], "wysokosc": 0.5 },
-    { "id": "lawa-l2", "nazwa": "Ława", "ksztalt": "lawa", "kolor": "#5b4636", "poz": [-1.5, 0, -1.5], "wysokosc": 0.5 },
-    { "id": "lawa-p2", "nazwa": "Ława", "ksztalt": "lawa", "kolor": "#5b4636", "poz": [1.5, 0, -1.5], "wysokosc": 0.5 },
-    { "id": "lawa-l3", "nazwa": "Ława", "ksztalt": "lawa", "kolor": "#5b4636", "poz": [-1.5, 0, 3], "wysokosc": 0.5 },
-    { "id": "lawa-p3", "nazwa": "Ława", "ksztalt": "lawa", "kolor": "#5b4636", "poz": [1.5, 0, 3], "wysokosc": 0.5 },
-    { "id": "drzwi-komnata", "nazwa": "Drzwi do Komnaty Składnicy", "ksztalt": "plyta", "kolor": "#3c4a63", "poz": [3, 0, 10.95], "obrot": 180, "wysokosc": 2.4, "akcja": { "rodzaj": "przejscie", "swiat": "teogochi", "pokoj": "komnata-skladnicy" } }
+    {
+      "id": "luk-biblioteki",
+      "nazwa": "Łuk Biblioteki Katedry",
+      "bryla": "skladnica:bryly/katedra-biblioteka-monumentalna-polok/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        0,
+        0,
+        -8.4
+      ],
+      "obrot": 0,
+      "wysokosc": 4.2,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Łuk z półek pełnych świateł. Każda księga to czyjaś pauza, odłożona na później. Za łukiem kiedyś otworzy się Biblioteka."
+      }
+    },
+    {
+      "id": "witraz-zachodni",
+      "nazwa": "Witraż",
+      "bryla": null,
+      "ksztalt": "witraz",
+      "kolor": null,
+      "poz": [
+        -3.9,
+        2.4,
+        -8.98
+      ],
+      "obrot": 0,
+      "wysokosc": 3.4,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "witraz-srodkowy",
+      "nazwa": "Witraż",
+      "bryla": null,
+      "ksztalt": "witraz",
+      "kolor": null,
+      "poz": [
+        0,
+        4.6,
+        -8.98
+      ],
+      "obrot": 0,
+      "wysokosc": 3,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "witraz-wschodni",
+      "nazwa": "Witraż",
+      "bryla": null,
+      "ksztalt": "witraz",
+      "kolor": null,
+      "poz": [
+        3.9,
+        2.4,
+        -8.98
+      ],
+      "obrot": 0,
+      "wysokosc": 3.4,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "mistrz-pauzy",
+      "nazwa": "Mistrz Pauzy",
+      "bryla": "skladnica:bryly/mistrz-pauzy/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -2.3,
+        0,
+        -6.4
+      ],
+      "obrot": 25,
+      "wysokosc": 1.85,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "dialog",
+        "dialog": "mistrz-pauzy"
+      }
+    },
+    {
+      "id": "bohater-nawa",
+      "nazwa": "Nawa",
+      "bryla": "skladnica:bryly/bohater-nawa/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        2.7,
+        0,
+        -4.4
+      ],
+      "obrot": -40,
+      "wysokosc": 1.8,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "dialog",
+        "dialog": "nawa"
+      }
+    },
+    {
+      "id": "choinka",
+      "nazwa": "Drzewo Gaju",
+      "bryla": "skladnica:bryly/drzewo-gaju-gruby-skrecony-pien-z-kora/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        4.5,
+        0,
+        -7.3
+      ],
+      "obrot": 0,
+      "wysokosc": 3.6,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Drzewo Gaju przyszło do Katedry na zimę. Ktoś zawiesił na nim siedem iskier wokół ogniska."
+      }
+    },
+    {
+      "id": "podest",
+      "nazwa": "Podest",
+      "bryla": "skladnica:bryly/okragly-podest/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        0,
+        0,
+        0
+      ],
+      "obrot": 0,
+      "wysokosc": 0.3,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "pulpit-strofy",
+      "nazwa": "Pulpit z księgą",
+      "bryla": null,
+      "ksztalt": "pulpit",
+      "kolor": "#4a3524",
+      "poz": [
+        0,
+        0.3,
+        0
+      ],
+      "obrot": 180,
+      "wysokosc": 1.25,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Pieśń Dzwonów",
+        "tekst": "Na otwartej stronie, pod szronem, ktoś zapisał pieśń:\n„Najpierw zbudź najcichszy Szron,\npotem niech Latarnia wskaże drogę,\nŹródło niech zagra trzecie spod lodu,\na Pauza zamknie pieśń — i lód puści.”",
+        "obraz": null,
+        "daje": "strofa-nawy"
+      }
+    },
+    {
+      "id": "swiecznik-lewy",
+      "nazwa": "Świecznik",
+      "bryla": null,
+      "ksztalt": "swiecznik",
+      "kolor": null,
+      "poz": [
+        -1.7,
+        0,
+        -0.8
+      ],
+      "obrot": 0,
+      "wysokosc": 1.5,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "swiecznik-prawy",
+      "nazwa": "Świecznik",
+      "bryla": null,
+      "ksztalt": "swiecznik",
+      "kolor": null,
+      "poz": [
+        1.7,
+        0,
+        -0.8
+      ],
+      "obrot": 0,
+      "wysokosc": 1.5,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "jarzmo-dzwonow",
+      "nazwa": "Jarzmo dzwonów",
+      "bryla": "skladnica:bryly/jarzmo-dzwon-w/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -5.3,
+        0,
+        -0.6
+      ],
+      "obrot": 90,
+      "wysokosc": 3.3,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "dzwon-1",
+      "nazwa": "Dzwon I · Źródło",
+      "bryla": "skladnica:bryly/mosiezny-dzwon/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -5.3,
+        1.94,
+        -2.4
+      ],
+      "obrot": 0,
+      "wysokosc": 0.9,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Dzwon I — Źródło",
+        "tekst": "Największy. Na płaszczu wybito: „I · ŹRÓDŁO”. Głos najniższy, jak oddech pod lodem.",
+        "obraz": null
+      }
+    },
+    {
+      "id": "dzwon-2",
+      "nazwa": "Dzwon II · Pauza",
+      "bryla": "skladnica:bryly/mosiezny-dzwon/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -5.3,
+        2.22,
+        -1.2
+      ],
+      "obrot": 0,
+      "wysokosc": 0.62,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Dzwon II — Pauza",
+        "tekst": "Na płaszczu: „II · PAUZA”. Brzmi krótko i zaraz milknie, jakby czekał na odpowiedź.",
+        "obraz": null
+      }
+    },
+    {
+      "id": "dzwon-3",
+      "nazwa": "Dzwon III · Szron",
+      "bryla": "skladnica:bryly/mosiezny-dzwon/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -5.3,
+        2.34,
+        0
+      ],
+      "obrot": 0,
+      "wysokosc": 0.5,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Dzwon III — Szron",
+        "tekst": "Najmniejszy, cały w szronie. Napis: „III · SZRON”. Ledwie szepcze.",
+        "obraz": null
+      }
+    },
+    {
+      "id": "dzwon-4",
+      "nazwa": "Dzwon IV · Latarnia",
+      "bryla": "skladnica:bryly/mosiezny-dzwon/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -5.3,
+        2.09,
+        1.2
+      ],
+      "obrot": 0,
+      "wysokosc": 0.75,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Dzwon IV — Latarnia",
+        "tekst": "Na płaszczu: „IV · LATARNIA”. Odbija płomień latarni jak lusterko.",
+        "obraz": null
+      }
+    },
+    {
+      "id": "stol-mechanizmu",
+      "nazwa": "Stół mechanizmu",
+      "bryla": null,
+      "ksztalt": "stol",
+      "kolor": "#4f3b2a",
+      "poz": [
+        -4.4,
+        0,
+        4.4
+      ],
+      "obrot": 90,
+      "wysokosc": 1,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "zebatka-duza",
+      "nazwa": "Zębatki dzwonnicy",
+      "bryla": "skladnica:bryly/zeliwna-zebatka/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -4.42,
+        1,
+        4.05
+      ],
+      "obrot": 0,
+      "wysokosc": 0.05,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Zębatki dzwonnicy zamarzły w pół obrotu. Do każdego dzwonu biegnie linka z numerem — od I przy północnej ścianie do IV od strony wejścia."
+      }
+    },
+    {
+      "id": "zebatka-mala",
+      "nazwa": "Zębatka",
+      "bryla": "skladnica:bryly/zeliwna-zebatka/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -4.35,
+        1,
+        4.9
+      ],
+      "obrot": 20,
+      "wysokosc": 0.05,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "drzwi-komnata",
+      "nazwa": "Drzwi do Komnaty Składnicy",
+      "bryla": null,
+      "ksztalt": "plyta",
+      "kolor": "#3c4a63",
+      "poz": [
+        5.96,
+        0,
+        -2
+      ],
+      "obrot": -90,
+      "wysokosc": 2.6,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "przejscie",
+        "pokoj": "komnata-skladnicy",
+        "swiat": "teogochi",
+        "wymaga": [
+          "runy-stopione"
+        ],
+        "zamkniete": "Lodowe runy trzymają drzwi. Pieczęć na postumencie czeka na pieśń dzwonów."
+      }
+    },
+    {
+      "id": "runy-na-drzwiach",
+      "nazwa": "Lodowe runy",
+      "bryla": null,
+      "ksztalt": "runy",
+      "kolor": "#bfeaff",
+      "poz": [
+        5.9,
+        0.2,
+        -2
+      ],
+      "obrot": -90,
+      "wysokosc": 2.3,
+      "kolizja": false,
+      "akcja": null,
+      "znikaPo": "runy-stopione"
+    },
+    {
+      "id": "postument-pieczeci",
+      "nazwa": "Lodowa pieczęć",
+      "bryla": "skladnica:bryly/postument-z-lodowa-pieczecia/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        4.8,
+        0,
+        0.5
+      ],
+      "obrot": 0,
+      "wysokosc": 1.3,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "zagadka",
+        "pytanie": "Pieczęć słucha dzwonów. W jakiej kolejności mają zabrzmieć? Podaj numery dzwonów (np. 1 2 3 4).",
+        "odpowiedzi": [
+          "3 4 1 2",
+          "3412",
+          "3-4-1-2",
+          "3, 4, 1, 2",
+          "III IV I II"
+        ],
+        "podpowiedz": "Pieśń z pulpitu wymienia dzwony po imieniu. Imię i numer każdego dzwonu są na jego płaszczu.",
+        "po": "Szron, Latarnia, Źródło, Pauza — dzwony odpowiadają po kolei. Runy pękają i spływają wodą po drzwiach.",
+        "wymaga": [
+          "strofa-nawy"
+        ],
+        "zamkniete": "Pieczęć milczy. Ktoś zapisał pieśń dzwonów — poszukaj jej na pulpicie.",
+        "daje": "runy-stopione"
+      }
+    },
+    {
+      "id": "lawa-1",
+      "nazwa": "Ława",
+      "bryla": null,
+      "ksztalt": "lawa",
+      "kolor": "#5b4636",
+      "poz": [
+        -2.6,
+        0,
+        3.4
+      ],
+      "obrot": 0,
+      "wysokosc": 0.5,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "lawa-2",
+      "nazwa": "Ława",
+      "bryla": null,
+      "ksztalt": "lawa",
+      "kolor": "#5b4636",
+      "poz": [
+        2.6,
+        0,
+        3.4
+      ],
+      "obrot": 0,
+      "wysokosc": 0.5,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "lawa-3",
+      "nazwa": "Ława",
+      "bryla": null,
+      "ksztalt": "lawa",
+      "kolor": "#5b4636",
+      "poz": [
+        -2.6,
+        0,
+        5.4
+      ],
+      "obrot": 0,
+      "wysokosc": 0.5,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "lawa-4",
+      "nazwa": "Ława",
+      "bryla": null,
+      "ksztalt": "lawa",
+      "kolor": "#5b4636",
+      "poz": [
+        2.6,
+        0,
+        5.4
+      ],
+      "obrot": 0,
+      "wysokosc": 0.5,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "beczka-zimowa",
+      "nazwa": "Beczka",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#5a4330",
+      "poz": [
+        -3.6,
+        0,
+        8.2
+      ],
+      "obrot": 0,
+      "wysokosc": 0.9,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "drzwi-karczma",
+      "nazwa": "Drzwi do Karczmy Latarników",
+      "bryla": null,
+      "ksztalt": "plyta",
+      "kolor": "#3a2614",
+      "poz": [
+        -5.96,
+        0,
+        6.3
+      ],
+      "obrot": 90,
+      "wysokosc": 2.4,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "przejscie",
+        "pokoj": "karczma",
+        "swiat": "one-jo-puso"
+      }
+    }
   ],
   "skarby": [
-    { "id": "skrzynia-kustosza", "nazwa": "Skrzynia Kustosza", "bryla": "skladnica:bryly/skrzynia/model.glb", "poz": [-4.2, 0, 8.6], "wysokosc": 0.7 },
-    { "id": "ksiega-floom", "nazwa": "Księga Floom", "bryla": "skladnica:bryly/ksiega-floom-z-okladka-z-granatowej-skor/model.glb", "poz": [4.3, 0, 1.5], "wysokosc": 0.45, "ukryty": true, "podpowiedz": "Między kolumnami po prawej szeleszczą kartki, choć nikt nie czyta." }
+    {
+      "id": "skrzynia-kustosza",
+      "nazwa": "Skrzynia Kustosza",
+      "bryla": "skladnica:bryly/skrzynia/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -4.7,
+        0,
+        7.8
+      ],
+      "wysokosc": 0.7,
+      "ukryty": false,
+      "podpowiedz": ""
+    },
+    {
+      "id": "ksiega-floom",
+      "nazwa": "Księga Floom",
+      "bryla": "skladnica:bryly/ksiega-floom-z-okladka-z-granatowej-skor/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        4.9,
+        0,
+        6.6
+      ],
+      "wysokosc": 0.45,
+      "ukryty": true,
+      "podpowiedz": "Pod wschodnią ścianą, w zaspie, szeleszczą kartki, choć nikt nie czyta."
+    }
   ],
-  "muzyka": { "plik": "muzyka:DistroKid/0.00G Christmas (artysta 0.00G)/02 Silent Cathedral.wav", "glosnosc": 0.35 },
-  "autor_zmiany": "klaudiusz"
+  "muzyka": {
+    "plik": "muzyka:DistroKid/0.00G Christmas (artysta 0.00G)/02 Silent Cathedral.wav",
+    "glosnosc": 0.35
+  },
+  "autor_zmiany": "klaudiusz",
+  "motyw": {
+    "podloga": "kamien",
+    "sciany": "kamien",
+    "cokol": null,
+    "cokolWys": 0,
+    "belki": true,
+    "cienie": true,
+    "ekspozycja": 1.1,
+    "snieg": 0.55
+  }
 }

@@ -1,0 +1,542 @@
+{
+  "format": "pokoj-1",
+  "id": "sala-portalu",
+  "swiat": "one-jo-puso",
+  "nazwa": "Sala Portalu",
+  "wersja": 4,
+  "wymiary": {
+    "x": 14,
+    "z": 13,
+    "wys": 6
+  },
+  "wyglad": {
+    "podloga": "#e4dccd",
+    "sciany": "#b7a88f",
+    "sufit": "#2a2218",
+    "tlo": "#05060a",
+    "mgla": 0.015
+  },
+  "start": {
+    "x": -5.4,
+    "z": 4.4,
+    "obrot": 0
+  },
+  "swiatla": [
+    {
+      "id": "blask-sali",
+      "rodzaj": "polkula",
+      "kolor": "#ffe9c4",
+      "moc": 0.75,
+      "poz": null,
+      "zasieg": null
+    },
+    {
+      "id": "wir-portalu",
+      "rodzaj": "punkt",
+      "kolor": "#ffd27a",
+      "moc": 4.5,
+      "poz": [
+        0,
+        2.4,
+        -5
+      ],
+      "zasieg": 10
+    },
+    {
+      "id": "latarnia-zach-1",
+      "rodzaj": "punkt",
+      "kolor": "#ffc27a",
+      "moc": 2.6,
+      "poz": [
+        -6.92,
+        2.8,
+        -3.6
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-zach-2",
+      "rodzaj": "punkt",
+      "kolor": "#ffc27a",
+      "moc": 2.6,
+      "poz": [
+        -6.92,
+        2.8,
+        1.6
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-wsch-1",
+      "rodzaj": "punkt",
+      "kolor": "#ffc27a",
+      "moc": 2.6,
+      "poz": [
+        6.92,
+        2.8,
+        -3.6
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-wsch-2",
+      "rodzaj": "punkt",
+      "kolor": "#ffc27a",
+      "moc": 2.6,
+      "poz": [
+        6.92,
+        2.8,
+        1.6
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-pld",
+      "rodzaj": "punkt",
+      "kolor": "#ffc27a",
+      "moc": 2.2,
+      "poz": [
+        3,
+        2.8,
+        6.42
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    }
+  ],
+  "obiekty": [
+    {
+      "id": "portal",
+      "nazwa": "Brama Wymiarów",
+      "bryla": "skladnica:bryly/portal-gwiezdny/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        0,
+        0,
+        -5.9
+      ],
+      "obrot": 0,
+      "wysokosc": 4.4,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "brama",
+        "tytul": "Brama Wymiarów",
+        "cele": [
+          {
+            "nazwa": "🏠 Powrót do Karczmy",
+            "opis": "Zagraj jeszcze raz od pierwszego pokoju.",
+            "pokoj": "karczma",
+            "swiat": null
+          },
+          {
+            "nazwa": "⛵ Wypłyń na Ocean",
+            "opis": "One Jo-Puso — żaglowiec Latarni na otwartym morzu.",
+            "apka": "one-jo-puso"
+          },
+          {
+            "nazwa": "🏝️ Zejdź na Wyspy",
+            "opis": "Teterhia — Wieczna Saga.",
+            "apka": "teterhia-wieczna-saga"
+          },
+          {
+            "nazwa": "✨ Mini Katedra",
+            "opis": "Nowe pokoje: Ołtarz Słowa.",
+            "pokoj": "mini-katedra",
+            "swiat": null
+          }
+        ],
+        "ukonczenie": "prolog-katedry",
+        "wymaga": [
+          "kule-zapalone"
+        ],
+        "zamkniete": "Wir śpi, złoto stoi w miejscu. Sześć kul na kolumnach jest ciemnych — portal czeka, aż pieśń się narodzi."
+      }
+    },
+    {
+      "id": "kolumna-ciszy",
+      "nazwa": "Kolumna Ciszy",
+      "bryla": "skladnica:bryly/kolumna-z-kula/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -4.6,
+        0,
+        -0.8
+      ],
+      "obrot": 0,
+      "wysokosc": 3.2,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "znicz",
+        "grupa": "kule-sali",
+        "kolejnosc": 1,
+        "po": ""
+      }
+    },
+    {
+      "id": "kolumna-oddechu",
+      "nazwa": "Kolumna Oddechu",
+      "bryla": "skladnica:bryly/kolumna-z-kula/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        2.6,
+        0,
+        -3.4
+      ],
+      "obrot": 0,
+      "wysokosc": 3.2,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "znicz",
+        "grupa": "kule-sali",
+        "kolejnosc": 2,
+        "po": ""
+      }
+    },
+    {
+      "id": "kolumna-iskry",
+      "nazwa": "Kolumna Iskry",
+      "bryla": "skladnica:bryly/kolumna-z-kula/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        3.4,
+        0,
+        2.6
+      ],
+      "obrot": 0,
+      "wysokosc": 3.2,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "znicz",
+        "grupa": "kule-sali",
+        "kolejnosc": 3,
+        "po": ""
+      }
+    },
+    {
+      "id": "kolumna-nuty",
+      "nazwa": "Kolumna Nuty",
+      "bryla": "skladnica:bryly/kolumna-z-kula/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -3.4,
+        0,
+        2.6
+      ],
+      "obrot": 0,
+      "wysokosc": 3.2,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "znicz",
+        "grupa": "kule-sali",
+        "kolejnosc": 4,
+        "po": ""
+      }
+    },
+    {
+      "id": "kolumna-refrenu",
+      "nazwa": "Kolumna Refrenu",
+      "bryla": "skladnica:bryly/kolumna-z-kula/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        4.6,
+        0,
+        -0.8
+      ],
+      "obrot": 0,
+      "wysokosc": 3.2,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "znicz",
+        "grupa": "kule-sali",
+        "kolejnosc": 5,
+        "po": ""
+      }
+    },
+    {
+      "id": "kolumna-echa",
+      "nazwa": "Kolumna Echa",
+      "bryla": "skladnica:bryly/kolumna-z-kula/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -2.6,
+        0,
+        -3.4
+      ],
+      "obrot": 0,
+      "wysokosc": 3.2,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "znicz",
+        "grupa": "kule-sali",
+        "kolejnosc": 6,
+        "po": "🌀 Szósta kula rozbłyska — złoty wir w portalu budzi się i zaczyna wirować. Droga do domu stoi otworem.",
+        "daje": "kule-zapalone"
+      }
+    },
+    {
+      "id": "oltarz",
+      "nazwa": "Księga Pieśni",
+      "bryla": "skladnica:bryly/oltarz-z-ksiega/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        0,
+        0,
+        0.4
+      ],
+      "obrot": 0,
+      "wysokosc": 1.3,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Księga Pieśni",
+        "tekst": "„Każda pieśń rodzi się tak samo.\nNajpierw jest CISZA. Z ciszy bierze się ODDECH, z oddechu ISKRA.\nIskra staje się NUTĄ, nuty składają się w REFREN,\na po refrenie zostaje już tylko ECHO.\nZapal kule w tej kolejności — jeden fałszywy ton, a wszystkie zgasną.”",
+        "obraz": null,
+        "daje": "ksiega-piesni"
+      }
+    },
+    {
+      "id": "krysztal-zachodni",
+      "nazwa": "Kryształ górski",
+      "bryla": "skladnica:bryly/postument-z-krysztalem/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -1.8,
+        0,
+        -3.1
+      ],
+      "obrot": 0,
+      "wysokosc": 1.4,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "W krysztale drży nagrane echo: „…z ciszy… oddech… iskra…”. Dalej szum, jakby ktoś zgubił resztę pieśni na ołtarzu."
+      }
+    },
+    {
+      "id": "krysztal-wschodni",
+      "nazwa": "",
+      "bryla": "skladnica:bryly/postument-z-krysztalem/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        1.8,
+        0,
+        -3.1
+      ],
+      "obrot": 0,
+      "wysokosc": 1.4,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "znicz-portalu-l",
+      "nazwa": "",
+      "bryla": "skladnica:bryly/postument-z-krysztalem/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -2.4,
+        0,
+        -5.7
+      ],
+      "obrot": 0,
+      "wysokosc": 1.1,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "znicz-portalu-p",
+      "nazwa": "",
+      "bryla": "skladnica:bryly/postument-z-krysztalem/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        2.4,
+        0,
+        -5.7
+      ],
+      "obrot": 0,
+      "wysokosc": 1.1,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "witraz-zach",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "witraz",
+      "kolor": "#ffcf7a",
+      "poz": [
+        -6.95,
+        1.2,
+        -2.2
+      ],
+      "obrot": 90,
+      "wysokosc": 2.6,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "witraz-wsch",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "witraz",
+      "kolor": "#ffcf7a",
+      "poz": [
+        6.95,
+        1.2,
+        -2.2
+      ],
+      "obrot": -90,
+      "wysokosc": 2.6,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "witraz-wsch-2",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "witraz",
+      "kolor": "#ffcf7a",
+      "poz": [
+        6.95,
+        1.2,
+        3.4
+      ],
+      "obrot": -90,
+      "wysokosc": 2.6,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "skrzynia-zach",
+      "nazwa": "",
+      "bryla": "skladnica:bryly/skrzynia-kustosza-z-drewna-i-mosiadzu-z/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -5.6,
+        0,
+        -5.4
+      ],
+      "obrot": 30,
+      "wysokosc": 0.75,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "skrzynia-wsch",
+      "nazwa": "Skrzynia kustosza",
+      "bryla": "skladnica:bryly/skrzynia-kustosza-z-drewna-i-mosiadzu-z/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        5.6,
+        0,
+        -5.4
+      ],
+      "obrot": -30,
+      "wysokosc": 0.75,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "W skrzyni leży list: „Kto przeszedł Karczmę, Ładownię, Latarnię i Pracownię, ten wie, że każdy pokój był zwrotką. Tu śpiewa się refren.”"
+      }
+    },
+    {
+      "id": "skrzynia-pld",
+      "nazwa": "",
+      "bryla": "skladnica:bryly/skrzynia-kustosza-z-drewna-i-mosiadzu-z/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        5.8,
+        0,
+        5.3
+      ],
+      "obrot": -90,
+      "wysokosc": 0.75,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "drzwi-pracowni",
+      "nazwa": "Drzwi do Pracowni Alchemika",
+      "bryla": "skladnica:bryly/drzwi-alchemiczne/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -6.88,
+        0,
+        4.4
+      ],
+      "obrot": 90,
+      "wysokosc": 2.5,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "przejscie",
+        "pokoj": "pracownia-alchemika",
+        "swiat": null
+      }
+    }
+  ],
+  "skarby": [
+    {
+      "id": "krysztalowa-nuta",
+      "nazwa": "Kryształowa nuta",
+      "bryla": "skladnica:bryly/nuta-sosu-krysztalowa-nuta-muzyczna-z/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        5.8,
+        0.75,
+        5.3
+      ],
+      "wysokosc": 0.45,
+      "ukryty": false,
+      "podpowiedz": ""
+    },
+    {
+      "id": "mini-nutka",
+      "nazwa": "Mini-TeOgochi Nutka",
+      "bryla": "skladnica:bryly/mini-teogochi-nutka-obly-stworek-z-cie/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -3,
+        0,
+        -5.9
+      ],
+      "wysokosc": 0.5,
+      "ukryty": true,
+      "podpowiedz": "Coś nuci cicho za lewym kryształem przy portalu."
+    }
+  ],
+  "muzyka": {
+    "plik": "muzyka:Spotify_Releases/0.00G Christmas/07_Simply Home/original.mp3",
+    "glosnosc": 0.4
+  },
+  "autor_zmiany": "klaudiusz",
+  "motyw": {
+    "podloga": "marmur",
+    "sciany": "kamien",
+    "cokol": null,
+    "cokolWys": 0,
+    "belki": true,
+    "cienie": true,
+    "ekspozycja": 1.2
+  }
+}

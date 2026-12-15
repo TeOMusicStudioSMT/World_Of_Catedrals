@@ -10,7 +10,8 @@ import type { Skarb } from './manifest.ts';
 export const ODSLONA = 2.2;
 export const SZEPT = 4.5;
 
-const klucz = (swiat: string) => `swiaty-katedry:skarby:${swiat}`;
+export const kluczSkarbow = (swiat: string) => `swiaty-katedry:skarby:${swiat}`;
+const klucz = kluczSkarbow;
 
 export function wczytajZebrane(swiat: string, pokoj: string): Set<string> {
   try {
