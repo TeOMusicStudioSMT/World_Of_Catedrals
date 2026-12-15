@@ -3,21 +3,32 @@
  * Bez odpowiedzi zagadek, dobrych położeń, kolejności kul i receptur. Ten sam kształt daje symulator w Node
  * i świat gry w przeglądarce; `opiszWidok` robi z niego krótki tekst dla modelu.
  */
-import type { NazwaRuchu } from './ruchy.ts';
+import { nazwaRuchu, type NazwaRuchu } from './ruchy.ts';
+import { EN, t } from '../../jezyk.ts';
 import type { Akcja } from '../../silnik/manifest.ts';
 
 /** Co zrobi „użyj” — jak podpowiedź [E] w grze. */
-export const CZASOWNIK: Record<Akcja['rodzaj'], string> = {
+export const CZASOWNIK: Record<Akcja['rodzaj'], string> = EN ? {
+  dialog: 'Talk', opis: 'Examine', wskazowka: 'Read', zagadka: 'Solve', pokretlo: 'Turn', kurs: 'Plot course',
+  receptura: 'Brew', znicz: 'Light', brama: 'Enter', stworz_ze_slowa: 'Speak a word', kreator: 'Create room', przejscie: 'Go through',
+} : {
   dialog: 'Porozmawiaj', opis: 'Obejrzyj', wskazowka: 'Przeczytaj', zagadka: 'Rozwiąż', pokretlo: 'Obróć', kurs: 'Wyznacz kurs',
   receptura: 'Warz', znicz: 'Zapal', brama: 'Wejdź', stworz_ze_slowa: 'Wypowiedz słowo', kreator: 'Stwórz pokój', przejscie: 'Przejdź',
 };
 
+/** Czasownik skarbu i stany rzeczy — te same napisy czyta Wyrocznia. */
+export const ZABIERZ = t('Zabierz', 'Take');
+export const STAN = {
+  rozwiazana: t('rozwiązana', 'solved'), plonie: t('płonie', 'burning'), zgaszona: t('zgaszona', 'unlit'), przeczytana: t('przeczytana', 'read'),
+  patrzy: (p: string) => t(`patrzy: ${p}`, `faces: ${p}`),
+} as const;
+
 /** Co gracz WIDZI przy rzeczy (bez dobrych odpowiedzi): rozwiązana, położenie pokrętła, płonąca kula, przeczytany tekst. */
 export function stanRzeczy(a: Akcja, s: { ma(f: string): boolean; polozenie(): number; plonie(): number; przeczytana: boolean }): string | undefined {
-  if ((a.rodzaj === 'zagadka' || a.rodzaj === 'kurs' || a.rodzaj === 'receptura') && a.daje && s.ma(a.daje)) return 'rozwiązana';
-  if (a.rodzaj === 'pokretlo') return `patrzy: ${a.pozycje[s.polozenie()]}`;
-  if (a.rodzaj === 'znicz') return s.plonie() >= a.kolejnosc ? 'płonie' : 'zgaszona';
-  if ((a.rodzaj === 'wskazowka' || a.rodzaj === 'opis' || a.rodzaj === 'dialog') && s.przeczytana) return 'przeczytana';
+  if ((a.rodzaj === 'zagadka' || a.rodzaj === 'kurs' || a.rodzaj === 'receptura') && a.daje && s.ma(a.daje)) return STAN.rozwiazana;
+  if (a.rodzaj === 'pokretlo') return STAN.patrzy(a.pozycje[s.polozenie()]);
+  if (a.rodzaj === 'znicz') return s.plonie() >= a.kolejnosc ? STAN.plonie : STAN.zgaszona;
+  if ((a.rodzaj === 'wskazowka' || a.rodzaj === 'opis' || a.rodzaj === 'dialog') && s.przeczytana) return STAN.przeczytana;
   return undefined;
 }
 
@@ -79,30 +90,31 @@ export interface SwiatAgenta {
   wykonaj(r: import('./ruchy.ts').Ruch): import('./ruchy.ts').WynikRuchu | Promise<import('./ruchy.ts').WynikRuchu>;
 }
 
-const cytat = (t: string, max = 400) => `„${t.length > max ? `${t.slice(0, max - 1)}…` : t}”`;
+const cytat = (s: string, max = 400) => (EN ? `“${s.length > max ? `${s.slice(0, max - 1)}…` : s}”` : `„${s.length > max ? `${s.slice(0, max - 1)}…` : s}”`);
 const ponumeruj = (l: string[]) => l.map((x, i) => `${i + 1}. ${x}`).join(' · ');
 
 function opiszOkno(o: OknoWidoku): string {
   switch (o.rodzaj) {
-    case 'wskazowka': return `📜 ${o.tytul || 'Wskazówka'}: ${cytat(o.tekst)}${o.obraz ? ' (jest też obraz, którego nie widzisz)' : ''}`;
-    case 'zagadka': return `🧩 Zagadka: ${cytat(o.pytanie)}${o.rozwiazana ? ` — ${o.wynik}` : `${o.wynik ? ` — ostatnio: ${o.wynik}` : ''}${o.podpowiedz ? ` · 💡 ${o.podpowiedz}` : o.maPodpowiedz ? ' · (jest podpowiedź)' : ''}`}`;
-    case 'kurs': return `🧭 Astrolabium: ${o.tarcze.map((t, i) => `tarcza ${i + 1} „${t.nazwa}” [${ponumeruj(t.pozycje)}] teraz: ${t.pozycje[t.ustawienie]}`).join('; ')}${o.wynik ? ` — ${o.wynik}` : ''}`;
-    case 'receptura': return `⚗️ Kociołek: wrzuć ${o.ile} składników po kolei z: ${ponumeruj(o.skladniki)}${o.wynik ? ` — ${o.wynik}` : ''}`;
-    case 'dialog': return `💬 ${o.kto}: ${cytat(o.tekst)}${o.opcje.length ? ` — opcje: ${ponumeruj(o.opcje)}` : ''}`;
-    case 'brama': return `🌀 ${o.tytul}: cele: ${ponumeruj(o.cele)}${o.wynik ? ` — ${o.wynik}` : ''}`;
+    case 'wskazowka': return `📜 ${o.tytul || t('Wskazówka', 'Clue')}: ${cytat(o.tekst)}${o.obraz ? t(' (jest też obraz, którego nie widzisz)', ' (there is also a picture you cannot see)') : ''}`;
+    case 'zagadka': return `🧩 ${t('Zagadka', 'Puzzle')}: ${cytat(o.pytanie)}${o.rozwiazana ? ` — ${o.wynik}` : `${o.wynik ? ` — ${t('ostatnio', 'last')}: ${o.wynik}` : ''}${o.podpowiedz ? ` · 💡 ${o.podpowiedz}` : o.maPodpowiedz ? t(' · (jest podpowiedź)', ' · (a hint is available)') : ''}`}`;
+    case 'kurs': return `🧭 ${t('Astrolabium', 'Astrolabe')}: ${o.tarcze.map((d, i) => t(`tarcza ${i + 1} „${d.nazwa}” [${ponumeruj(d.pozycje)}] teraz: ${d.pozycje[d.ustawienie]}`, `dial ${i + 1} “${d.nazwa}” [${ponumeruj(d.pozycje)}] now: ${d.pozycje[d.ustawienie]}`)).join('; ')}${o.wynik ? ` — ${o.wynik}` : ''}`;
+    case 'receptura': return `⚗️ ${t(`Kociołek: wrzuć ${o.ile} składników po kolei z`, `Cauldron: add ${o.ile} ingredients in order from`)}: ${ponumeruj(o.skladniki)}${o.wynik ? ` — ${o.wynik}` : ''}`;
+    case 'dialog': return `💬 ${o.kto}: ${cytat(o.tekst)}${o.opcje.length ? ` — ${t('opcje', 'options')}: ${ponumeruj(o.opcje)}` : ''}`;
+    case 'brama': return `🌀 ${o.tytul}: ${t('cele', 'destinations')}: ${ponumeruj(o.cele)}${o.wynik ? ` — ${o.wynik}` : ''}`;
   }
 }
 
 /** 📝 Tekst dla modelu: krótki, stały układ, bez identyfikatorów, których agent nie może użyć. */
 export function opiszWidok(w: Widok, o: { krok?: number; z?: number; ostatnio?: string[] } = {}): string {
-  const linie = [`POKÓJ: ${w.nazwa}${w.gdzie ? ` · stoisz ${w.gdzie}` : ''} · odkrycia: ${w.odkrycia}${o.krok !== undefined ? ` · krok ${o.krok}${o.z ? `/${o.z}` : ''}` : ''}`];
-  if (w.okno) linie.push(`OKNO: ${opiszOkno(w.okno)}`);
-  linie.push('WIDZISZ ([id] nazwa — co zrobi „uzyj”):', ...(w.rzeczy.length ? w.rzeczy.map((r) => `- [${r.id}] ${r.nazwa} — ${r.zamknieta ? '🔒 ' : ''}${r.czasownik}${r.gdzie || r.stan ? ` (${[r.gdzie, r.stan].filter(Boolean).join(', ')})` : ''}`) : ['- nic, z czym da się coś zrobić']));
-  if (w.otoczenie.length) linie.push(`OTOCZENIE (tylko podejdz): ${w.otoczenie.map((r) => `[${r.id}] ${r.nazwa} (${r.gdzie})`).join(' · ')}`);
-  if (w.szept) linie.push(`SZEPT: ${cytat(w.szept, 200)}`);
-  if (w.przeczytane.length) linie.push('PRZECZYTANE:', ...w.przeczytane.slice(-8).map((p) => `- ${p.id}: ${cytat(p.tekst, 300)}`));
-  if (o.ostatnio?.length) linie.push('OSTATNIO:', ...o.ostatnio.map((l) => `- ${l}`));
-  if (w.notatki.length) linie.push('NOTATKI:', ...w.notatki.slice(-10).map((n) => `- ${n}`));
-  linie.push(`RUCHY: ${w.ruchy.join(', ')}`);
+  const linie = [t(`POKÓJ: ${w.nazwa}${w.gdzie ? ` · stoisz ${w.gdzie}` : ''} · odkrycia: ${w.odkrycia}${o.krok !== undefined ? ` · krok ${o.krok}${o.z ? `/${o.z}` : ''}` : ''}`,
+    `ROOM: ${w.nazwa}${w.gdzie ? ` · you stand ${w.gdzie}` : ''} · discoveries: ${w.odkrycia}${o.krok !== undefined ? ` · step ${o.krok}${o.z ? `/${o.z}` : ''}` : ''}`)];
+  if (w.okno) linie.push(`${t('OKNO', 'WINDOW')}: ${opiszOkno(w.okno)}`);
+  linie.push(t('WIDZISZ ([id] nazwa — co zrobi „uzyj”):', 'YOU SEE ([id] name — what “use” does):'), ...(w.rzeczy.length ? w.rzeczy.map((r) => `- [${r.id}] ${r.nazwa} — ${r.zamknieta ? '🔒 ' : ''}${r.czasownik}${r.gdzie || r.stan ? ` (${[r.gdzie, r.stan].filter(Boolean).join(', ')})` : ''}`) : [t('- nic, z czym da się coś zrobić', '- nothing you can do anything with')]));
+  if (w.otoczenie.length) linie.push(`${t('OTOCZENIE (tylko podejdz)', 'SURROUNDINGS (approach only)')}: ${w.otoczenie.map((r) => `[${r.id}] ${r.nazwa} (${r.gdzie})`).join(' · ')}`);
+  if (w.szept) linie.push(`${t('SZEPT', 'WHISPER')}: ${cytat(w.szept, 200)}`);
+  if (w.przeczytane.length) linie.push(t('PRZECZYTANE:', 'READ SO FAR:'), ...w.przeczytane.slice(-8).map((p) => `- ${p.id}: ${cytat(p.tekst, 300)}`));
+  if (o.ostatnio?.length) linie.push(t('OSTATNIO:', 'RECENTLY:'), ...o.ostatnio.map((l) => `- ${l}`));
+  if (w.notatki.length) linie.push(t('NOTATKI:', 'NOTES:'), ...w.notatki.slice(-10).map((n) => `- ${n}`));
+  linie.push(`${t('RUCHY', 'MOVES')}: ${w.ruchy.map(nazwaRuchu).join(', ')}`);
   return linie.join('\n');
 }

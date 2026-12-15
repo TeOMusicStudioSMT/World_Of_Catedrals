@@ -10,6 +10,9 @@ export type Jezyk = 'pl' | 'en';
 const KLUCZ = 'room-companion:jezyk';
 
 function wybrany(): Jezyk {
+  // testy w Node: ROOM_JEZYK=en (bez przeglądarki nie ma adresu ani localStorage)
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.ROOM_JEZYK;
+  if (typeof location === 'undefined' && (env === 'pl' || env === 'en')) return env;
   const z = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('jezyk');
   if (z === 'pl' || z === 'en') return z;
   try {

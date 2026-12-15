@@ -11,6 +11,7 @@
  * symulator bierze wtedy kwadrat z wysokości i nie liczy jej jako przeszkody — trasa bywa krótsza niż w grze, nigdy
  * niemożliwa tam, gdzie gra przejdzie.
  */
+import { EN, t } from '../../jezyk.ts';
 import { type Akcja, type ManifestPokoju, type Obiekt, type Skarb } from '../../silnik/manifest.ts';
 import { prostokatyManifestu, zbudujSiatke, trasa, type Prostokat, type Punkt } from '../../silnik/dojscie.ts';
 import { ODSLONA, SZEPT } from '../../silnik/skarby.ts';
@@ -20,7 +21,7 @@ import {
   dobreHaslo, opisHasla, ocenKurs, opisKursu, ocenWywar, opisWywaru, zapalKule, opisKuli, obrocPokretlo, opisPokretla, opisZamkniecia, zawin,
 } from '../../silnik/zasady.ts';
 import { indeksWyboru, rozpoznajCel, type Ruch, type WynikRuchu } from './ruchy.ts';
-import { CZASOWNIK, stanRzeczy, ruchyDla, type Widok, type RzeczWidoku, type OknoWidoku, type SwiatAgenta } from './widok.ts';
+import { CZASOWNIK, ZABIERZ, stanRzeczy, ruchyDla, type Widok, type RzeczWidoku, type OknoWidoku, type SwiatAgenta } from './widok.ts';
 import { stronaPunktu, opisStrony, punktKierunku } from './miejsca.ts';
 
 type A<R extends Akcja['rodzaj']> = Extract<Akcja, { rodzaj: R }>;
@@ -127,11 +128,11 @@ export function utworzSymulator(zrodlo: ZrodloPokoi, swiat: string, pokoj: strin
   /** Idź tam, skąd sięgasz rzeczy (albo jak najbliżej punktu); po drodze odsłaniaj skarby (próbki co 0,3 m). */
   function idzDo(r: Pick<Rzecz, 'nazwa'> & { prost: Prostokat | Punkt }): string | null {
     const przeszkody = prostokatyManifestu({ ...m, obiekty: m.obiekty.filter((o) => !(o.znikaPo && ma(o.znikaPo))), skarby: [] }).przeszkody;
-    const t = trasa(zbudujSiatke(m.wymiary, przeszkody), poz, r.prost);
-    if (!t) return `Nie dojdziesz do „${r.nazwa}” — coś zastawia drogę.`;
+    const droga = trasa(zbudujSiatke(m.wymiary, przeszkody), poz, r.prost);
+    if (!droga) return t(`Nie dojdziesz do „${r.nazwa}” — coś zastawia drogę.`, `You cannot reach “${r.nazwa}” — something blocks the way.`);
     const probki: Punkt[] = [];
     let z = poz;
-    for (const p of t) {
+    for (const p of droga) {
       const d = Math.hypot(p.x - z.x, p.z - z.z), n = Math.max(1, Math.ceil(d / 0.3));
       for (let i = 1; i <= n; i++) probki.push({ x: z.x + ((p.x - z.x) * i) / n, z: z.z + ((p.z - z.z) * i) / n });
       przebyte += d; z = p;
@@ -166,7 +167,7 @@ export function utworzSymulator(zrodlo: ZrodloPokoi, swiat: string, pokoj: strin
       if (!widoczna(r)) continue;
       if (r.ozdoba) { otoczenie.push({ id: r.id, nazwa: r.nazwa, gdzie: opisStrony(stronaPunktu(m.wymiary, r.def.poz[0], r.def.poz[2])) }); continue; }
       const a = (r.def as Obiekt).akcja;
-      const w: RzeczWidoku = { id: r.id, nazwa: r.nazwa, czasownik: r.skarb ? 'Zabierz' : CZASOWNIK[a!.rodzaj], gdzie: opisStrony(stronaPunktu(m.wymiary, r.def.poz[0], r.def.poz[2])) };
+      const w: RzeczWidoku = { id: r.id, nazwa: r.nazwa, czasownik: r.skarb ? ZABIERZ : CZASOWNIK[a!.rodzaj], gdzie: opisStrony(stronaPunktu(m.wymiary, r.def.poz[0], r.def.poz[2])) };
       if (a && !spelnia(a.wymaga)) w.zamknieta = true;
       const s = stan(r);
       if (s) w.stan = s;
@@ -223,7 +224,7 @@ export function utworzSymulator(zrodlo: ZrodloPokoi, swiat: string, pokoj: strin
       case 'receptura': {
         const rozwiazana = !!a.daje && ma(a.daje);
         okno = { rodzaj: 'receptura', id: r.id, skladniki: [...a.skladniki], ile: a.kolejnosc.length, rozwiazana, wynik: rozwiazana ? opisWywaru({ dobrze: true, trafione: a.kolejnosc.length, zaMalo: false }, a) : '' };
-        return { ok: true, tekst: '⚗️ Kociołek', postep: false };
+        return { ok: true, tekst: t('⚗️ Kociołek', '⚗️ Cauldron'), postep: false };
       }
       case 'znicz': {
         const n = m.obiekty.filter((o) => o.akcja?.rodzaj === 'znicz' && o.akcja.grupa === a.grupa).length;
@@ -247,19 +248,19 @@ export function utworzSymulator(zrodlo: ZrodloPokoi, swiat: string, pokoj: strin
       case 'brama': {
         const nowe = !!a.ukonczenie && !ukonczone.has(a.ukonczenie);
         if (a.ukonczenie) ukonczone.add(a.ukonczenie);
-        okno = { rodzaj: 'brama', id: r.id, tytul: a.tytul || 'Brama Wymiarów', cele: a.cele.map((c) => c.nazwa), wynik: '' };
-        return { ok: true, tekst: `🌀 ${a.tytul || 'Brama Wymiarów'}${nowe ? ' · 🛂 Paszport: wpisano ukończenie.' : ''}`, postep: nowe, ...(nowe ? { koniec: 'ukonczenie' as const } : {}) };
+        okno = { rodzaj: 'brama', id: r.id, tytul: a.tytul || t('Brama Wymiarów', 'Gate of Dimensions'), cele: a.cele.map((c) => c.nazwa), wynik: '' };
+        return { ok: true, tekst: `🌀 ${a.tytul || t('Brama Wymiarów', 'Gate of Dimensions')}${nowe ? t(' · 🛂 Paszport: wpisano ukończenie.', ' · 🛂 Passport: completion recorded.') : ''}`, postep: nowe, ...(nowe ? { koniec: 'ukonczenie' as const } : {}) };
       }
-      case 'stworz_ze_slowa': return { ok: true, tekst: '✨ Ołtarz Słowa nasłuchuje, ale Towarzysz nie zna jeszcze Imienia.', postep: false };
-      case 'kreator': return { ok: true, tekst: '🎲 Stół Kreatora czeka na człowieka.', postep: false };
+      case 'stworz_ze_slowa': return { ok: true, tekst: t('✨ Ołtarz Słowa nasłuchuje, ale Towarzysz nie zna jeszcze Imienia.', '✨ The Altar of the Word listens, but the Companion does not know the Name yet.'), postep: false };
+      case 'kreator': return { ok: true, tekst: t('🎲 Stół Kreatora czeka na człowieka.', '🎲 The Creator’s table waits for a human.'), postep: false };
       case 'przejscie': return przejdz(a.swiat ?? m.swiat, a.pokoj);
     }
   }
 
   function przejdz(swiatCelu: string, pokojCelu: string): WynikRuchu {
     const byl = odwiedzone.length;
-    if (!wejdz(swiatCelu, pokojCelu)) return { ok: true, tekst: `🚪 Wychodzisz do „${pokojCelu}”.`, postep: true, koniec: 'wyjscie' };
-    return { ok: true, tekst: `🚪 Wchodzisz: ${m.nazwa}`, postep: odwiedzone.length > byl };
+    if (!wejdz(swiatCelu, pokojCelu)) return { ok: true, tekst: t(`🚪 Wychodzisz do „${pokojCelu}”.`, `🚪 You leave for “${pokojCelu}”.`), postep: true, koniec: 'wyjscie' };
+    return { ok: true, tekst: t(`🚪 Wchodzisz: ${m.nazwa}`, `🚪 You enter: ${m.nazwa}`), postep: odwiedzone.length > byl };
   }
 
   function wykonaj(r: Ruch): WynikRuchu {
@@ -267,33 +268,33 @@ export function utworzSymulator(zrodlo: ZrodloPokoi, swiat: string, pokoj: strin
       case 'zanotuj':
         notatki.push(r.tekst);
         if (notatki.length > 20) notatki.shift();
-        return { ok: true, tekst: '📝 Zanotowane.', postep: false };
+        return { ok: true, tekst: t('📝 Zanotowane.', '📝 Noted.'), postep: false };
       case 'zamknij':
-        if (!okno) return odmowa('Nic nie jest otwarte.');
+        if (!okno) return odmowa(t('Nic nie jest otwarte.', 'Nothing is open.'));
         okno = null; wezel = null;
-        return { ok: true, tekst: 'Zamknięte.', postep: false };
+        return { ok: true, tekst: t('Zamknięte.', 'Closed.'), postep: false };
       case 'idz': {
         okno = null; wezel = null;
         const blad = idzDo({ nazwa: opisStrony(r.kierunek), prost: punktKierunku(m.wymiary, r.kierunek) });
         if (blad) return odmowa(blad);
         const s = szept();
-        return { ok: true, tekst: `Stoisz ${opisStrony(stronaPunktu(m.wymiary, poz.x, poz.z))}.${s ? ` Coś szepcze: „${s}”` : ''}`, postep: false };
+        return { ok: true, tekst: t(`Stoisz ${opisStrony(stronaPunktu(m.wymiary, poz.x, poz.z))}.${s ? ` Coś szepcze: „${s}”` : ''}`, `You stand ${opisStrony(stronaPunktu(m.wymiary, poz.x, poz.z))}.${s ? ` Something whispers: “${s}”` : ''}`), postep: false };
       }
       case 'uzyj': case 'podejdz': {
         const rz = rzeczy.get(rozpoznajCel(r.cel, [...rzeczy.values()].filter(widoczna)) ?? r.cel);
-        if (!rz || !widoczna(rz)) return odmowa(`Nie widzisz tu „${r.cel}”. Użyj id z listy WIDZISZ albo OTOCZENIE.`);
-        if (rz.ozdoba && r.ruch === 'uzyj') return odmowa(`„${rz.nazwa}”: nic tu do zrobienia. Możesz tylko podejść i się rozejrzeć.`);
+        if (!rz || !widoczna(rz)) return odmowa(t(`Nie widzisz tu „${r.cel}”. Użyj id z listy WIDZISZ albo OTOCZENIE.`, `You do not see “${r.cel}” here. Use an id from YOU SEE or SURROUNDINGS.`));
+        if (rz.ozdoba && r.ruch === 'uzyj') return odmowa(t(`„${rz.nazwa}”: nic tu do zrobienia. Możesz tylko podejść i się rozejrzeć.`, `“${rz.nazwa}”: nothing to do here. You can only approach and look around.`));
         okno = null; wezel = null;   // jak Esc, zanim gracz kliknie coś innego
         const blad = idzDo(rz);
         if (blad) return odmowa(blad);
         if (r.ruch === 'podejdz') {
           const s = szept();
-          return { ok: true, tekst: `Stoisz przy „${rz.nazwa}”.${s ? ` Coś szepcze: „${s}”` : ''}`, postep: false };
+          return { ok: true, tekst: t(`Stoisz przy „${rz.nazwa}”.${s ? ` Coś szepcze: „${s}”` : ''}`, `You stand by “${rz.nazwa}”.${s ? ` Something whispers: “${s}”` : ''}`), postep: false };
         }
         return dzialaj(rz);
       }
       case 'odpowiedz': {
-        if (okno?.rodzaj !== 'zagadka' || okno.rozwiazana) return odmowa('Nie ma otwartej zagadki.');
+        if (okno?.rodzaj !== 'zagadka' || okno.rozwiazana) return odmowa(t('Nie ma otwartej zagadki.', 'No puzzle is open.'));
         const a = (rzeczy.get(okno.id)!.def as Obiekt).akcja as A<'zagadka'>;
         const dobrze = dobreHaslo(a, r.tekst);
         const proby = dobrze ? 0 : (probyZagadki.get(okno.id) ?? 0) + 1;
@@ -303,19 +304,19 @@ export function utworzSymulator(zrodlo: ZrodloPokoi, swiat: string, pokoj: strin
         return { ok: true, tekst: okno.wynik, postep: nowa };
       }
       case 'podpowiedz': {
-        if (okno?.rodzaj !== 'zagadka' || !okno.maPodpowiedz) return odmowa('Tu nie ma podpowiedzi.');
+        if (okno?.rodzaj !== 'zagadka' || !okno.maPodpowiedz) return odmowa(t('Tu nie ma podpowiedzi.', 'There is no hint here.'));
         const a = (rzeczy.get(okno.id)!.def as Obiekt).akcja as A<'zagadka'>;
         okno = { ...okno, podpowiedz: a.podpowiedz };
         return { ok: true, tekst: `💡 ${a.podpowiedz}`, postep: false };
       }
       case 'ustaw_tarcze': {
-        if (okno?.rodzaj !== 'kurs' || okno.rozwiazana) return odmowa('Nie ma otwartego astrolabium.');
+        if (okno?.rodzaj !== 'kurs' || okno.rozwiazana) return odmowa(t('Nie ma otwartego astrolabium.', 'No astrolabe is open.'));
         const a = (rzeczy.get(okno.id)!.def as Obiekt).akcja as A<'kurs'>;
-        if (r.pozycje.length !== a.tarcze.length) return odmowa(`Astrolabium ma ${a.tarcze.length} tarcz${a.tarcze.length === 1 ? 'ę' : 'e'}: podaj po jednej pozycji na każdą.`);
+        if (r.pozycje.length !== a.tarcze.length) return odmowa(t(`Astrolabium ma ${a.tarcze.length} tarcz${a.tarcze.length === 1 ? 'ę' : 'e'}: podaj po jednej pozycji na każdą.`, `The astrolabe has ${a.tarcze.length} dial${a.tarcze.length === 1 ? '' : 's'}: give one position for each.`));
         const ust: number[] = [];
         for (let i = 0; i < a.tarcze.length; i++) {
           const k = wybor(r.pozycje[i], a.tarcze[i].pozycje);
-          if (k === null) return odmowa(`Tarcza ${i + 1} „${a.tarcze[i].nazwa}” nie ma pozycji ${JSON.stringify(r.pozycje[i])}.`);
+          if (k === null) return odmowa(t(`Tarcza ${i + 1} „${a.tarcze[i].nazwa}” nie ma pozycji ${JSON.stringify(r.pozycje[i])}.`, `Dial ${i + 1} “${a.tarcze[i].nazwa}” has no position ${JSON.stringify(r.pozycje[i])}.`));
           ust.push(zawin(k, a.tarcze[i].pozycje.length));
         }
         tarcze.set(okno.id, ust);
@@ -325,12 +326,12 @@ export function utworzSymulator(zrodlo: ZrodloPokoi, swiat: string, pokoj: strin
         return { ok: true, tekst: okno.wynik, postep: nowa };
       }
       case 'warz': {
-        if (okno?.rodzaj !== 'receptura' || okno.rozwiazana) return odmowa('Nie ma otwartego kociołka.');
+        if (okno?.rodzaj !== 'receptura' || okno.rozwiazana) return odmowa(t('Nie ma otwartego kociołka.', 'No cauldron is open.'));
         const a = (rzeczy.get(okno.id)!.def as Obiekt).akcja as A<'receptura'>;
         const wkociole: number[] = [];
         for (const s of r.skladniki.slice(0, a.kolejnosc.length)) {
           const k = wybor(s, a.skladniki);
-          if (k === null) return odmowa(`Na półce nie ma składnika ${JSON.stringify(s)}.`);
+          if (k === null) return odmowa(t(`Na półce nie ma składnika ${JSON.stringify(s)}.`, `There is no ingredient ${JSON.stringify(s)} on the shelf.`));
           wkociole.push(k);
         }
         const o = ocenWywar(a, wkociole);
@@ -342,8 +343,8 @@ export function utworzSymulator(zrodlo: ZrodloPokoi, swiat: string, pokoj: strin
         if (okno?.rodzaj === 'dialog') {
           const d = zrodlo.dialogi?.(m.swiat)?.[((rzeczy.get(okno.id)!.def as Obiekt).akcja as A<'dialog'>).dialog];
           const op = d && wezel ? d.wezly[wezel]?.opcje?.[r.n - 1] : undefined;
-          if (!d || !op) return odmowa(`Nie ma opcji ${r.n}.`);
-          if (!op.dalej || !d.wezly[op.dalej]) { okno = null; wezel = null; return { ok: true, tekst: `💬 „${op.tekst}” — koniec rozmowy.`, postep: false }; }
+          if (!d || !op) return odmowa(t(`Nie ma opcji ${r.n}.`, `There is no option ${r.n}.`));
+          if (!op.dalej || !d.wezly[op.dalej]) { okno = null; wezel = null; return { ok: true, tekst: t(`💬 „${op.tekst}” — koniec rozmowy.`, `💬 “${op.tekst}” — end of conversation.`), postep: false }; }
           wezel = op.dalej;
           const w = d.wezly[wezel];
           okno = { ...okno, tekst: w.tekst, opcje: (w.opcje ?? []).map((o) => o.tekst) };
@@ -353,12 +354,12 @@ export function utworzSymulator(zrodlo: ZrodloPokoi, swiat: string, pokoj: strin
         if (okno?.rodzaj === 'brama') {
           const a = (rzeczy.get(okno.id)!.def as Obiekt).akcja as A<'brama'>;
           const c = a.cele[r.n - 1];
-          if (!c) return odmowa(`Brama nie ma celu ${r.n}.`);
+          if (!c) return odmowa(t(`Brama nie ma celu ${r.n}.`, `The Gate has no destination ${r.n}.`));
           if ('zalazek' in c) { okno = { ...okno, wynik: c.zalazek }; return { ok: true, tekst: c.zalazek, postep: false }; }
-          if ('apka' in c) return odmowa('Brama prowadzi Towarzysza tylko do pokoi, nie do innych apek.');
+          if ('apka' in c) return odmowa(t('Brama prowadzi Towarzysza tylko do pokoi, nie do innych apek.', 'The Gate leads the Companion only to rooms, not to other apps.'));
           return przejdz(c.swiat ?? m.swiat, c.pokoj);
         }
-        return odmowa('Nie ma czego wybierać: otwórz rozmowę albo Bramę.');
+        return odmowa(t('Nie ma czego wybierać: otwórz rozmowę albo Bramę.', 'Nothing to choose: open a conversation or the Gate.'));
       }
     }
   }

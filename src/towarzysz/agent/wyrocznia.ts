@@ -8,6 +8,8 @@
  *
  * `bieg` to wspólna pętla: Wyrocznia dziś, model językowy w 2b (ten sam licznik kroków i ten sam dziennik).
  */
+import { ZABIERZ, STAN } from './widok.ts';
+import { t } from '../../jezyk.ts';
 import type { Obiekt, Akcja } from '../../silnik/manifest.ts';
 import type { ZrodloPokoi } from './symulator.ts';
 import { stronaPunktu } from './miejsca.ts';
@@ -42,18 +44,18 @@ export function utworzWyrocznie(zrodlo: ZrodloPokoi): Gracz {
     const uzyj = (id: string): Ruch => ({ ruch: 'uzyj', cel: id });
 
     // 2. skarby na widoku
-    const skarb = otwarte.find((r) => r.czasownik === 'Zabierz');
+    const skarb = otwarte.find((r) => r.czasownik === ZABIERZ);
     if (skarb) return uzyj(skarb.id);
     // 3. pokrętła, które nie patrzą tam, gdzie trzeba
     for (const r of otwarte) {
       const a = akcja(r.id, 'pokretlo');
-      if (a && r.stan !== `patrzy: ${a.pozycje[a.dobra]}`) return uzyj(r.id);
+      if (a && r.stan !== STAN.patrzy(a.pozycje[a.dobra])) return uzyj(r.id);
     }
     // 4. kule: następna w kolejności w grupie, która jeszcze nie płonie cała
     const grupy = new Map<string, { id: string; kolejnosc: number; plonie: boolean }[]>();
     for (const r of otwarte) {
       const a = akcja(r.id, 'znicz');
-      if (a) grupy.set(a.grupa, [...(grupy.get(a.grupa) ?? []), { id: r.id, kolejnosc: a.kolejnosc, plonie: r.stan === 'płonie' }]);
+      if (a) grupy.set(a.grupa, [...(grupy.get(a.grupa) ?? []), { id: r.id, kolejnosc: a.kolejnosc, plonie: r.stan === STAN.plonie }]);
     }
     for (const kule of grupy.values()) {
       if (kule.every((k) => k.plonie)) continue;
@@ -62,7 +64,7 @@ export function utworzWyrocznie(zrodlo: ZrodloPokoi): Gracz {
       if (nast) return uzyj(nast.id);
     }
     // 5. zagadki, astrolabium, kociołek
-    const doRozwiazania = otwarte.find((r) => ['zagadka', 'kurs', 'receptura'].includes(def(r.id)?.akcja?.rodzaj ?? '') && r.stan !== 'rozwiązana');
+    const doRozwiazania = otwarte.find((r) => ['zagadka', 'kurs', 'receptura'].includes(def(r.id)?.akcja?.rodzaj ?? '') && r.stan !== STAN.rozwiazana);
     if (doRozwiazania) return uzyj(doRozwiazania.id);
     // 6. teksty i rozmowy (raz)
     const tekst = otwarte.find((r) => ['wskazowka', 'opis', 'dialog'].includes(def(r.id)?.akcja?.rodzaj ?? '') && !zrobione.has(`${tu}/${r.id}`));
@@ -93,7 +95,7 @@ export function utworzWyrocznie(zrodlo: ZrodloPokoi): Gracz {
       })
       .sort((a, b) => a.waga - b.waga);
     if (drzwi.length) return uzyj(drzwi[0].id);
-    return { ruch: 'zanotuj', tekst: 'Utknąłem: nie widzę nic do zrobienia.' };
+    return { ruch: 'zanotuj', tekst: t('Utknąłem: nie widzę nic do zrobienia.', 'I am stuck: I see nothing to do.') };
   };
 }
 
