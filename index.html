@@ -53,6 +53,19 @@
       #karta .urwane { color: #ff8f7a; }
       #odnowa { position: fixed; right: 12px; bottom: 12px; padding: 6px 10px; font: inherit; font-size: 11px; cursor: pointer; color: #f1e8da; opacity: .7; }
       #odnowa:hover { opacity: 1; }
+      #udostepnij { position: fixed; right: 12px; bottom: 44px; padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer; color: #f1e8da; }
+      /* 🎲 Kreator Pokojów i Udostępnij (src/silnik/kreator.ts) */
+      #karta select, #karta textarea { width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 14px; color: #f1e8da; background: rgba(0, 0, 0, .45); border: 1px solid rgba(255, 194, 120, .4); }
+      #karta > input { display: block; width: 100%; box-sizing: border-box; margin: 0 0 6px; }
+      #karta .mechaniki { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 10px; margin: 0 0 6px; font-size: 14px; }
+      #karta .mechaniki input { flex: none; padding: 0; }
+      #karta .mechaniki label:has(input:disabled) { opacity: .45; }
+      #karta .wynik-kreatora button, #karta .rzad button { margin: 0 8px 8px 0; }
+      #karta .lista-pokojow, #karta .wczytaj { margin: 14px 0 6px; padding-top: 10px; border-top: 1px solid rgba(255, 194, 120, .2); }
+      #karta .pokoj-gracza { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+      #karta .pokoj-gracza span { flex: 1; font-size: 14px; }
+      #karta .pokoj-gracza button.drugi { margin: 0; padding: 5px 9px; }
+      #karta .wczytaj input[type=file] { display: block; margin: 8px 0; font-size: 12.5px; }
       #karta:not([hidden]) ~ #pomoc { display: none; }
       [hidden] { display: none !important; }
     </style>
@@ -68,6 +81,7 @@
     <div id="blad" class="panel" hidden></div>
     <div id="pomoc" class="panel">WASD / klik: ruch · Shift: bieg · przeciągnij: obrót · kółko: przybliż · E: akcja · M: muzyka</div>
     <button id="odnowa" class="panel" type="button" title="Zapomnij odkrycia i skarby tego świata">↺ Od nowa</button>
+    <button id="udostepnij" class="panel" type="button" title="Link, kod albo plik tego pokoju" hidden>📤 Udostępnij</button>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

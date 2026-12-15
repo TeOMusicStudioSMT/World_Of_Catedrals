@@ -34,6 +34,7 @@ declare global {
       znicze?: () => Record<string, number>;
       brama?: (i: number) => string | null;
       paszport?: () => unknown;
+      grajPokoj?: (p: import('./silnik/manifest.ts').ManifestPokoju) => Promise<void>;
       stworz?: (slowo: string) => Promise<unknown>;
       slowo?: () => string | null;
       /** Tylko z ?test: podejdź do rzeczy jak po kliknięciu (akcja w zasięgu) / zamknij kartę. */

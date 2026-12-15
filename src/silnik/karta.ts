@@ -26,6 +26,8 @@ export interface Karta {
   brama(id: string, a: Brama, paszport: string, wybierz: (c: CelBramy) => void, zapomnij: () => void): void;
   /** ✨ Ołtarz Słowa: pole na słowo, „Stwórz”; `stworz` zwraca komunikat (dobry albo z powodem odmowy). */
   slowo(id: string, slowa: Promise<string[] | null>, stworz: (s: string) => Promise<{ ok: boolean; komunikat: string }>): void;
+  /** 🎲 Karta, którą buduje ktoś inny (Kreator, Udostępnij): czysta karta, `zamknij` i obsługa Esc jak przy innych. */
+  wlasna(id: string, buduj: (el: HTMLElement, zamknij: () => void) => void): void;
   zamknij(): void;
   otwarta(): string | null;
   /** Dla testów: wybierz cel bramy o numerze `i` w otwartej karcie bramy. */
@@ -249,6 +251,11 @@ export function utworzKarte(el: HTMLElement): Karta {
       formularz.addEventListener('submit', (e) => { e.preventDefault(); sprawdz?.(pole.value); });
       el.append(znane, formularz, wynik, przycisk('Zamknij (Esc)', zamknij, 'drugi'));
       setTimeout(() => pole.focus(), 0);
+    },
+
+    wlasna(id, buduj) {
+      otworz(id);
+      buduj(el, zamknij);
     },
 
     zamknij,

@@ -8,3 +8,6 @@ gdd.json
 # dane mostu (PokojeSwiatow): kopie wersji i dziennik zmian pokojów
 historia/
 dziennik/
+
+# 📦 lekki katalog (scripts/zbierz-katalog.mjs): kopie brył i muzyki — leżą w dist, nie w gicie
+public/katalog/

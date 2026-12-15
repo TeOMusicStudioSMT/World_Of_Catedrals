@@ -10,7 +10,7 @@ import { najblizszy, czasownik, interaktywny, odlegloscDoBryly, ZASIEG } from '.
 import { utworzSkarbiec } from './silnik/skarby.ts';
 import { utworzOknoDialogu, type Dialogi } from './silnik/dialogi.ts';
 import { utworzMuzyke } from './silnik/muzyka.ts';
-import { adresDanych, adresMuzyki } from './silnik/adresy.ts';
+import { adresDanych, adresMuzyki, wczytajKatalog } from './silnik/adresy.ts';
 import { utworzFlagi, zacznijOdNowa } from './silnik/flagi.ts';
 import { utworzPokretla } from './silnik/pokretla.ts';
 import { utworzZnicze } from './silnik/znicze.ts';
@@ -18,6 +18,9 @@ import { utworzOltarzSlowa } from './silnik/oltarzSlowa.ts';
 import { czytajPaszport, odwiedz, ukoncz, zapomnijPaszport } from './silnik/paszport.ts';
 import { utworzWiazki } from './silnik/wiazki.ts';
 import { utworzKarte } from './silnik/karta.ts';
+import { SWIAT_GRACZA } from './silnik/generator.ts';
+import { wczytajPokoj, znajdzMojPokoj, spakuj } from './silnik/udostepnianie.ts';
+import { kartaKreatora, kartaUdostepnij } from './silnik/kreator.ts';
 
 interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[] }
 
@@ -70,10 +73,32 @@ async function startProby(tekst: string) {
   graj(swiat, w.manifest, dialogi);
 }
 
+/**
+ * 🎲 Pokój gracza (Mini Katedra v3): z części #p= / #g= adresu (link) albo z „Moich pokojów” w tej przeglądarce.
+ * Świata `moje-pokoje` nie ma na dysku; pokój przechodzi te same sprawdziany co w Kreatorze.
+ */
+async function startGracza(pokojId: string) {
+  const hash = location.hash.slice(1);
+  let m: ManifestPokoju | null = null;
+  if (/(^|&)[pg]=/.test(hash)) {
+    const w = await wczytajPokoj(hash);
+    if (!w.ok) return pokazBlad('Pokój z linku nie przeszedł sprawdzianów', w.bledy);
+    m = w.manifest;
+  } else m = znajdzMojPokoj(pokojId);
+  if (!m) return pokazBlad('Nie ma takiego pokoju', [`„${pokojId}” nie leży w Twoich pokojach w tej przeglądarce, a adres nie niesie pokoju (#p=…).`, 'Wróć do Mini Katedry i otwórz go w Kreatorze.']);
+  graj({ id: SWIAT_GRACZA, nazwa: 'Moje Pokoje', start: m.id }, m, {} as Dialogi);
+}
+
 async function start() {
+  await wczytajKatalog();
   if (PROBA !== null) return startProby(PROBA);
   const swiatId = parametry.get('swiat') ?? 'one-jo-puso';
   if (!ID.test(swiatId)) return pokazBlad('Zły adres świata', [`„${swiatId}” nie jest poprawnym id świata.`]);
+  if (swiatId === SWIAT_GRACZA) {
+    const pokoj = parametry.get('pokoj') ?? '';
+    if (!ID.test(pokoj)) return pokazBlad('Zły adres pokoju', [`„${pokoj}” nie jest poprawnym id pokoju.`]);
+    return startGracza(pokoj);
+  }
   let swiat: Swiat;
   try { swiat = await json<Swiat>(adresDanych(swiatId, 'swiat.json')); }
   catch (e) { return pokazBlad(`Nie ma świata „${swiatId}”`, [String((e as Error).message)]); }
@@ -118,13 +143,16 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const gracz = utworzGracza(scena, m.start.x, m.start.z, m.start.obrot);
   if (m.motyw?.cienie) gracz.grupa.traverse((o) => { o.castShadow = true; });
   const kam: Kamera = { yaw: THREE.MathUtils.degToRad(m.start.obrot), pitch: 0.62, dystans: 6.5 };
-  const skarbiec = utworzSkarbiec(m.swiat, m.id, pokoj.elementy);
+  // 🎲 pokój gracza ma własne odkrycia, skarby i pokrętła (każdy pokój osobno, „Od nowa” czyści tylko jego)
+  const MOJ = m.swiat === SWIAT_GRACZA;
+  const kluczSwiata = MOJ ? `${SWIAT_GRACZA}.${m.id}` : m.swiat;
+  const skarbiec = utworzSkarbiec(kluczSwiata, m.id, pokoj.elementy);
   const muzyka = utworzMuzyke(m.muzyka && PROBA === null ? adresMuzyki(m.muzyka.plik) : null, m.muzyka?.glosnosc ?? 0);
   const okno = utworzOknoDialogu($('dialog'), dialogi, () => {});
   // 🗝️ escape room: odkrycia świata (próba Stada zaczyna bez nich i nic nie zapisuje — patrzy na pokój „od wejścia”)
-  const flagi = PROBA === null ? utworzFlagi(m.swiat) : { ma: () => false, spelnia: (w?: string[]) => !(w ?? []).length, daj: () => false, zabierz: () => false, lista: () => [] };
+  const flagi = PROBA === null ? utworzFlagi(kluczSwiata) : { ma: () => false, spelnia: (w?: string[]) => !(w ?? []).length, daj: () => false, zabierz: () => false, lista: () => [] };
   // 🔁 pokrętła: położenia z przeglądarki, flaga zgodna z położeniem (próba Stada patrzy od startu i nic nie zapisuje)
-  const pokretla = utworzPokretla(m.swiat, m.id, pokoj.elementy, flagi, PROBA === null);
+  const pokretla = utworzPokretla(kluczSwiata, m.id, pokoj.elementy, flagi, PROBA === null);
   const wiazki = utworzWiazki(scena, m.wiazki ?? [], flagi);
   const znicze = utworzZnicze(pokoj.elementy, flagi);
   const oltarz = utworzOltarzSlowa(scena);
@@ -133,11 +161,22 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const zagadkowy = m.obiekty.some((o) => o.akcja?.wymaga || o.akcja?.daje) || m.skarby.some((s) => s.daje);
   $('odnowa').hidden = !zagadkowy && !flagi.lista().length;
   $('odnowa').addEventListener('click', () => {
-    if (!confirm(`Zacząć ${swiat.nazwa} od nowa? Zapomnę odkrycia i zebrane skarby tego świata.`)) return;
-    zacznijOdNowa(m.swiat);
+    if (!confirm(MOJ ? `Zacząć „${m.nazwa}” od nowa? Zapomnę odkrycia tego pokoju.` : `Zacząć ${swiat.nazwa} od nowa? Zapomnę odkrycia i zebrane skarby tego świata.`)) return;
+    zacznijOdNowa(kluczSwiata);
     location.reload();
   });
   const zajete = () => !!okno.otwarty() || !!karta.otwarta();
+  // 🎲 pokój gracza: Zagraj = ten sam adres gry z pokojem w części #p= (bez serwera); 📤 Udostępnij w rogu
+  const grajPokoj = async (p: ManifestPokoju) => {
+    const q = new URLSearchParams();
+    for (const k of ['most', 'test']) if (parametry.has(k)) q.set(k, parametry.get(k)!);
+    q.set('swiat', SWIAT_GRACZA);
+    q.set('pokoj', p.id);
+    location.href = `${location.pathname}?${q}#p=${await spakuj(p)}`;
+  };
+  const udostepnij = (p: ManifestPokoju) => karta.wlasna('udostepnij', (el, z) => kartaUdostepnij(el, z, p));
+  $('udostepnij').hidden = !MOJ || PROBA !== null;
+  $('udostepnij').addEventListener('click', () => { if (!zajete()) udostepnij(m); });
   const elementPoNazwie = new Map<string, ElementPokoju>();
   for (const el of pokoj.elementy.values()) elementPoNazwie.set(el.grupa.name, el);
 
@@ -190,6 +229,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
         return w.ok && a.po ? { ...w, komunikat: `${w.komunikat} ${a.po}` } : w;
       });
     }
+    else if (a.rodzaj === 'kreator') karta.wlasna(el.id, (k, z) => kartaKreatora(k, z, { graj: (p) => void grajPokoj(p), udostepnij }));
     else if (a.rodzaj === 'brama') {
       // 🛂 otwarta brama = wpis ukończenia (raz; próba Stada niczego nie zapisuje)
       const nowe = PROBA === null && !!a.ukonczenie && ukoncz(a.ukonczenie, m.swiat, m.id);
@@ -210,7 +250,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     const q = new URLSearchParams(location.search);
     q.set('swiat', swiatCelu);
     q.set('pokoj', pokojCelu);
-    location.search = q.toString();
+    location.href = `${location.pathname}?${q}`;   // bez #p= pokoju gracza
   }
 
   // ── wejście ──
@@ -374,6 +414,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     window.__gra.stworz = (slowo: string) => { const a = [...pokoj.elementy.values()].map((e) => (e.def as Obiekt).akcja).find((x) => x?.rodzaj === 'stworz_ze_slowa'); return a?.rodzaj === 'stworz_ze_slowa' ? oltarz.stworz(slowo, a.miejsce, a.wysokosc) : Promise.resolve(null); };
     window.__gra.slowo = () => oltarz.obecne();
     window.__gra.paszport = () => czytajPaszport();
+    window.__gra.grajPokoj = (p: ManifestPokoju) => grajPokoj(p);
     window.__gra.wiazki = () => wiazki.swieca();
     window.__gra.idzNa = (x: number, z: number) => { oczekujaca = null; gracz.cel = new THREE.Vector3(x, 0, z); };
   }
