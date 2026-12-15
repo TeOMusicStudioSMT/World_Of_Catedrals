@@ -1,0 +1,81 @@
+{
+  "nazwa": "Alchemist’s Workshop",
+  "elementy": {
+    "sciana-zebatek": {
+      "nazwa": "Wall of cogs",
+      "akcja": {
+        "tekst": "Under the blue crystals hang brass plates: “SALT — body · MERCURY — spirit · SULPHUR — soul”. The cogs stand still, waiting for the elixir."
+      }
+    },
+    "piec": {
+      "nazwa": "Furnace with an alembic",
+      "akcja": {
+        "po": "🔥 The coals glow with an even ember — the copper cauldron begins to steam.",
+        "pozycje": [
+          "out",
+          "smouldering",
+          "ember",
+          "flame",
+          "white fire"
+        ]
+      }
+    },
+    "regal-eliksirow": {
+      "nazwa": "Shelf of elixirs",
+      "akcja": {
+        "tekst": "Hundreds of vials. On the lowest shelf stand four empty flasks labelled: “salt, mercury, sulphur, ash” — in that order."
+      }
+    },
+    "ksiega-receptur": {
+      "nazwa": "Book of recipes",
+      "akcja": {
+        "tytul": "Elixir of Opening",
+        "tekst": "“Whoever wants to open the crystal door, let them brew the Elixir of Opening.\nThe tria prima go in order: first the BODY, then the SPIRIT, last the SOUL.\nSeal the brew with what remains after every fire.\nCook only over the ember — a flame scorches, white fire bursts the cauldron.”\n(What is body, spirit and soul — is written by the crystals.)"
+      }
+    },
+    "kociolek": {
+      "nazwa": "Copper cauldron",
+      "akcja": {
+        "zamkniete": "The cauldron is cold. Light the furnace first — to an ember, not a flame.",
+        "po": "The brew flashes green and smells of a storm. The Elixir of Opening is ready — the crystals on the door answer with a flash.",
+        "skladniki": [
+          "Salt",
+          "Mercury",
+          "Sulphur",
+          "Ash",
+          "Sage",
+          "Amber tear"
+        ]
+      }
+    },
+    "kustosz": {
+      "nazwa": "Workshop curator",
+      "akcja": {
+        "tekst": "The curator blows on frozen hands: “The keeper let you through? Good. Only the elixir opens the door. The book lies on the table, and what its words mean — ask the crystals on the wall.”"
+      }
+    },
+    "zwoj-ognia": {
+      "nazwa": "Scroll of fire",
+      "akcja": {
+        "tytul": "Five fires",
+        "tekst": "Out — nothing. Smouldering — too little. EMBER — just right for the brew. Flame — scorches. White fire — bursts."
+      }
+    },
+    "drzwi-krysztalowe": {
+      "nazwa": "Crystal door to the Portal Hall",
+      "akcja": {
+        "zamkniete": "The brass rings stand still, the central crystal is cold. Only the Elixir of Opening opens the door."
+      }
+    },
+    "drzwi-latarni": {
+      "nazwa": "Brass door to the Lighthouse"
+    },
+    "fiolka-blekitu": {
+      "nazwa": "Vial of blue"
+    },
+    "iskra-feniksa": {
+      "nazwa": "Phoenix spark",
+      "podpowiedz": "Something glows on the chest by the furnace — but it is not coal."
+    }
+  }
+}

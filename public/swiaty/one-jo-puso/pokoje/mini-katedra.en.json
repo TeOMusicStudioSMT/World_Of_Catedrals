@@ -1,0 +1,34 @@
+{
+  "nazwa": "Mini Cathedral",
+  "elementy": {
+    "oltarz-slowa": {
+      "nazwa": "Altar of the Word",
+      "akcja": {
+        "po": "The altar will remember them until dawn (until the page reloads)."
+      }
+    },
+    "tablica-slow": {
+      "nazwa": "Board of Words",
+      "akcja": {
+        "tytul": "Altar of the Word",
+        "tekst": "Here the Mini Cathedral begins.\nGo to the altar and speak a word — the altar knows Polish words:\nklucz (key), kielich (chalice), dzwon (bell), latarnia (lantern) or tron (throne).\nThe altar will give it shape."
+      }
+    },
+    "drzwi-sali": {
+      "nazwa": "Door to the Portal Hall"
+    },
+    "stol-kreatora": {
+      "nazwa": "Room Creator’s table"
+    },
+    "tablica-kreatora": {
+      "nazwa": "Room Creator",
+      "akcja": {
+        "tytul": "Room Creator",
+        "tekst": "At the table you can create your own puzzle room:\na look, 1–2 puzzles and it’s done.\nSave it or send someone a link."
+      }
+    }
+  },
+  "filmy": {
+    "oltarz-slowa": "Altar of the Word"
+  }
+}

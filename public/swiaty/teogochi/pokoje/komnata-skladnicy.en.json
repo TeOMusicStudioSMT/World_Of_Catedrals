@@ -1,0 +1,115 @@
+{
+  "nazwa": "Storehouse Chamber",
+  "elementy": {
+    "regal-polnoc-1": {
+      "nazwa": "Shelf of crystals"
+    },
+    "regal-polnoc-2": {
+      "nazwa": "Shelf of books"
+    },
+    "lada-ekspozycji": {
+      "nazwa": "Display counter"
+    },
+    "eterek": {
+      "nazwa": "Eterek",
+      "akcja": {
+        "tekst": "Eterek, translucent like a violet nebula. In the Storehouse card: a model from Assety3D, waiting for its world."
+      }
+    },
+    "fungibulba": {
+      "nazwa": "Fungibulba",
+      "akcja": {
+        "tekst": "Fungibulba, a little mushroom that smiles at anyone who looks at it for more than three seconds."
+      }
+    },
+    "klockowaty": {
+      "nazwa": "Blocky creature",
+      "akcja": {
+        "tekst": "A creature of lacquered mahogany. It has keys on its chest, but nobody has dared to play them yet."
+      }
+    },
+    "wlaz-skarbca": {
+      "nazwa": "Armoured vault hatch",
+      "akcja": {
+        "zamkniete": "The hatch wheel does not budge. The three guardians on their pedestals look the wrong way — the diary on the archivist’s desk says where they should look."
+      }
+    },
+    "regal-wschod-1": {
+      "nazwa": "Shelf of crystals"
+    },
+    "regal-wschod-2": {
+      "nazwa": "Shelf of artefacts"
+    },
+    "biurko-archiwisty": {
+      "nazwa": "Archivist’s desk",
+      "akcja": {
+        "tytul": "Archivist’s Diary",
+        "tekst": "The Storehouse guardians look where their key lies:\n— Pebble looks at the way you came in.\n— Ring looks at the one who keeps the records.\n— Wheel looks at what it guards.\nWhen all three look rightly, the hatch wheel will turn by itself."
+      }
+    },
+    "swiecznik-biurka": {
+      "nazwa": "Candlestick"
+    },
+    "jadziunia": {
+      "nazwa": "Jadziunia"
+    },
+    "postument-kamyka": {
+      "nazwa": "Pebble’s pedestal"
+    },
+    "kamyk": {
+      "nazwa": "Pebble",
+      "akcja": {
+        "pozycje": [
+          "toward the vault hatch (north)",
+          "toward the crystal shelves (east)",
+          "toward the entrance (south)",
+          "toward the archivist’s desk (west)"
+        ]
+      }
+    },
+    "postument-pierscienia": {
+      "nazwa": "Ring’s pedestal",
+      "akcja": {
+        "pozycje": [
+          "toward the vault hatch (north)",
+          "toward the crystal shelves (east)",
+          "toward the entrance (south)",
+          "toward the archivist’s desk (west)"
+        ]
+      }
+    },
+    "postument-kola": {
+      "nazwa": "Wheel’s pedestal",
+      "akcja": {
+        "pozycje": [
+          "toward the vault hatch (north)",
+          "toward the crystal shelves (east)",
+          "toward the entrance (south)",
+          "toward the archivist’s desk (west)"
+        ]
+      }
+    },
+    "beczka-1": {
+      "nazwa": "Barrel"
+    },
+    "beczka-2": {
+      "nazwa": "Barrel"
+    },
+    "beczka-3": {
+      "nazwa": "Barrel"
+    },
+    "skrzynia-zwojow": {
+      "nazwa": "Chest of scrolls"
+    },
+    "drzwi-nawa": {
+      "nazwa": "Door to the Winter Nave"
+    },
+    "nuta-sosu-krysztalowa": {
+      "nazwa": "Crystal Sauce Note"
+    },
+    "zagubiony-stworek": {
+      "nazwa": "Lost creature",
+      "podpowiedz": "By the right wall someone is purring softly, as if lost."
+    }
+  }
+}

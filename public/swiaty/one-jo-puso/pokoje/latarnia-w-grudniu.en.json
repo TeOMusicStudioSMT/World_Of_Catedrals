@@ -1,0 +1,103 @@
+{
+  "nazwa": "Lighthouse in December",
+  "elementy": {
+    "soczewka": {
+      "nazwa": "Fresnel lens",
+      "akcja": {
+        "tekst": "The lens is hot as a stove. Its beam runs west, to the first mirror — from there you must guide it yourself."
+      }
+    },
+    "lustro-zachodnie": {
+      "nazwa": "West mirror",
+      "akcja": {
+        "po": "✨ The west mirror catches the golden beam and sends it on.",
+        "pozycje": [
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east",
+          "south",
+          "south-west",
+          "west"
+        ]
+      }
+    },
+    "lustro-poludniowe": {
+      "nazwa": "South mirror",
+      "akcja": {
+        "po": "✨ The south mirror catches the golden beam and sends it on.",
+        "pozycje": [
+          "east",
+          "south-east",
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east"
+        ]
+      }
+    },
+    "lustro-wschodnie": {
+      "nazwa": "East mirror",
+      "akcja": {
+        "po": "✨ The beam strikes the lock crystal on the brass door — the cogs start to turn!",
+        "pozycje": [
+          "north",
+          "north-east",
+          "east",
+          "south-east",
+          "south",
+          "south-west",
+          "west",
+          "north-west"
+        ]
+      }
+    },
+    "stol-map": {
+      "nazwa": "Table with maps",
+      "akcja": {
+        "tytul": "Lighthouse keeper’s map",
+        "tekst": "On the map of the bay the keeper drew the path of the light:\n“Lens → west mirror → south → east → crystal in the door.\nEach mirror faces halfway between where the beam comes from and where it must go:\nthe west one faces east, the south one north-west, the east one west.\nSet them in order — a mirror without light reflects nothing.”"
+      }
+    },
+    "kapitan": {
+      "nazwa": "Lighthouse captain",
+      "akcja": {
+        "tekst": "The captain warms his hands by the lamp: “A December night, and the light stands still. The map on the table says how to guide it. Start with the west mirror.”"
+      }
+    },
+    "kominek": {
+      "nazwa": "Fireplace",
+      "akcja": {
+        "tekst": "The embers crackle. On the mantel someone carved: “The light goes west from the lens and ends in the gold of the door.”"
+      }
+    },
+    "okno-polnocne": {
+      "nazwa": "Frosted window",
+      "akcja": {
+        "tekst": "Behind the glass, a December night and snow. Far out in the bay rocks the ship you came from."
+      }
+    },
+    "okno-wschodnie": {
+      "nazwa": "Frosted window"
+    },
+    "drzwi-alchemika": {
+      "nazwa": "Brass door to the Alchemist’s Workshop",
+      "akcja": {
+        "zamkniete": "The cogs stand still. The lock crystal is dark — the golden beam does not reach it yet."
+      }
+    },
+    "grodz-ladowni": {
+      "nazwa": "Bulkhead to the Ship’s Hold"
+    },
+    "bursztynowa-lza": {
+      "nazwa": "Amber tear"
+    },
+    "mini-mgielka": {
+      "nazwa": "Mini-TeOgochi Mist",
+      "podpowiedz": "Something fluffy hides by the bulkhead, far from the fire."
+    }
+  }
+}

@@ -15,6 +15,8 @@ const { oczyscManifest } = await imp('src/silnik/manifest.ts');
 const { utworzSymulator } = await imp('src/towarzysz/agent/symulator.ts');
 const { utworzWyrocznie, bieg, krokBiegu } = await imp('src/towarzysz/agent/wyrocznia.ts');
 const { opiszWidok } = await imp('src/towarzysz/agent/widok.ts');
+const { nalozNaPokoj } = await imp('src/silnik/tlumaczenie.ts');
+const czytaj = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null);
 
 const zDysku = () => {
   const pamiec = new Map();
@@ -22,13 +24,14 @@ const zDysku = () => {
     pokoj(s, p) {
       const k = `${s}/${p}`;
       if (!pamiec.has(k)) {
+        // jak gra w EN: polski manifest + nakładka pokoje/<id>.en.json, potem walidator
         const f = path.join(GRA, 'public', 'swiaty', s, 'pokoje', `${p}.json`);
-        const w = fs.existsSync(f) ? oczyscManifest(JSON.parse(fs.readFileSync(f, 'utf8'))) : null;
+        const w = fs.existsSync(f) ? oczyscManifest(nalozNaPokoj(czytaj(f), czytaj(f.replace(/\.json$/, '.en.json')))) : null;
         pamiec.set(k, w?.ok ? w.manifest : null);
       }
       return pamiec.get(k);
     },
-    dialogi(s) { const f = path.join(GRA, 'public', 'swiaty', s, 'dialogi.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; },
+    dialogi(s) { const d = path.join(GRA, 'public', 'swiaty', s); return czytaj(path.join(d, 'dialogi.en.json')) ?? czytaj(path.join(d, 'dialogi.json')) ?? {}; },
   };
 };
 
@@ -86,4 +89,56 @@ test('🌐 EN: mózg dostaje angielski system i prompt, poprawka i UWAGA po angi
   await krokBiegu(k, utworzMozg(odp(['x', 'y']), { limit: 50 }), dziennik);
   assert.match(dziennik[0].wynik.tekst, /I did not understand the model’s answer/);
   assert.match(zbudujPrompt(k.widok(), dziennik, { krok: 3, limit: 50 }), /NOTE: the last two moves failed\. These make sense now: use, approach/);
+});
+
+test('🌐 EN: nakładki pokoi — każde id istnieje, listy mają tyle samo pozycji, walidator przechodzi, nie zostaje polski tekst', () => {
+  const SWIATY = path.join(GRA, 'public', 'swiaty');
+  const PL = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/;
+  // polskie z założenia: imiona i słowa, które zna Ołtarz Słowa
+  const WOLNO = new Set(['one-jo-puso/mini-katedra/tablica-slow']);
+  let pokoi = 0;
+  for (const s of fs.readdirSync(SWIATY)) for (const plik of fs.readdirSync(path.join(SWIATY, s, 'pokoje')).filter((x) => /^[a-z0-9-]+\.json$/.test(x))) {
+    const id = plik.replace(/\.json$/, '');
+    const pl = czytaj(path.join(SWIATY, s, 'pokoje', plik)), en = czytaj(path.join(SWIATY, s, 'pokoje', `${id}.en.json`));
+    assert.ok(en, `brak nakładki EN: ${s}/${id}`);
+    const elementy = new Map([...pl.obiekty, ...pl.skarby].map((o) => [o.id, o]));
+    for (const [eid, n] of Object.entries(en.elementy ?? {})) {
+      const o = elementy.get(eid);
+      assert.ok(o, `${s}/${id}: nakładka zna „${eid}”, pokój nie`);
+      for (const k of ['pozycje', 'skladniki', 'tarcze', 'cele']) if (n.akcja?.[k]) assert.equal(n.akcja[k].length, o.akcja[k].length, `${s}/${id}/${eid}.${k}`);
+    }
+    const w = oczyscManifest(nalozNaPokoj(pl, en));
+    assert.equal(w.ok, true, `${s}/${id}: ${w.bledy?.join('; ')}`);
+    // każdy nazwany element i każdy tekst akcji ma angielską wersję
+    for (const o of [...w.manifest.obiekty, ...w.manifest.skarby]) {
+      if (WOLNO.has(`${s}/${id}/${o.id}`)) continue;
+      const teksty = [o.nazwa, o.podpowiedz, o.akcja?.tekst, o.akcja?.tytul, o.akcja?.pytanie, o.akcja?.podpowiedz, o.akcja?.po, o.akcja?.zamkniete,
+        ...(o.akcja?.pozycje ?? []), ...(o.akcja?.skladniki ?? []), ...(o.akcja?.tarcze ?? []).flatMap((x) => [x.nazwa, ...x.pozycje]), ...(o.akcja?.cele ?? []).flatMap((c) => [c.nazwa, c.opis])];
+      for (const x of teksty) if (x) assert.ok(!PL.test(x), `${s}/${id}/${o.id}: po polsku „${x.slice(0, 60)}”`);
+    }
+    assert.ok(!PL.test(w.manifest.nazwa), `${s}/${id}: nazwa pokoju po polsku`);
+    pokoi++;
+  }
+  assert.equal(pokoi, 8);
+});
+
+test('🌐 EN: pokoje z Kreatora — po angielsku, bez polskich liter, Wyrocznia wychodzi', async () => {
+  const G = await imp('src/silnik/generator.ts');
+  const PL = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/;
+  let n = 0;
+  for (const motyw of G.ID_MOTYWOW) for (const a of G.MECHANIKI) for (const b of [null, ...G.MECHANIKI]) {
+    if (a === b) continue;
+    const z = { motyw, mechaniki: b ? [a, b] : [a], ziarno: 77 };
+    const g = G.generujPokoj(z);
+    assert.equal(g.ok, true, JSON.stringify(z));
+    const m = g.manifest;
+    const teksty = [m.nazwa, ...[...m.obiekty, ...m.skarby].flatMap((o) => [o.nazwa, o.podpowiedz, o.akcja?.tekst, o.akcja?.tytul, o.akcja?.pytanie, o.akcja?.podpowiedz, o.akcja?.po, o.akcja?.zamkniete,
+      ...(o.akcja?.pozycje ?? []), ...(o.akcja?.skladniki ?? []), ...(o.akcja?.tarcze ?? []).flatMap((x) => [x.nazwa, ...x.pozycje])])];
+    for (const x of teksty) if (x) assert.ok(!PL.test(x), `${JSON.stringify(z)}: po polsku „${x.slice(0, 60)}”`);
+    const zrodlo = { pokoj: (s, p) => (s === G.SWIAT_GRACZA && p === m.id ? m : null) };
+    const w = await bieg(utworzSymulator(zrodlo, G.SWIAT_GRACZA, m.id), utworzWyrocznie(zrodlo), { limit: 60, bezPostepu: 30 });
+    assert.equal(w.koniec, 'wyjscie', JSON.stringify(z));
+    n++;
+  }
+  assert.ok(n > 40);
 });

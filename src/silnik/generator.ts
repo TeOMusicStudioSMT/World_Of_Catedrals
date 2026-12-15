@@ -18,6 +18,8 @@
  * ⚠️ WERSJA_GENERATORA: kod pokoju (`g1.…`) odtwarza pokój z ziarna, więc KAŻDA zmiana, która zmienia wynik dla
  * tego samego ziarna, podnosi wersję. Stare kody dostają wtedy odmowę zamiast innego pokoju pod tą samą nazwą.
  */
+import { t, EN } from '../jezyk.ts';
+import { MOTYWY_EN } from './generatorEn.ts';
 import { oczyscManifest, type ManifestPokoju, type Obiekt, type Skarb, type Swiatlo, type Wiazka, type Akcja, type Motyw, type Ksztalt } from './manifest.ts';
 import { sprawdzLancuch } from './lancuch.ts';
 import { sprawdzDojscie, prostokat, type Prostokat } from './dojscie.ts';
@@ -31,13 +33,13 @@ export const PROB_MAX = 20;
 export const MECHANIKI = ['zagadka', 'pokretlo', 'kurs', 'receptura', 'znicz', 'skarb', 'lustra'] as const;
 export type Mechanika = (typeof MECHANIKI)[number];
 export const OPIS_MECHANIK: Record<Mechanika, { nazwa: string; emoji: string }> = {
-  zagadka: { nazwa: 'Zagadka z hasłem', emoji: '🔤' },
-  pokretlo: { nazwa: 'Pokrętła', emoji: '🔁' },
-  kurs: { nazwa: 'Astrolabium', emoji: '🧭' },
-  receptura: { nazwa: 'Receptura', emoji: '⚗️' },
-  znicz: { nazwa: 'Kule w kolejności', emoji: '🕯️' },
-  skarb: { nazwa: 'Ukryty klucz', emoji: '💎' },
-  lustra: { nazwa: 'Lustra i promień', emoji: '🔆' },
+  zagadka: { nazwa: t('Zagadka z hasłem', 'Password riddle'), emoji: '🔤' },
+  pokretlo: { nazwa: t('Pokrętła', 'Dials'), emoji: '🔁' },
+  kurs: { nazwa: t('Astrolabium', 'Astrolabe'), emoji: '🧭' },
+  receptura: { nazwa: t('Receptura', 'Recipe'), emoji: '⚗️' },
+  znicz: { nazwa: t('Kule w kolejności', 'Orbs in order'), emoji: '🕯️' },
+  skarb: { nazwa: t('Ukryty klucz', 'Hidden key'), emoji: '💎' },
+  lustra: { nazwa: t('Lustra i promień', 'Mirrors and beam'), emoji: '🔆' },
 };
 
 const B = (id: string) => `skladnica:bryly/${id}/model.glb`;
@@ -215,6 +217,15 @@ export const MOTYWY: Record<string, ZestawMotywu> = {
   },
 };
 export type IdMotywu = keyof typeof MOTYWY;
+// 🌐 EN: te same motywy, podpisane po angielsku (listy tej samej długości — szczegóły w generatorEn.ts)
+if (EN) for (const [id, m] of Object.entries(MOTYWY)) {
+  const e = MOTYWY_EN[id];
+  if (!e) continue;
+  m.nazwa = e.nazwa; m.drzwi.nazwa = e.drzwi; m.pulpit.nazwa = e.pulpit;
+  m.dekory.forEach((d, i) => { d.nazwa = e.dekory[i] ?? d.nazwa; });
+  Object.assign(m, { nazwy: e.nazwy, hasla: e.hasla, symbole: e.symbole, tarcze: e.tarcze, skladniki: e.skladniki, kule: e.kule, zamkniete: e.zamkniete, powitanie: e.powitanie });
+}
+
 export const ID_MOTYWOW = Object.keys(MOTYWY) as IdMotywu[];
 
 /** mulberry32 — mały, szybki i ten sam w każdej przeglądarce */
@@ -242,17 +253,17 @@ export type WynikGeneratora =
 export const kodPokoju = (z: ZamowieniePokoju) => `g${WERSJA_GENERATORA}.${z.motyw}.${z.mechaniki.join('+')}.${z.ziarno >>> 0}`;
 export function czytajKod(kod: string): ZamowieniePokoju | { blad: string } {
   const m = kod.trim().match(/^g(\d+)\.([a-z]+)\.([a-z+]+)\.(\d{1,10})$/);
-  if (!m) return { blad: 'To nie jest kod pokoju (wygląda tak: g1.karczma.zagadka+znicz.483920).' };
-  if (Number(m[1]) !== WERSJA_GENERATORA) return { blad: `Ten kod jest z generatora w wersji ${m[1]}, a gra ma wersję ${WERSJA_GENERATORA} — poproś o link z całym pokojem albo plik .json.` };
+  if (!m) return { blad: t('To nie jest kod pokoju (wygląda tak: g1.karczma.zagadka+znicz.483920).', 'This is not a room code (it looks like this: g1.karczma.zagadka+znicz.483920).') };
+  if (Number(m[1]) !== WERSJA_GENERATORA) return { blad: t(`Ten kod jest z generatora w wersji ${m[1]}, a gra ma wersję ${WERSJA_GENERATORA} — poproś o link z całym pokojem albo plik .json.`, `This code comes from generator version ${m[1]}, but the game has version ${WERSJA_GENERATORA} — ask for a link with the whole room or a .json file.`) };
   const mech = m[3].split('+');
   const blad = zlyZamowienie({ motyw: m[2], mechaniki: mech as Mechanika[], ziarno: Number(m[4]) });
   return blad ? { blad } : { motyw: m[2], mechaniki: mech as Mechanika[], ziarno: Number(m[4]) >>> 0 };
 }
 function zlyZamowienie(z: ZamowieniePokoju): string | null {
-  if (!(z.motyw in MOTYWY)) return `nie znam motywu „${z.motyw}” (są: ${ID_MOTYWOW.join(', ')})`;
-  if (!Array.isArray(z.mechaniki) || z.mechaniki.length < 1 || z.mechaniki.length > 2) return 'wybierz 1 albo 2 mechaniki';
-  for (const x of z.mechaniki) if (!(MECHANIKI as readonly string[]).includes(x)) return `nie znam mechaniki „${x}”`;
-  if (z.mechaniki.length === 2 && z.mechaniki[0] === z.mechaniki[1]) return 'dwie różne mechaniki';
+  if (!(z.motyw in MOTYWY)) return t(`nie znam motywu „${z.motyw}” (są: ${ID_MOTYWOW.join(', ')})`, `unknown theme “${z.motyw}” (available: ${ID_MOTYWOW.join(', ')})`);
+  if (!Array.isArray(z.mechaniki) || z.mechaniki.length < 1 || z.mechaniki.length > 2) return t('wybierz 1 albo 2 mechaniki', 'choose 1 or 2 mechanics');
+  for (const x of z.mechaniki) if (!(MECHANIKI as readonly string[]).includes(x)) return t(`nie znam mechaniki „${x}”`, `unknown mechanic “${x}”`);
+  if (z.mechaniki.length === 2 && z.mechaniki[0] === z.mechaniki[1]) return t('dwie różne mechaniki', 'two different mechanics');
   if (!Number.isInteger(z.ziarno) || z.ziarno < 0 || z.ziarno > 0xffffffff) return 'ziarno: liczba całkowita 0…4294967295';
   return null;
 }
@@ -277,7 +288,7 @@ export function generujPokoj(z: ZamowieniePokoju): WynikGeneratora {
     if (w.ok) return { ok: true, manifest: w.manifest, proby: proba + 1, kod: kodPokoju(z) };
     ostatnie.push(w.bledy[0]);
   }
-  return { ok: false, manifest: null, proby: PROB_MAX, bledy: [`${PROB_MAX} prób rozstawienia nie przeszło sprawdzianów`, ...[...new Set(ostatnie)].slice(0, 5)] };
+  return { ok: false, manifest: null, proby: PROB_MAX, bledy: [t(`${PROB_MAX} prób rozstawienia nie przeszło sprawdzianów`, `${PROB_MAX} layout attempts failed the checks`), ...[...new Set(ostatnie)].slice(0, 5)] };
 }
 
 /**
@@ -460,12 +471,12 @@ interface Kontekst {
 /** Zwraca flagi, które musi mieć gracz, żeby mechanika była rozwiązana, albo powód porażki. */
 type Budowniczy = (k: Kontekst, nr: number) => string[] | string;
 
-const ZAMKNIETA = 'Jeszcze nie teraz — najpierw rozwiąż pierwszą zagadkę pokoju.';
+const ZAMKNIETA = t('Jeszcze nie teraz — najpierw rozwiąż pierwszą zagadkę pokoju.', 'Not yet — solve the room’s first puzzle first.');
 const warunek = (k: Kontekst) => (k.wymaga.length ? { wymaga: [...k.wymaga], zamkniete: ZAMKNIETA } : {});
 const wskazowka = (k: Kontekst, id: string, tytul: string, tekst: string): string | null => {
-  const t = naScianie(k.plac, k.L, 'bok', 1.3, id, { nazwa: tytul, ksztalt: 'tablica', kolor: '#e8d4a8', wysokosc: 0.85, y: 1.35, akcja: { rodzaj: 'wskazowka', tytul, tekst, obraz: null } });
-  if (!t) return 'brak miejsca na wskazówkę';
-  k.obiekty.push(t);
+  const tab = naScianie(k.plac, k.L, 'bok', 1.3, id, { nazwa: tytul, ksztalt: 'tablica', kolor: '#e8d4a8', wysokosc: 0.85, y: 1.35, akcja: { rodzaj: 'wskazowka', tytul, tekst, obraz: null } });
+  if (!tab) return 'brak miejsca na wskazówkę';
+  k.obiekty.push(tab);
   return null;
 };
 const wpis = (k: Kontekst, o: Obiekt | null): o is Obiekt => { if (o) k.obiekty.push(o); return !!o; };
@@ -476,43 +487,43 @@ const MECHANIKA: Record<Mechanika, Budowniczy> = {
     const haslo = k.L.wybierz(k.T.hasla);
     const wspak = k.L.los() < 0.5;
     const tekst = wspak
-      ? `Hasło zapisano wspak, żeby nie przeczytał go byle kto:\n${[...haslo].reverse().join('')}`
-      : `Litery hasła rozsypały się. Ułóż je według numerów:\n${k.L.tasuj([...haslo].map((l, i) => `${i + 1}·${l}`)).join('  ')}`;
+      ? t('Hasło zapisano wspak, żeby nie przeczytał go byle kto:', 'The password was written backwards, so not just anyone could read it:') + `\n${[...haslo].reverse().join('')}`
+      : t('Litery hasła rozsypały się. Ułóż je według numerów:', 'The letters of the password got scattered. Arrange them by their numbers:') + `\n${k.L.tasuj([...haslo].map((l, i) => `${i + 1}·${l}`)).join('  ')}`;
     const flaga = `haslo${nr2(nr)}`;
     const p = k.T.pulpit;
     if (!wpis(k, naPodlodze(k.plac, k.L, { id: `pulpit-hasla${nr2(nr)}`, nazwa: p.nazwa, bryla: p.bryla ?? null, ksztalt: p.ksztalt ?? null, kolor: p.kolor ?? null, obrot: 0, wysokosc: p.wysokosc, kolizja: true,
-      akcja: { rodzaj: 'zagadka', pytanie: 'Jakie hasło otwiera ten zamek?', odpowiedzi: [haslo.toLowerCase()], podpowiedz: 'Przeczytaj tablicę z hasłem na ścianie.', po: '✨ Zamek szczęka. Hasło przyjęte.', daje: flaga, ...warunek(k) } }))) return 'brak miejsca na pulpit';
-    return wskazowka(k, `tablica-hasla${nr2(nr)}`, 'Tablica z hasłem', tekst) ?? [flaga];
+      akcja: { rodzaj: 'zagadka', pytanie: t('Jakie hasło otwiera ten zamek?', 'What password opens this lock?'), odpowiedzi: [haslo.toLowerCase()], podpowiedz: t('Przeczytaj tablicę z hasłem na ścianie.', 'Read the password board on the wall.'), po: t('✨ Zamek szczęka. Hasło przyjęte.', '✨ The lock clicks. Password accepted.'), daje: flaga, ...warunek(k) } }))) return 'brak miejsca na pulpit';
+    return wskazowka(k, `tablica-hasla${nr2(nr)}`, t('Tablica z hasłem', 'Password board'), tekst) ?? [flaga];
   },
   pokretlo(k, nr) {
     const symbole = k.L.tasuj(k.T.symbole).slice(0, 4);
     const ile = 2, flagi: string[] = [], linie: string[] = [];
     for (let i = 0; i < ile; i++) {
       const start = 0, dobra = k.L.calk(1, symbole.length - 1);
-      const nazwa = i ? 'Prawe pokrętło' : 'Lewe pokrętło';
+      const nazwa = i ? t('Prawe pokrętło', 'Right dial') : t('Lewe pokrętło', 'Left dial');
       const flaga = `pokretlo${nr2(nr)}-${i + 1}`;
       if (!wpis(k, naPodlodze(k.plac, k.L, { id: `pokretlo${nr2(nr)}-${i + 1}`, nazwa, bryla: B('postument-obrotowy'), ksztalt: null, kolor: null, obrot: 180, wysokosc: 0.85, kolizja: true,
-        akcja: { rodzaj: 'pokretlo', pozycje: symbole, dobra, start, po: `✨ ${nazwa} zaskakuje na znaku: ${symbole[dobra]}.`, daje: flaga, ...warunek(k) } }))) return 'brak miejsca na pokrętło';
+        akcja: { rodzaj: 'pokretlo', pozycje: symbole, dobra, start, po: t(`✨ ${nazwa} zaskakuje na znaku: ${symbole[dobra]}.`, `✨ ${nazwa} clicks into the sign: ${symbole[dobra]}.`), daje: flaga, ...warunek(k) } }))) return 'brak miejsca na pokrętło';
       flagi.push(flaga);
       linie.push(`${nazwa}: ${symbole[dobra]}`);
     }
-    return wskazowka(k, `tablica-pokretel${nr2(nr)}`, 'Znaki pokręteł', `Ustaw oba pokrętła na właściwe znaki:\n${linie.join('\n')}`) ?? flagi;
+    return wskazowka(k, `tablica-pokretel${nr2(nr)}`, t('Znaki pokręteł', 'Dial signs'), t('Ustaw oba pokrętła na właściwe znaki:', 'Set both dials to the right signs:') + `\n${linie.join('\n')}`) ?? flagi;
   },
   kurs(k, nr) {
     const tarcze = k.L.tasuj(k.T.tarcze).slice(0, k.L.calk(2, 3)).map((t) => ({ nazwa: t.nazwa, pozycje: [...t.pozycje], dobra: k.L.calk(0, t.pozycje.length - 1) }));
     if (tarcze.every((t) => t.dobra === 0)) tarcze[0].dobra = 1;
     const flaga = `kurs${nr2(nr)}`;
-    if (!wpis(k, naPodlodze(k.plac, k.L, { id: `astrolabium${nr2(nr)}`, nazwa: 'Astrolabium', bryla: B('astrolabium-nawigatora'), ksztalt: null, kolor: null, obrot: 0, wysokosc: 1, kolizja: true,
-      akcja: { rodzaj: 'kurs', tarcze, po: '✨ Pierścienie astrolabium ruszają — kurs wyznaczony.', daje: flaga, ...warunek(k) } }))) return 'brak miejsca na astrolabium';
-    return wskazowka(k, `tablica-kursu${nr2(nr)}`, 'Zapisany kurs', `Tarcze astrolabium ustaw tak:\n${tarcze.map((t) => `${t.nazwa}: ${t.pozycje[t.dobra]}`).join('\n')}`) ?? [flaga];
+    if (!wpis(k, naPodlodze(k.plac, k.L, { id: `astrolabium${nr2(nr)}`, nazwa: t('Astrolabium', 'Astrolabe'), bryla: B('astrolabium-nawigatora'), ksztalt: null, kolor: null, obrot: 0, wysokosc: 1, kolizja: true,
+      akcja: { rodzaj: 'kurs', tarcze, po: t('✨ Pierścienie astrolabium ruszają — kurs wyznaczony.', '✨ The astrolabe rings move — the course is set.'), daje: flaga, ...warunek(k) } }))) return 'brak miejsca na astrolabium';
+    return wskazowka(k, `tablica-kursu${nr2(nr)}`, t('Zapisany kurs', 'Recorded course'), t('Tarcze astrolabium ustaw tak:', 'Set the astrolabe dials like this:') + `\n${tarcze.map((t) => `${t.nazwa}: ${t.pozycje[t.dobra]}`).join('\n')}`) ?? [flaga];
   },
   receptura(k, nr) {
     const skladniki = k.L.tasuj(k.T.skladniki).slice(0, 5);
     const kolejnosc = k.L.tasuj([0, 1, 2, 3, 4]).slice(0, k.L.calk(3, 4));
     const flaga = `receptura${nr2(nr)}`;
-    if (!wpis(k, naPodlodze(k.plac, k.L, { id: `kociolek${nr2(nr)}`, nazwa: 'Kociołek', bryla: B('kociolek-alchemika'), ksztalt: null, kolor: null, obrot: 0, wysokosc: 0.9, kolizja: true,
-      akcja: { rodzaj: 'receptura', skladniki, kolejnosc, po: '✨ Wywar rozjaśnia się na złoto.', daje: flaga, ...warunek(k) } }))) return 'brak miejsca na kociołek';
-    return wskazowka(k, `tablica-receptury${nr2(nr)}`, 'Receptura', `Wrzucaj po kolei:\n${kolejnosc.map((i, n) => `${n + 1}. ${skladniki[i]}`).join('\n')}`) ?? [flaga];
+    if (!wpis(k, naPodlodze(k.plac, k.L, { id: `kociolek${nr2(nr)}`, nazwa: t('Kociołek', 'Cauldron'), bryla: B('kociolek-alchemika'), ksztalt: null, kolor: null, obrot: 0, wysokosc: 0.9, kolizja: true,
+      akcja: { rodzaj: 'receptura', skladniki, kolejnosc, po: t('✨ Wywar rozjaśnia się na złoto.', '✨ The brew brightens to gold.'), daje: flaga, ...warunek(k) } }))) return 'brak miejsca na kociołek';
+    return wskazowka(k, `tablica-receptury${nr2(nr)}`, t('Receptura', 'Recipe'), t('Wrzucaj po kolei:', 'Add in this order:') + `\n${kolejnosc.map((i, n) => `${n + 1}. ${skladniki[i]}`).join('\n')}`) ?? [flaga];
   },
   znicz(k, nr) {
     const ile = k.L.calk(3, 4);
@@ -525,7 +536,7 @@ const MECHANIKA: Record<Mechanika, Budowniczy> = {
         akcja: { rodzaj: 'znicz', grupa: `kule${nr2(nr)}`, kolejnosc: kolejnosc[i], po: '', ...(ostatni ? { daje: flaga } : {}), ...warunek(k) } }, 0.9))) return 'brak miejsca na kule';
     }
     const porzadek = nazwy.map((n, i) => ({ n, k: kolejnosc[i] })).sort((a, b) => a.k - b.k).map((x) => x.n);
-    return wskazowka(k, `tablica-kul${nr2(nr)}`, 'Kolejność kul', `Zapalaj kule po kolei — pomyłka gasi wszystkie:\n${porzadek.map((n, i) => `${i + 1}. ${n}`).join('\n')}`) ?? [flaga];
+    return wskazowka(k, `tablica-kul${nr2(nr)}`, t('Kolejność kul', 'Order of the orbs'), t('Zapalaj kule po kolei — pomyłka gasi wszystkie:', 'Light the orbs in order — a mistake puts them all out:') + `\n${porzadek.map((n, i) => `${i + 1}. ${n}`).join('\n')}`) ?? [flaga];
   },
   skarb(k, nr) {
     // klucz leży obok jednej z rzeczy w pokoju; tablica mówi, przy której. Skarb nie ma „wymaga” — jako druga
@@ -538,25 +549,25 @@ const MECHANIKA: Record<Mechanika, Budowniczy> = {
     const flaga = `klucz${nr2(nr)}`;
     const strona = k.L.calk(0, 3);
     const [x, z] = strona === 0 ? [p.x0 - 0.35, (p.z0 + p.z1) / 2] : strona === 1 ? [p.x1 + 0.35, (p.z0 + p.z1) / 2] : strona === 2 ? [(p.x0 + p.x1) / 2, p.z0 - 0.35] : [(p.x0 + p.x1) / 2, p.z1 + 0.35];
-    const klucz: Skarb = { id: `klucz${nr2(nr)}`, nazwa: 'Złoty klucz', bryla: null, ksztalt: 'kula', kolor: '#ffcf4a', poz: [r2(x), 0, r2(z)], wysokosc: 0.22, ukryty: true,
-      podpowiedz: `Coś pobłyskuje przy: ${kryjowka.nazwa}.`, daje: flaga };
+    const klucz: Skarb = { id: `klucz${nr2(nr)}`, nazwa: t('Złoty klucz', 'Golden key'), bryla: null, ksztalt: 'kula', kolor: '#ffcf4a', poz: [r2(x), 0, r2(z)], wysokosc: 0.22, ukryty: true,
+      podpowiedz: t(`Coś pobłyskuje przy: ${kryjowka.nazwa}.`, `Something glints by: ${kryjowka.nazwa}.`), daje: flaga };
     const pk = prostokat(klucz)!;
     if (k.plac.zajete.some((q) => q.id !== kryjowka.id && zachodzi(pk, q.p, 0.05))) return 'klucz wpadł w inną rzecz';
     k.skarby.push(klucz);
-    return wskazowka(k, `tablica-klucza${nr2(nr)}`, 'Gdzie klucz?', `Ktoś schował tu złoty klucz.\nSzukaj przy: ${kryjowka.nazwa}.`) ?? [flaga];
+    return wskazowka(k, `tablica-klucza${nr2(nr)}`, t('Gdzie klucz?', 'Where is the key?'), t(`Ktoś schował tu złoty klucz.\nSzukaj przy: ${kryjowka.nazwa}.`, `Someone hid a golden key here.\nLook by: ${kryjowka.nazwa}.`)) ?? [flaga];
   },
   lustra(k, nr) {
-    const lampa = naPodlodze(k.plac, k.L, { id: `latarnia-promienia${nr2(nr)}`, nazwa: 'Latarnia z soczewką', bryla: B('latarnia-fresnela'), ksztalt: null, kolor: null, obrot: 0, wysokosc: 1.3, kolizja: true,
-      akcja: { rodzaj: 'opis', tekst: 'Soczewka rzuca złoty promień. Ustaw lustra, by doszedł do drzwi.' } });
+    const lampa = naPodlodze(k.plac, k.L, { id: `latarnia-promienia${nr2(nr)}`, nazwa: t('Latarnia z soczewką', 'Lantern with a lens'), bryla: B('latarnia-fresnela'), ksztalt: null, kolor: null, obrot: 0, wysokosc: 1.3, kolizja: true,
+      akcja: { rodzaj: 'opis', tekst: t('Soczewka rzuca złoty promień. Ustaw lustra, by doszedł do drzwi.', 'The lens casts a golden beam. Set the mirrors so it reaches the door.') } });
     if (!wpis(k, lampa)) return 'brak miejsca na latarnię';
-    const kier = ['północ', 'wschód', 'południe', 'zachód'];
+    const kier = EN ? ['north', 'east', 'south', 'west'] : ['północ', 'wschód', 'południe', 'zachód'];
     const flagi: string[] = [], linie: string[] = [];
     const lustra: Obiekt[] = [];
     for (let i = 0; i < 2; i++) {
-      const dobra = k.L.calk(1, 3), nazwa = i ? 'Drugie lustro' : 'Pierwsze lustro';
+      const dobra = k.L.calk(1, 3), nazwa = i ? t('Drugie lustro', 'Second mirror') : t('Pierwsze lustro', 'First mirror');
       const flaga = `lustro${nr2(nr)}-${i + 1}`;
       const o = naPodlodze(k.plac, k.L, { id: `lustro${nr2(nr)}-${i + 1}`, nazwa, bryla: B('lustro-obrotowe'), ksztalt: null, kolor: null, obrot: 180, wysokosc: 1.4, kolizja: true,
-        akcja: { rodzaj: 'pokretlo', pozycje: kier, dobra, start: 0, po: `✨ ${nazwa} łapie promień i odbija go dalej.`, daje: flaga, ...warunek(k) } });
+        akcja: { rodzaj: 'pokretlo', pozycje: kier, dobra, start: 0, po: t(`✨ ${nazwa} łapie promień i odbija go dalej.`, `✨ ${nazwa} catches the beam and sends it on.`), daje: flaga, ...warunek(k) } });
       if (!wpis(k, o)) return 'brak miejsca na lustro';
       lustra.push(o); flagi.push(flaga); linie.push(`${nazwa}: ${kier[dobra]}`);
     }
@@ -566,6 +577,6 @@ const MECHANIKA: Record<Mechanika, Budowniczy> = {
       { id: `promien${nr2(nr)}-2`, od: pt(lustra[0]), do: pt(lustra[1]), kolor: '#ffd27a', wymaga: [...k.wymaga, flagi[0]] },
       { id: `promien${nr2(nr)}-3`, od: pt(lustra[1]), do: [k.drzwi.poz[0], 1.4, r2(k.drzwi.poz[2] + 0.1)], kolor: '#ffd27a', wymaga: [...k.wymaga, ...flagi] },
     );
-    return wskazowka(k, `tablica-luster${nr2(nr)}`, 'Droga promienia', `Promień dojdzie do drzwi, gdy:\n${linie.join('\n')}`) ?? flagi;
+    return wskazowka(k, `tablica-luster${nr2(nr)}`, t('Droga promienia', 'Path of the beam'), t('Promień dojdzie do drzwi, gdy:', 'The beam will reach the door when:') + `\n${linie.join('\n')}`) ?? flagi;
   },
 };

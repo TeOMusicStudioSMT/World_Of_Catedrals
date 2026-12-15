@@ -1,0 +1,75 @@
+{
+  "wiesio": {
+    "kto": "Wiesio",
+    "start": "a",
+    "wezly": {
+      "a": {
+        "tekst": "Ahoy! I’m Wiesio, the crew’s go-between. The Lamplighters’ Tavern stands, though for now it smells of new wood.",
+        "opcje": [
+          {
+            "tekst": "What’s new here?",
+            "dalej": "b"
+          },
+          {
+            "tekst": "I’m looking for treasure.",
+            "dalej": "c"
+          },
+          {
+            "tekst": "Farewell.",
+            "dalej": null
+          }
+        ]
+      },
+      "b": {
+        "tekst": "The Captain counts maps at the table, and the Herd is supposed to bring more things here. I make sure nothing gets broken.",
+        "opcje": [
+          {
+            "tekst": "And the treasure?",
+            "dalej": "c"
+          },
+          {
+            "tekst": "Farewell.",
+            "dalej": null
+          }
+        ]
+      },
+      "c": {
+        "tekst": "You can see the Lamplighters’ Chest from the doorway. But the Sauce Note likes to hide. Listen to the corners where the barrels stand.",
+        "opcje": [
+          {
+            "tekst": "Thanks!",
+            "dalej": null
+          }
+        ]
+      }
+    }
+  },
+  "kapitan": {
+    "kto": "Captain Arkadiusz",
+    "start": "a",
+    "wezly": {
+      "a": {
+        "tekst": "The sea of 0.00G does not like haste. Sit down, if you want to hear about our Fruit.",
+        "opcje": [
+          {
+            "tekst": "Tell me.",
+            "dalej": "b"
+          },
+          {
+            "tekst": "Another time.",
+            "dalej": null
+          }
+        ]
+      },
+      "b": {
+        "tekst": "The Velvet Memory does not win battles. It makes them stop existing. The rest will go into the log once the Herd starts writing it.",
+        "opcje": [
+          {
+            "tekst": "Farewell, Captain.",
+            "dalej": null
+          }
+        ]
+      }
+    }
+  }
+}

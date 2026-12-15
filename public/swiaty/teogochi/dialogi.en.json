@@ -1,0 +1,43 @@
+{
+  "jadziunia": {
+    "kto": "Jadziunia",
+    "start": "a",
+    "wezly": {
+      "a": {
+        "tekst": "Welcome to the Storehouse Chamber! Every model of the Cathedral has a card here: where it came from, who made it and which game it went to.",
+        "opcje": [
+          {
+            "tekst": "How many are there?",
+            "dalej": "b"
+          },
+          {
+            "tekst": "Who adds new ones here?",
+            "dalej": "c"
+          },
+          {
+            "tekst": "Bye, Jadziunia!",
+            "dalej": null
+          }
+        ]
+      },
+      "b": {
+        "tekst": "Over a hundred and twenty. On the counter stand the ones that have not found their world yet. One little creature ran off somewhere: you can hear it by the right wall.",
+        "opcje": [
+          {
+            "tekst": "I’ll look for it.",
+            "dalej": null
+          }
+        ]
+      },
+      "c": {
+        "tekst": "The 3D Factory moulds new ones, and the Cathedral Herd will place them. But nothing goes on a shelf without the Sovereign’s ✓ in the Chamber of Consents. That’s the order.",
+        "opcje": [
+          {
+            "tekst": "A good order.",
+            "dalej": null
+          }
+        ]
+      }
+    }
+  }
+}

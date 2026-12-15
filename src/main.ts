@@ -1,6 +1,7 @@
 // 🌍 Światy Katedry — jeden silnik pokojów dla trzech światów (TeO_Genesis/docs/designs/swiaty-katedry.md).
 // Adres: ?swiat=<id>&pokoj=<id> (domyślnie One Jo-Puso, pokój startowy świata). Pokój = manifest JSON
 // sprawdzony walidatorem (src/silnik/manifest.ts); zły manifest nie buduje pokoju, tylko pokazuje błędy.
+import { nalozNaPokoj, nalozNaSwiat } from './silnik/tlumaczenie.ts';
 import { t, EN } from './jezyk.ts';
 import * as THREE from 'three';
 import { oczyscManifest, type ManifestPokoju, type Obiekt } from './silnik/manifest.ts';
@@ -86,15 +87,27 @@ function pokazBlad(tytul: string, linie: string[]) {
   window.__gra.bledy = linie;
 }
 
+/** 🌐 EN: nakładki tłumaczeń obok polskich plików świata (brak pliku = zostaje polski). */
+const poAngielsku = async (swiat: string, plik: string): Promise<unknown> => (EN ? json(adresDanych(swiat, plik)).catch(() => null) : null);
+async function wczytajSwiat(id: string): Promise<Swiat> {
+  const s = await json<Swiat>(adresDanych(id, 'swiat.json'));
+  return nalozNaSwiat(s, await poAngielsku(id, 'swiat.en.json'));
+}
+async function wczytajDialogi(id: string): Promise<Dialogi> {
+  const en = await poAngielsku(id, 'dialogi.en.json');
+  if (en && typeof en === 'object') return en as Dialogi;
+  return json<Dialogi>(adresDanych(id, 'dialogi.json')).catch(() => ({} as Dialogi));
+}
+
 async function startProby(tekst: string) {
   let surowy: unknown;
   try { surowy = JSON.parse(tekst); } catch { return pokazBlad(t('Próba: manifest w adresie to nie JSON', 'Trial: the manifest in the address is not JSON'), []); }
   const w = oczyscManifest(surowy);
   if (!w.ok) return pokazBlad(t('Próba: manifest nie przeszedł walidatora', 'Trial: the manifest failed validation'), w.bledy);
   let swiat: Swiat;
-  try { swiat = await json<Swiat>(adresDanych(w.manifest.swiat, 'swiat.json')); }
+  try { swiat = await wczytajSwiat(w.manifest.swiat); }
   catch (e) { return pokazBlad(t(`Próba: nie ma świata „${w.manifest.swiat}”`, `Trial: there is no world “${w.manifest.swiat}”`), [String((e as Error).message)]); }
-  const dialogi = await json<Dialogi>(adresDanych(w.manifest.swiat, 'dialogi.json')).catch(() => ({} as Dialogi));
+  const dialogi = await wczytajDialogi(w.manifest.swiat);
   graj(swiat, w.manifest, dialogi);
 }
 
@@ -111,7 +124,7 @@ async function startGracza(pokojId: string) {
     m = w.manifest;
   } else m = znajdzMojPokoj(pokojId);
   if (!m) return pokazBlad(t('Nie ma takiego pokoju', 'No such room'), [t(`„${pokojId}” nie leży w Twoich pokojach w tej przeglądarce, a adres nie niesie pokoju (#p=…).`, `“${pokojId}” is not among your rooms in this browser, and the address does not carry a room (#p=…).`), t('Wróć do Mini Katedry i otwórz go w Kreatorze.', 'Go back to the Mini Cathedral and open it in the Creator.')]);
-  graj({ id: SWIAT_GRACZA, nazwa: 'Moje Pokoje', start: m.id }, m, {} as Dialogi);
+  graj({ id: SWIAT_GRACZA, nazwa: t('Moje Pokoje', 'My Rooms'), start: m.id }, m, {} as Dialogi);
 }
 
 async function start() {
@@ -127,14 +140,14 @@ async function start() {
     return startGracza(pokoj);
   }
   let swiat: Swiat;
-  try { swiat = await json<Swiat>(adresDanych(swiatId, 'swiat.json')); }
+  try { swiat = await wczytajSwiat(swiatId); }
   catch (e) { return pokazBlad(t(`Nie ma świata „${swiatId}”`, `There is no world “${swiatId}”`), [String((e as Error).message)]); }
   const pokojId = parametry.get('pokoj') ?? swiat.start;
   if (!ID.test(pokojId)) return pokazBlad(t('Zły adres pokoju', 'Bad room address'), [t(`„${pokojId}” nie jest poprawnym id pokoju.`, `“${pokojId}” is not a valid room id.`)]);
   let surowy: unknown;
-  try { surowy = await json(adresDanych(swiatId, `pokoje/${pokojId}.json`)); }
+  try { surowy = nalozNaPokoj(await json(adresDanych(swiatId, `pokoje/${pokojId}.json`)), await poAngielsku(swiatId, `pokoje/${pokojId}.en.json`)); }
   catch (e) { return pokazBlad(t(`Nie ma pokoju „${pokojId}” w świecie ${swiat.nazwa}`, `There is no room “${pokojId}” in the world ${swiat.nazwa}`), [String((e as Error).message)]); }
-  const dialogi = await json<Dialogi>(adresDanych(swiatId, 'dialogi.json')).catch(() => ({} as Dialogi));
+  const dialogi = await wczytajDialogi(swiatId);
   const w = oczyscManifest(surowy);
   if (!w.ok) return pokazBlad(t(`Manifest pokoju „${pokojId}” nie przeszedł walidatora`, `The manifest of room “${pokojId}” failed validation`), w.bledy);
   if (w.manifest.swiat !== swiatId || w.manifest.id !== pokojId) {
