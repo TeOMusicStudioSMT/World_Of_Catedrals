@@ -48,6 +48,9 @@
  * ✨ Ołtarz Słowa (Mini Katedra): akcja `stworz_ze_slowa` {miejsce [x,y,z] w pokoju, wysokosc 0,2–3 (0,9), po} = karta z polem
  * na słowo; most robi z przepisu Sculty bryłę GLB (`POST /api/swiaty-katedry/slowo`), a ona materializuje się w `miejsce`.
  * Nic nie daje (bryła żyje do przeładowania); słowa zna tylko most — manifest ich nie wymienia.
+ *
+ * 🎲 Kreator Pokojów (Mini Katedra v3): akcja `kreator` (bez pól, tylko `wymaga`/`zamkniete`) = karta generatora pokojów
+ * gracza (src/silnik/generator.ts), jego zapisanych pokojów i otwierania pokoju z linku, kodu albo pliku .json.
  */
 
 export const FORMAT = 'pokoj-1';
@@ -61,7 +64,7 @@ export const LIMITY = {
 export const KSZTALTY = ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'kolumna', 'kula', 'plyta', 'tablica', 'witraz', 'runy', 'pulpit', 'swiecznik'] as const;
 export const MATERIALY = ['gladka', 'deski', 'kamien', 'tynk', 'marmur'] as const;
 export const RODZAJE_SWIATLA = ['otoczenie', 'polkula', 'punkt', 'kierunkowe'] as const;
-export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka', 'pokretlo', 'kurs', 'receptura', 'znicz', 'brama', 'stworz_ze_slowa'] as const;
+export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka', 'pokretlo', 'kurs', 'receptura', 'znicz', 'brama', 'stworz_ze_slowa', 'kreator'] as const;
 
 export type Ksztalt = (typeof KSZTALTY)[number];
 export type RodzajSwiatla = (typeof RODZAJE_SWIATLA)[number];
@@ -91,6 +94,8 @@ export type Akcja = Warunki & (
   | { rodzaj: 'brama'; tytul: string; cele: CelBramy[]; ukonczenie?: string }
   /** ✨ Ołtarz Słowa: gracz wpisuje słowo, most (Sculta) oddaje bryłę, która rośnie w `miejsce` (współrzędne pokoju) do `wysokosc` */
   | { rodzaj: 'stworz_ze_slowa'; miejsce: Wektor3; wysokosc: number; po: string }
+  /** 🎲 Kreator Pokojów: karta generatora, pokojów gracza i otwierania pokoju z linku (src/silnik/kreator.ts) */
+  | { rodzaj: 'kreator' }
 );
 /** Cel bramy: dokładnie jedno z pokoj (+ swiat), apka (`/apki/<id>/` pod tym samym mostem), zalazek (tekst). */
 export type CelBramy = { nazwa: string; opis: string } & ({ pokoj: string; swiat: string | null } | { apka: string } | { zalazek: string });
@@ -150,6 +155,7 @@ const POLA = {
     znicz: ['rodzaj', 'grupa', 'kolejnosc', 'po', 'wymaga', 'zamkniete', 'daje'],
     brama: ['rodzaj', 'tytul', 'cele', 'ukonczenie', 'wymaga', 'zamkniete'],
     stworz_ze_slowa: ['rodzaj', 'miejsce', 'wysokosc', 'po', 'wymaga', 'zamkniete'],
+    kreator: ['rodzaj', 'wymaga', 'zamkniete'],
   },
   tarcza: ['nazwa', 'pozycje', 'dobra'],
   cel: ['nazwa', 'opis', 'pokoj', 'swiat', 'apka', 'zalazek'],
@@ -422,6 +428,7 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
       pola(v, POLA.akcja.stworz_ze_slowa, g);
       return { rodzaj, miejsce: pozycja(v.miejsce, `${g}.miejsce`), wysokosc: liczba(v.wysokosc, `${g}.wysokosc`, 0.2, 3, 0.9), po: tekst(v.po, `${g}.po`, LIMITY.tekst, ''), ...warunki(v, g) };
     }
+    if (rodzaj === 'kreator') { pola(v, POLA.akcja.kreator, g); return { rodzaj, ...warunki(v, g) }; }
     blad(`${g}.rodzaj`, `jeden z: ${RODZAJE_AKCJI.join(', ')}`);
     return null;
   };

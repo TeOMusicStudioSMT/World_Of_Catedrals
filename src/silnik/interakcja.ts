@@ -31,6 +31,7 @@ export function czasownik(el: ElementPokoju, flagi?: { spelnia(w?: string[]): bo
     case 'znicz': return 'Zapal:';
     case 'brama': return 'Wejdź:';
     case 'stworz_ze_slowa': return 'Wypowiedz słowo:';
+    case 'kreator': return 'Stwórz pokój:';
     default: return 'Przejdź:';
   }
 }

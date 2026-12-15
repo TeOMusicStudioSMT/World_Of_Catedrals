@@ -3,7 +3,7 @@
   "id": "mini-katedra",
   "swiat": "one-jo-puso",
   "nazwa": "Mini Katedra",
-  "wersja": 2,
+  "wersja": 3,
   "wymiary": {
     "x": 10,
     "z": 10,
@@ -243,6 +243,45 @@
         "rodzaj": "przejscie",
         "pokoj": "sala-portalu",
         "swiat": null
+      }
+    },
+    {
+      "id": "stol-kreatora",
+      "nazwa": "Stół Kreatora Pokojów",
+      "bryla": null,
+      "ksztalt": "stol",
+      "kolor": "#6b4a2b",
+      "poz": [
+        3.4,
+        0,
+        2.5
+      ],
+      "obrot": 90,
+      "wysokosc": 0.85,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "kreator"
+      }
+    },
+    {
+      "id": "tablica-kreatora",
+      "nazwa": "Kreator Pokojów",
+      "bryla": null,
+      "ksztalt": "tablica",
+      "kolor": "#e8d4a8",
+      "poz": [
+        4.94,
+        1.35,
+        2.5
+      ],
+      "obrot": -90,
+      "wysokosc": 0.9,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Kreator Pokojów",
+        "tekst": "Przy stole stworzysz własny pokój zagadek:\nwygląd, 1–2 zagadki i gotowe.\nZapisz go albo wyślij komuś link.",
+        "obraz": null
       }
     }
   ],

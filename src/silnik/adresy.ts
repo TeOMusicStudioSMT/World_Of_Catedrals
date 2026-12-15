@@ -5,16 +5,35 @@
  *
  * ⚠️ Straż: pliki Składnicy dostaje tylko maszyna Suwerena. Gość przez tunel ich nie zobaczy:
  * paczka gry dla innych Katedr musi je skopiować do public/assety (krok „zbierz”, etap pakowania).
+ *
+ * 📦 Lekki katalog (Mini Katedra v3): `public/katalog/pliki.json` (scripts/zbierz-katalog.mjs) mówi, które bryły i utwory
+ * leżą obok gry. Te idą z katalogu — u gościa przez tunel też — a reszta po staremu ze Składnicy i biblioteki muzyki.
+ * Brak pliku (świeży klon bez katalogu) = wszystko po staremu.
  */
 export const MOST = (new URLSearchParams(location.search).get('most') ?? '').replace(/\/+$/, '');
 
+const katalog: { bryly: Record<string, string>; muzyka: Record<string, string> } = { bryly: {}, muzyka: {} };
+
+/** Wczytuje spis lekkiego katalogu raz, przed zbudowaniem pokoju. Nie rzuca: bez spisu gra bierze pliki z mostu. */
+export async function wczytajKatalog(): Promise<void> {
+  try {
+    const r = await fetch('katalog/pliki.json', { cache: 'no-cache' });
+    if (!r.ok) return;
+    const j = await r.json() as Partial<typeof katalog>;
+    for (const k of ['bryly', 'muzyka'] as const) if (j[k] && typeof j[k] === 'object') Object.assign(katalog[k], j[k]);
+  } catch { /* bez katalogu */ }
+}
+const zKatalogu = (plik: string) => `katalog/${plik.split('/').map(encodeURIComponent).join('/')}`;
+
 export function adresBryly(bryla: string): string {
+  if (katalog.bryly[bryla]) return zKatalogu(katalog.bryly[bryla]);
   const m = bryla.match(/^skladnica:bryly\/([^/]+)\/(.+)$/);
   if (!m) throw new Error(`zły adres bryły: ${bryla}`);
   return `${MOST}/api/skladnica/plik/bryly/${encodeURIComponent(m[1])}/${encodeURIComponent(m[2])}`;
 }
 
 export function adresMuzyki(plik: string): string {
+  if (katalog.muzyka[plik]) return zKatalogu(katalog.muzyka[plik]);
   const rel = plik.replace(/^muzyka:/, '');
   return `${MOST}/music/${rel.split('/').map(encodeURIComponent).join('/')}`;
 }
