@@ -3,7 +3,7 @@
   "id": "sala-portalu",
   "swiat": "one-jo-puso",
   "nazwa": "Sala Portalu",
-  "wersja": 4,
+  "wersja": 5,
   "wymiary": {
     "x": 14,
     "z": 13,
@@ -538,5 +538,13 @@
     "belki": true,
     "cienie": true,
     "ekspozycja": 1.2
-  }
+  },
+  "filmy": [
+    {
+      "id": "przejscie-portalu",
+      "plik": "katalog:filmy/portal.mp4",
+      "przed": "portal",
+      "tytul": "Przejście przez Portal"
+    }
+  ]
 }

@@ -101,8 +101,8 @@ export type Akcja = Warunki & (
 export type CelBramy = { nazwa: string; opis: string } & ({ pokoj: string; swiat: string | null } | { apka: string } | { zalazek: string });
 export interface Tarcza { nazwa: string; pozycje: string[]; dobra: number }
 /** 🔆 Odcinek wiązki światła: świeci, gdy gracz ma wszystkie flagi `wymaga`. */
-/** 🎬 Scena z YouTube: `gdy` = 'wejscie' albo flaga; rusza raz na świat. */
-export interface Film { id: string; yt: string; gdy: string; tytul: string }
+/** 🎬 Scena: źródło `yt` (YouTube) albo `plik` (katalog:filmy/…mp4); wyzwalacz `gdy` ('wejscie' / flaga) albo `przed` (id obiektu z akcją). Raz na świat. */
+export interface Film { id: string; yt?: string; plik?: string; gdy?: string; przed?: string; tytul: string }
 export interface Wiazka { id: string; od: Wektor3; do: Wektor3; kolor: string; wymaga?: string[] }
 export interface Obiekt {
   id: string; nazwa: string; bryla: string | null; ksztalt: Ksztalt | null; kolor: string | null;
@@ -146,6 +146,8 @@ export const naOdpowiedz = (t: string) => t.normalize('NFD').replace(/[\u0300-\u
  * gra z tych kanonicznych postaci — obcy adres nie trafi do iframe. Mechaniki zagadek to nie rusza.
  */
 const SPOTIFY = /^(?:https:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(track|album|playlist)\/([A-Za-z0-9]{22})(?:[?#].*)?|spotify:(track|album|playlist):([A-Za-z0-9]{22}))$/;
+/** 🎬 Klip z lekkiego katalogu gry (public/katalog/filmy, scripts/zbierz-katalog.mjs). */
+export const PLIK_FILMU = /^katalog:filmy\/[a-z0-9][a-z0-9-]{0,40}\.mp4$/;
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 const YT_URL = /^https:\/\/(?:(?:www\.|m\.)?youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[?&#/].*)?$/;
 /** Link/URI Spotify → https://open.spotify.com/<rodzaj>/<id>; cokolwiek innego → null. */
@@ -187,7 +189,7 @@ const POLA = {
   tarcza: ['nazwa', 'pozycje', 'dobra'],
   cel: ['nazwa', 'opis', 'pokoj', 'swiat', 'apka', 'zalazek'],
   wiazka: ['id', 'od', 'do', 'kolor', 'wymaga'],
-  film: ['id', 'yt', 'gdy', 'tytul'],
+  film: ['id', 'yt', 'plik', 'gdy', 'przed', 'tytul'],
 } as const;
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -500,15 +502,31 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
     return { id: id(v.id, `${g}.id`), od, do: d, kolor: kolor(v.kolor, `${g}.kolor`, true) ?? '#ffd27a', ...(w.wymaga ? { wymaga: w.wymaga } : {}) };
   }).filter((w): w is Wiazka => w !== null);
 
-  // 🎬 sceny z YouTube: rusza raz na świat, gdy gracz wejdzie do pokoju albo dostanie flagę `gdy`
+  // 🎬 sceny: film z YouTube (`yt`) albo klip z lekkiego katalogu gry (`plik`); rusza raz na świat — przy wejściu,
+  // po fladze `gdy` albo tuż PRZED akcją obiektu `przed` (akcja rusza po filmie albo po „Pomiń”)
+  const zAkcja = new Set(obiekty.filter((o) => o.akcja).map((o) => o.id));
   const filmy: Film[] = lista(m.filmy, 'filmy', LIMITY.filmow).map((v, i) => {
     const g = `filmy[${i}]`;
-    if (!jestObiektem(v)) { blad(g, 'ma być obiektem {id, yt, gdy, tytul}'); return null; }
+    if (!jestObiektem(v)) { blad(g, 'ma być obiektem {id, yt|plik, gdy|przed, tytul}'); return null; }
     pola(v, POLA.film, g);
-    const yt = naYoutube(v.yt);
-    if (!yt) blad(`${g}.yt`, 'ma być 11-znakowym ID filmu YouTube albo linkiem do filmu');
-    const gdy = v.gdy === 'wejscie' ? 'wejscie' : id(v.gdy, `${g}.gdy`);
-    return { id: id(v.id, `${g}.id`), yt: yt ?? '', gdy, tytul: tekst(v.tytul, `${g}.tytul`, LIMITY.nazwa, '') };
+    const zrodlo: { yt?: string; plik?: string } = {};
+    if ((v.yt === undefined) === (v.plik === undefined)) blad(g, 'film ma mieć dokładnie jedno źródło: yt albo plik');
+    else if (v.yt !== undefined) {
+      const yt = naYoutube(v.yt);
+      if (!yt) blad(`${g}.yt`, 'ma być 11-znakowym ID filmu YouTube albo linkiem do filmu');
+      zrodlo.yt = yt ?? '';
+    } else {
+      if (typeof v.plik !== 'string' || !PLIK_FILMU.test(v.plik)) blad(`${g}.plik`, 'ma być katalog:filmy/<nazwa>.mp4 (klip z lekkiego katalogu gry)');
+      zrodlo.plik = typeof v.plik === 'string' ? v.plik : '';
+    }
+    const kiedy: { gdy?: string; przed?: string } = {};
+    if ((v.gdy === undefined) === (v.przed === undefined)) blad(g, 'film ma mieć dokładnie jeden wyzwalacz: gdy albo przed');
+    else if (v.gdy !== undefined) kiedy.gdy = v.gdy === 'wejscie' ? 'wejscie' : id(v.gdy, `${g}.gdy`);
+    else {
+      kiedy.przed = id(v.przed, `${g}.przed`);
+      if (kiedy.przed && !zAkcja.has(kiedy.przed)) blad(`${g}.przed`, `„${kiedy.przed}” nie jest obiektem z akcją w tym pokoju`);
+    }
+    return { id: id(v.id, `${g}.id`), ...zrodlo, ...kiedy, tytul: tekst(v.tytul, `${g}.tytul`, LIMITY.nazwa, '') };
   }).filter((f): f is Film => f !== null);
   let spotify: string | null = null;
   if (m.spotify !== undefined && m.spotify !== null) {
