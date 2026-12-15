@@ -3,7 +3,7 @@
   "id": "pracownia-alchemika",
   "swiat": "one-jo-puso",
   "nazwa": "Pracownia Alchemika",
-  "wersja": 4,
+  "wersja": 5,
   "wymiary": {
     "x": 13,
     "z": 11,
@@ -429,7 +429,7 @@
     },
     {
       "id": "drzwi-krysztalowe",
-      "nazwa": "Drzwi z kryształem",
+      "nazwa": "Drzwi z kryształem do Sali Portalu",
       "bryla": "skladnica:bryly/drzwi-alchemiczne/model.glb",
       "ksztalt": null,
       "kolor": null,
@@ -442,13 +442,13 @@
       "wysokosc": 2.5,
       "kolizja": true,
       "akcja": {
-        "rodzaj": "opis",
-        "tekst": "Kropla eliksiru na kryształ — kręgi obracają się jak planety i drzwi uchylają się na schody w dół. Dalsza droga jeszcze się buduje — to następny pokój łańcucha.",
+        "rodzaj": "przejscie",
+        "pokoj": "sala-portalu",
+        "swiat": null,
         "wymaga": [
           "eliksir-otwarcia"
         ],
-        "zamkniete": "Mosiężne kręgi stoją, środkowy kryształ jest zimny. Drzwi otworzy tylko Eliksir Otwarcia.",
-        "daje": "drzwi-pracowni-otwarte"
+        "zamkniete": "Mosiężne kręgi stoją, środkowy kryształ jest zimny. Drzwi otworzy tylko Eliksir Otwarcia."
       }
     },
     {

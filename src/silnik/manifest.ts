@@ -36,20 +36,24 @@
  * ⚗️ Pracownia Alchemika (pokój 6): akcja `receptura` = kociołek ze składnikami (3–8 nazw) i kolejnością (2–6 numerów,
  * składnik może wrócić). Gracz wrzuca składniki na karcie i „warzy”: dobra kolejność = flaga, zła = wywar mętnieje
  * i karta mówi, ile pierwszych składników było dobrych. Składnik powtórzony w nazwach to błąd.
+ *
+ * 🕯️ Sala Portalu (pokój 7): akcja `znicz` {grupa, kolejnosc 1–8} = kula zapalana w kolejności. Następny numer zapala,
+ * zły gasi całą grupę; flagę daje tylko ostatni (pozostałe nie mają `daje`), numery w grupie 1..n bez dziur.
+ * Materiał `marmur` = szachownica z jasnego marmuru (kolor z `wyglad`) i złota.
  */
 
 export const FORMAT = 'pokoj-1';
 export const LIMITY = {
   bokMin: 2, bokMax: 60, wysMin: 2, wysMax: 30,
   swiatel: 12, obiektow: 60, skarbow: 20, mocMax: 20, zasiegMax: 100,
-  nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000, pozycjiMax: 8, tarczMax: 4, wiazek: 12, skladnikowMax: 8, kolejnoscMax: 6,
+  nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000, pozycjiMax: 8, tarczMax: 4, wiazek: 12, skladnikowMax: 8, kolejnoscMax: 6, zniczyMax: 8,
   wymaga: 6, odpowiedzi: 5, odpowiedz: 60,
   ekspozycjaMin: 0.3, ekspozycjaMax: 3,
 } as const;
 export const KSZTALTY = ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'kolumna', 'kula', 'plyta', 'tablica', 'witraz', 'runy', 'pulpit', 'swiecznik'] as const;
-export const MATERIALY = ['gladka', 'deski', 'kamien', 'tynk'] as const;
+export const MATERIALY = ['gladka', 'deski', 'kamien', 'tynk', 'marmur'] as const;
 export const RODZAJE_SWIATLA = ['otoczenie', 'polkula', 'punkt', 'kierunkowe'] as const;
-export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka', 'pokretlo', 'kurs', 'receptura'] as const;
+export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka', 'pokretlo', 'kurs', 'receptura', 'znicz'] as const;
 
 export type Ksztalt = (typeof KSZTALTY)[number];
 export type RodzajSwiatla = (typeof RODZAJE_SWIATLA)[number];
@@ -73,6 +77,8 @@ export type Akcja = Warunki & (
   | { rodzaj: 'kurs'; tarcze: Tarcza[]; po: string }
   /** ⚗️ składniki wrzucane do kociołka na karcie; „Warz” daje flagę, gdy kolejność = `kolejnosc` (numery składników) */
   | { rodzaj: 'receptura'; skladniki: string[]; kolejnosc: number[]; po: string }
+  /** 🕯️ kula zapalana w kolejności grupy: zły numer gasi całą grupę, ostatni daje flagę */
+  | { rodzaj: 'znicz'; grupa: string; kolejnosc: number; po: string }
 );
 export interface Tarcza { nazwa: string; pozycje: string[]; dobra: number }
 /** 🔆 Odcinek wiązki światła: świeci, gdy gracz ma wszystkie flagi `wymaga`. */
@@ -127,6 +133,7 @@ const POLA = {
     pokretlo: ['rodzaj', 'pozycje', 'dobra', 'start', 'po', 'wymaga', 'zamkniete', 'daje'],
     kurs: ['rodzaj', 'tarcze', 'po', 'wymaga', 'zamkniete', 'daje'],
     receptura: ['rodzaj', 'skladniki', 'kolejnosc', 'po', 'wymaga', 'zamkniete', 'daje'],
+    znicz: ['rodzaj', 'grupa', 'kolejnosc', 'po', 'wymaga', 'zamkniete', 'daje'],
   },
   tarcza: ['nazwa', 'pozycje', 'dobra'],
   wiazka: ['id', 'od', 'do', 'kolor', 'wymaga'],
@@ -360,6 +367,14 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
       if (!w.daje) blad(`${g}.daje`, 'receptura musi coś dawać (flagę), inaczej nic nie otwiera');
       return { rodzaj, skladniki, kolejnosc, po: tekst(v.po, `${g}.po`, LIMITY.tekst, ''), ...w };
     }
+    if (rodzaj === 'znicz') {
+      pola(v, POLA.akcja.znicz, g);
+      const grupa = id(v.grupa, `${g}.grupa`);
+      let kolejnosc = 1;
+      if (!Number.isInteger(v.kolejnosc) || (v.kolejnosc as number) < 1 || (v.kolejnosc as number) > LIMITY.zniczyMax) blad(`${g}.kolejnosc`, `numer od 1 do ${LIMITY.zniczyMax}`);
+      else kolejnosc = v.kolejnosc as number;
+      return { rodzaj, grupa, kolejnosc, po: tekst(v.po, `${g}.po`, LIMITY.tekst, ''), ...wspolne() };
+    }
     blad(`${g}.rodzaj`, `jeden z: ${RODZAJE_AKCJI.join(', ')}`);
     return null;
   };
@@ -402,6 +417,19 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
     const w = warunki(v, g);
     return { id: id(v.id, `${g}.id`), od, do: d, kolor: kolor(v.kolor, `${g}.kolor`, true) ?? '#ffd27a', ...(w.wymaga ? { wymaga: w.wymaga } : {}) };
   }).filter((w): w is Wiazka => w !== null);
+
+  // 🕯️ znicze (Sala Portalu, pokój 7): w grupie numery 1..n bez dziur (2 ≤ n ≤ 8); flagę daje TYLKO ostatni
+  const grupyZniczy: Map<string, Extract<Akcja, { rodzaj: 'znicz' }>[]> = new Map();
+  for (const o of obiekty) if (o.akcja?.rodzaj === 'znicz') { const l = grupyZniczy.get(o.akcja.grupa) ?? []; l.push(o.akcja); grupyZniczy.set(o.akcja.grupa, l); }
+  for (const [nazwa, l] of grupyZniczy) {
+    const g = `znicze „${nazwa}”`;
+    const nr = l.map((a) => a.kolejnosc).sort((a, b) => a - b);
+    if (l.length < 2) blad(g, 'grupa ma mieć co najmniej 2 znicze');
+    if (nr.some((n, i) => n !== i + 1)) blad(g, `numery mają iść od 1 do ${l.length} bez dziur i powtórzeń`);
+    const ostatni = l.find((a) => a.kolejnosc === l.length);
+    if (ostatni && !ostatni.daje) blad(g, 'ostatni znicz musi coś dawać (flagę), inaczej nic nie otwiera');
+    if (l.some((a) => a.kolejnosc !== l.length && a.daje)) blad(g, 'flagę daje tylko ostatni znicz grupy');
+  }
 
   // id jednoznaczne: światła osobno, obiekty i skarby wspólnie (oba da się „dotknąć” w grze)
   const powtorzone = (ids: string[], gdzie: string) => {

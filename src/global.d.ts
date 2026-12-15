@@ -31,6 +31,7 @@ declare global {
       kurs?: (ustawienia?: number[]) => { dobrze: boolean; trafione: number } | null;
       wiazki?: () => string[];
       warz?: (skladniki?: number[]) => { dobrze: boolean; trafione: number } | null;
+      znicze?: () => Record<string, number>;
       /** Tylko z ?test: podejdź do rzeczy jak po kliknięciu (akcja w zasięgu) / zamknij kartę. */
       podejdz?: (id: string) => boolean;
       zamknijKarte?: () => void;
