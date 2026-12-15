@@ -1,0 +1,617 @@
+{
+  "format": "pokoj-1",
+  "id": "pracownia-alchemika",
+  "swiat": "one-jo-puso",
+  "nazwa": "Pracownia Alchemika",
+  "wersja": 4,
+  "wymiary": {
+    "x": 13,
+    "z": 11,
+    "wys": 5
+  },
+  "wyglad": {
+    "podloga": "#5e4a36",
+    "sciany": "#7a7266",
+    "sufit": "#1f170f",
+    "tlo": "#05070c",
+    "mgla": 0.025
+  },
+  "start": {
+    "x": -4.8,
+    "z": 3.4,
+    "obrot": 0
+  },
+  "swiatla": [
+    {
+      "id": "polmrok",
+      "rodzaj": "polkula",
+      "kolor": "#ffe2b8",
+      "moc": 0.65,
+      "poz": null,
+      "zasieg": null
+    },
+    {
+      "id": "lampa-kustosza",
+      "rodzaj": "punkt",
+      "kolor": "#ffc98a",
+      "moc": 2.2,
+      "poz": [
+        2.6,
+        2.2,
+        -0.8
+      ],
+      "zasieg": 5
+    },
+    {
+      "id": "ogien-pieca",
+      "rodzaj": "punkt",
+      "kolor": "#ff8a3a",
+      "moc": 3.4,
+      "poz": [
+        -4.2,
+        0.5,
+        -4.4
+      ],
+      "zasieg": 7
+    },
+    {
+      "id": "krysztaly-sciany",
+      "rodzaj": "punkt",
+      "kolor": "#6fe8ff",
+      "moc": 2.2,
+      "poz": [
+        -5.6,
+        1.6,
+        -1.5
+      ],
+      "zasieg": 5
+    },
+    {
+      "id": "blask-eliksirow",
+      "rodzaj": "punkt",
+      "kolor": "#9ff0c8",
+      "moc": 1.6,
+      "poz": [
+        0.3,
+        1.2,
+        -4.6
+      ],
+      "zasieg": 4
+    },
+    {
+      "id": "latarnia-zachod",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 2.4,
+      "poz": [
+        -6.42,
+        2.6,
+        1.8
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-drzwi",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 2.6,
+      "poz": [
+        2.4,
+        2.6,
+        -5.42
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-wschod",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 2.4,
+      "poz": [
+        6.42,
+        2.6,
+        -0.5
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-stol",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 2,
+      "poz": [
+        6.42,
+        2.6,
+        3.4
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    }
+  ],
+  "obiekty": [
+    {
+      "id": "slup-nw",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "kolumna",
+      "kolor": "#4a3220",
+      "poz": [
+        -6.2,
+        0,
+        -5.2
+      ],
+      "obrot": 0,
+      "wysokosc": 5,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "slup-ne",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "kolumna",
+      "kolor": "#4a3220",
+      "poz": [
+        6.2,
+        0,
+        -5.2
+      ],
+      "obrot": 0,
+      "wysokosc": 5,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "slup-sw",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "kolumna",
+      "kolor": "#4a3220",
+      "poz": [
+        -6.2,
+        0,
+        5.2
+      ],
+      "obrot": 0,
+      "wysokosc": 5,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "slup-se",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "kolumna",
+      "kolor": "#4a3220",
+      "poz": [
+        6.2,
+        0,
+        5.2
+      ],
+      "obrot": 0,
+      "wysokosc": 5,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "sciana-zebatek",
+      "nazwa": "Ściana zębatek",
+      "bryla": "skladnica:bryly/sciana-zebatek/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -6.38,
+        0.15,
+        -1.5
+      ],
+      "obrot": 90,
+      "wysokosc": 2.4,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Pod błękitnymi kryształami wiszą mosiężne tabliczki: „SÓL — ciało · RTĘĆ — duch · SIARKA — dusza”. Zębatki stoją, czekają na eliksir."
+      }
+    },
+    {
+      "id": "piec",
+      "nazwa": "Piec z alembikiem",
+      "bryla": "skladnica:bryly/piec-z-alembikiem/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -4.2,
+        0,
+        -4.85
+      ],
+      "obrot": 0,
+      "wysokosc": 2,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "pokretlo",
+        "pozycje": [
+          "zgaszony",
+          "tli się",
+          "żar",
+          "płomień",
+          "biały ogień"
+        ],
+        "dobra": 2,
+        "start": 0,
+        "po": "🔥 Węgle świecą równym żarem — miedziany kociołek zaczyna parować.",
+        "daje": "zar-w-piecu"
+      }
+    },
+    {
+      "id": "regal-eliksirow",
+      "nazwa": "Regał eliksirów",
+      "bryla": "skladnica:bryly/regal-z-eliksirami/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        0.3,
+        0,
+        -5.25
+      ],
+      "obrot": 0,
+      "wysokosc": 2,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Setki fiolek. Na najniższej półce stoją cztery puste flakony podpisane: „sól, rtęć, siarka, popiół” — w tej kolejności."
+      }
+    },
+    {
+      "id": "regal-wschodni",
+      "nazwa": "",
+      "bryla": "skladnica:bryly/regal-z-eliksirami/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        6.25,
+        0,
+        -2.6
+      ],
+      "obrot": -90,
+      "wysokosc": 2,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "stol-alchemika",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "stol",
+      "kolor": "#6e4a2c",
+      "poz": [
+        -0.6,
+        0,
+        0.2
+      ],
+      "obrot": 0,
+      "wysokosc": 1,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "ksiega-receptur",
+      "nazwa": "Księga receptur",
+      "bryla": null,
+      "ksztalt": "pulpit",
+      "kolor": "#5a3a22",
+      "poz": [
+        -1.2,
+        1,
+        0.2
+      ],
+      "obrot": 0,
+      "wysokosc": 0.45,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Eliksir Otwarcia",
+        "tekst": "„Kto chce otworzyć drzwi z kryształu, niech uwarzy Eliksir Otwarcia.\nTria prima idą po kolei: najpierw CIAŁO, potem DUCH, na końcu DUSZA.\nWywar zamknij tym, co zostaje po każdym ogniu.\nGotuj tylko w żarze — płomień przypala, biały ogień rozsadza kociołek.”\n(Co jest ciałem, duchem i duszą — wypisano przy kryształach.)",
+        "obraz": null,
+        "daje": "ksiega-receptur"
+      }
+    },
+    {
+      "id": "swiecznik-stolu",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "swiecznik",
+      "kolor": null,
+      "poz": [
+        0.3,
+        1,
+        0.5
+      ],
+      "obrot": 0,
+      "wysokosc": 0.4,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "kociolek",
+      "nazwa": "Miedziany kociołek",
+      "bryla": "skladnica:bryly/kociolek-alchemika/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        1.6,
+        0,
+        0.6
+      ],
+      "obrot": 0,
+      "wysokosc": 0.9,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "receptura",
+        "skladniki": [
+          "Sól",
+          "Rtęć",
+          "Siarka",
+          "Popiół",
+          "Szałwia",
+          "Bursztynowa łza"
+        ],
+        "kolejnosc": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "po": "Wywar rozbłyska zielenią i pachnie burzą. Eliksir Otwarcia gotowy — kryształy na drzwiach odpowiadają błyskiem.",
+        "wymaga": [
+          "zar-w-piecu"
+        ],
+        "zamkniete": "Kociołek zimny. Najpierw rozpal piec — ale w żar, nie w płomień.",
+        "daje": "eliksir-otwarcia"
+      }
+    },
+    {
+      "id": "kustosz",
+      "nazwa": "Kustosz pracowni",
+      "bryla": "skladnica:bryly/kustosz-teterhii-stary-straznik-swiata/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        3.2,
+        0,
+        -1.6
+      ],
+      "obrot": -120,
+      "wysokosc": 1.8,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Kustosz dmucha w zmarznięte dłonie: „Latarnik puścił cię dalej? Dobrze. Drzwi otworzy tylko eliksir. Księga leży na stole, a co znaczą jej słowa — zapytaj kryształy na ścianie.”"
+      }
+    },
+    {
+      "id": "stolik-zwoju",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "stol",
+      "kolor": "#6e4a2c",
+      "poz": [
+        5.5,
+        0,
+        2
+      ],
+      "obrot": -90,
+      "wysokosc": 0.95,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "zwoj-ognia",
+      "nazwa": "Zwój o ogniu",
+      "bryla": null,
+      "ksztalt": "tablica",
+      "kolor": "#e8d6a8",
+      "poz": [
+        5.5,
+        0.95,
+        2
+      ],
+      "obrot": -90,
+      "wysokosc": 0.35,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Pięć ogni",
+        "tekst": "Zgaszony — nic. Tli się — za mało. ŻAR — w sam raz dla wywaru. Płomień — przypala. Biały ogień — rozsadza.",
+        "obraz": null
+      }
+    },
+    {
+      "id": "drzwi-krysztalowe",
+      "nazwa": "Drzwi z kryształem",
+      "bryla": "skladnica:bryly/drzwi-alchemiczne/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        4,
+        0,
+        -5.38
+      ],
+      "obrot": 0,
+      "wysokosc": 2.5,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Kropla eliksiru na kryształ — kręgi obracają się jak planety i drzwi uchylają się na schody w dół. Dalsza droga jeszcze się buduje — to następny pokój łańcucha.",
+        "wymaga": [
+          "eliksir-otwarcia"
+        ],
+        "zamkniete": "Mosiężne kręgi stoją, środkowy kryształ jest zimny. Drzwi otworzy tylko Eliksir Otwarcia.",
+        "daje": "drzwi-pracowni-otwarte"
+      }
+    },
+    {
+      "id": "drzwi-latarni",
+      "nazwa": "Mosiężne drzwi do Latarni",
+      "bryla": "skladnica:bryly/drzwi-mosiezne-z-zebatkami/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -6.38,
+        0,
+        3.4
+      ],
+      "obrot": 90,
+      "wysokosc": 2.55,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "przejscie",
+        "pokoj": "latarnia-w-grudniu",
+        "swiat": null
+      }
+    },
+    {
+      "id": "beczka-1",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#6b4527",
+      "poz": [
+        5.6,
+        0,
+        4.5
+      ],
+      "obrot": 0,
+      "wysokosc": 1,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "beczka-2",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#6b4527",
+      "poz": [
+        4.6,
+        0,
+        4.9
+      ],
+      "obrot": 0,
+      "wysokosc": 0.9,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "beczka-3",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#6b4527",
+      "poz": [
+        -5.6,
+        0,
+        1.3
+      ],
+      "obrot": 0,
+      "wysokosc": 0.8,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "skrzynia-1",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "skrzynia",
+      "kolor": "#7a5634",
+      "poz": [
+        2.6,
+        0,
+        1.6
+      ],
+      "obrot": 15,
+      "wysokosc": 0.55,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "skrzynia-2",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "skrzynia",
+      "kolor": "#7a5634",
+      "poz": [
+        -5.75,
+        0,
+        -3.5
+      ],
+      "obrot": 0,
+      "wysokosc": 0.6,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "kociolek-maly",
+      "nazwa": "",
+      "bryla": "skladnica:bryly/kociolek-alchemika/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        5.6,
+        0,
+        -4.6
+      ],
+      "obrot": 30,
+      "wysokosc": 0.6,
+      "kolizja": true,
+      "akcja": null
+    }
+  ],
+  "skarby": [
+    {
+      "id": "fiolka-blekitu",
+      "nazwa": "Fiolka błękitu",
+      "bryla": null,
+      "ksztalt": "kula",
+      "kolor": "#59e6ff",
+      "poz": [
+        5.5,
+        0.95,
+        2.6
+      ],
+      "wysokosc": 0.16,
+      "ukryty": false,
+      "podpowiedz": ""
+    },
+    {
+      "id": "iskra-feniksa",
+      "nazwa": "Iskra feniksa",
+      "bryla": null,
+      "ksztalt": "kula",
+      "kolor": "#ff7a2a",
+      "poz": [
+        -5.75,
+        0.6,
+        -3.5
+      ],
+      "wysokosc": 0.14,
+      "ukryty": true,
+      "podpowiedz": "Coś żarzy się na skrzyni przy piecu — ale to nie węgiel."
+    }
+  ],
+  "muzyka": {
+    "plik": "muzyka:Spotify_Releases/0.00G Christmas/06_Seven Sparks Around the Fire/original.mp3",
+    "glosnosc": 0.4
+  },
+  "autor_zmiany": "klaudiusz",
+  "motyw": {
+    "podloga": "deski",
+    "sciany": "kamien",
+    "cokol": null,
+    "cokolWys": 0,
+    "belki": true,
+    "cienie": true,
+    "ekspozycja": 1.4
+  }
+}

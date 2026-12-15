@@ -8,6 +8,8 @@ import { naOdpowiedz, type Akcja } from './manifest.ts';
 type Wskazowka = Extract<Akcja, { rodzaj: 'wskazowka' }>;
 type Zagadka = Extract<Akcja, { rodzaj: 'zagadka' }>;
 type Kurs = Extract<Akcja, { rodzaj: 'kurs' }>;
+type Receptura = Extract<Akcja, { rodzaj: 'receptura' }>;
+export interface WynikWarzenia { dobrze: boolean; trafione: number }
 export interface WynikKursu { dobrze: boolean; trafione: number }
 
 export interface Karta {
@@ -17,10 +19,14 @@ export interface Karta {
   zagadka(id: string, a: Zagadka, rozwiazana: boolean, poRozwiazaniu: () => void): void;
   /** 🧭 tarcze astrolabium: ◀ ▶ zmienia położenie, „Wyznacz kurs” sprawdza wszystkie naraz (położenia pamiętane do przeładowania). */
   kurs(id: string, a: Kurs, ustawiony: boolean, poUstawieniu: () => void): void;
+  /** ⚗️ kociołek: klik składnika = wrzuć, „Warz” sprawdza całą kolejność, „Wylej” zaczyna od nowa. */
+  receptura(id: string, a: Receptura, uwarzona: boolean, poUwarzeniu: () => void): void;
   zamknij(): void;
   otwarta(): string | null;
   /** Dla testów: ustaw tarcze (opcjonalnie) i wyznacz kurs w otwartej karcie kursu. */
   wyznaczKurs(ustawienia?: number[]): WynikKursu | null;
+  /** Dla testów: wrzuć składniki (numery, opcjonalnie od nowa) i warz w otwartej karcie kociołka. */
+  warz(skladniki?: number[]): WynikWarzenia | null;
   /** Dla testów: wpisz i sprawdź odpowiedź. */
   odpowiedz(tekst: string): boolean | null;
 }
@@ -29,6 +35,7 @@ export function utworzKarte(el: HTMLElement): Karta {
   let biezaca: string | null = null;
   let sprawdz: ((t: string) => boolean) | null = null;
   let wyznacz: ((u?: number[]) => WynikKursu) | null = null;
+  let warzenie: ((s?: number[]) => WynikWarzenia) | null = null;
   const polozenia = new Map<string, number[]>();
   const nowy = <K extends keyof HTMLElementTagNameMap>(tag: K, klasa?: string, tekst?: string) => {
     const e = document.createElement(tag);
@@ -146,8 +153,44 @@ export function utworzKarte(el: HTMLElement): Karta {
       if (ustawiony) pokazUstawiony();
     },
 
+    receptura(id, a, uwarzona, poUwarzeniu) {
+      otworz(id);
+      el.append(nowy('b', undefined, '⚗️ Kociołek alchemika'), nowy('p', undefined, `Wrzucaj składniki po kolei (${a.kolejnosc.length}) i warz.`));
+      const wkociole: number[] = [];
+      const zawartosc = nowy('p', 'wartosc', '');
+      const pokaz = () => { zawartosc.textContent = wkociole.length ? `W kociołku: ${wkociole.map((k) => a.skladniki[k]).join(' → ')}` : 'Kociołek pusty.'; };
+      const polka = nowy('div', 'tarcze');
+      a.skladniki.forEach((nazwa, k) => polka.append(przycisk(nazwa, () => { if (wkociole.length < a.kolejnosc.length) { wkociole.push(k); pokaz(); } }, 'drugi')));
+      const wynik = nowy('p', 'wynik');
+      const pokazUwarzona = () => {
+        warzenie = null;
+        wkociole.splice(0, wkociole.length, ...a.kolejnosc); pokaz();
+        polka.remove(); przyciskWarz.remove(); przyciskWylej.remove();
+        wynik.className = 'wynik dobrze';
+        wynik.textContent = `✓ ${a.po || 'Eliksir uwarzony.'}`;
+      };
+      warzenie = (u) => {
+        if (u) { wkociole.splice(0, wkociole.length, ...u.slice(0, a.kolejnosc.length)); pokaz(); }
+        let trafione = 0;
+        while (trafione < a.kolejnosc.length && wkociole[trafione] === a.kolejnosc[trafione]) trafione++;
+        if (trafione === a.kolejnosc.length && wkociole.length === a.kolejnosc.length) { poUwarzeniu(); pokazUwarzona(); return { dobrze: true, trafione }; }
+        wynik.className = 'wynik zle';
+        wynik.textContent = wkociole.length < a.kolejnosc.length
+          ? `Za mało składników: receptura ma ich ${a.kolejnosc.length}.`
+          : trafione ? `Wywar mętnieje — ${trafione === 1 ? 'dobry był tylko pierwszy składnik' : `dobre były tylko ${trafione} pierwsze składniki`}. Wylewasz i zaczynasz od nowa.` : 'Wywar od razu mętnieje — już pierwszy składnik był zły. Wylewasz i zaczynasz od nowa.';
+        if (wkociole.length >= a.kolejnosc.length) { wkociole.length = 0; pokaz(); }
+        return { dobrze: false, trafione };
+      };
+      const przyciskWarz = przycisk('⚗️ Warz', () => warzenie?.());
+      const przyciskWylej = przycisk('🫗 Wylej', () => { wkociole.length = 0; pokaz(); wynik.textContent = ''; }, 'drugi');
+      pokaz();
+      el.append(polka, zawartosc, przyciskWarz, przyciskWylej, wynik, przycisk('Zamknij (Esc)', zamknij, 'drugi'));
+      if (uwarzona) pokazUwarzona();
+    },
+
     zamknij,
     otwarta: () => biezaca,
+    warz: (u) => (warzenie ? warzenie(u) : null),
     wyznaczKurs: (u) => (wyznacz ? wyznacz(u) : null),
     odpowiedz: (t) => (sprawdz ? sprawdz(t) : null),
   };

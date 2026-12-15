@@ -27,6 +27,7 @@ export function czasownik(el: ElementPokoju, flagi?: { spelnia(w?: string[]): bo
     case 'zagadka': return flagi && a.daje && flagi.ma(a.daje) ? 'Obejrzyj:' : 'Rozwiąż:';
     case 'pokretlo': return 'Obróć:';
     case 'kurs': return flagi && a.daje && flagi.ma(a.daje) ? 'Obejrzyj:' : 'Wyznacz kurs:';
+    case 'receptura': return flagi && a.daje && flagi.ma(a.daje) ? 'Obejrzyj:' : 'Warz:';
     default: return 'Przejdź:';
   }
 }

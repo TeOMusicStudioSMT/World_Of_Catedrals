@@ -30,6 +30,7 @@ declare global {
       /** Tylko z ?test: ustaw tarcze i wyznacz kurs w otwartej karcie astrolabium (null = żadna karta kursu). */
       kurs?: (ustawienia?: number[]) => { dobrze: boolean; trafione: number } | null;
       wiazki?: () => string[];
+      warz?: (skladniki?: number[]) => { dobrze: boolean; trafione: number } | null;
       /** Tylko z ?test: podejdź do rzeczy jak po kliknięciu (akcja w zasięgu) / zamknij kartę. */
       podejdz?: (id: string) => boolean;
       zamknijKarte?: () => void;

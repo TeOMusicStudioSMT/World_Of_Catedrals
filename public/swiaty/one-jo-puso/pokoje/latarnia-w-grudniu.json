@@ -3,7 +3,7 @@
   "id": "latarnia-w-grudniu",
   "swiat": "one-jo-puso",
   "nazwa": "Latarnia w Grudniu",
-  "wersja": 2,
+  "wersja": 3,
   "wymiary": {
     "x": 13,
     "z": 12,
@@ -428,7 +428,7 @@
     },
     {
       "id": "drzwi-alchemika",
-      "nazwa": "Mosiężne drzwi z zębatkami",
+      "nazwa": "Mosiężne drzwi do Pracowni Alchemika",
       "bryla": "skladnica:bryly/drzwi-mosiezne-z-zebatkami/model.glb",
       "ksztalt": null,
       "kolor": null,
@@ -441,15 +441,15 @@
       "wysokosc": 2.55,
       "kolizja": true,
       "akcja": {
-        "rodzaj": "opis",
-        "tekst": "Kryształ płonie złotem, zębatki obracają się z cichym tykaniem i drzwi uchylają się na korytarz pachnący siarką i ziołami: Pracownia Alchemika. Jeszcze się buduje — to następny pokój łańcucha.",
+        "rodzaj": "przejscie",
+        "pokoj": "pracownia-alchemika",
+        "swiat": null,
         "wymaga": [
           "lustro-zachodnie-ustawione",
           "lustro-poludniowe-ustawione",
           "lustro-wschodnie-ustawione"
         ],
-        "zamkniete": "Zębatki stoją. Kryształ zamka jest ciemny — złoty promień jeszcze do niego nie dochodzi.",
-        "daje": "drzwi-latarni-otwarte"
+        "zamkniete": "Zębatki stoją. Kryształ zamka jest ciemny — złoty promień jeszcze do niego nie dochodzi."
       }
     },
     {
