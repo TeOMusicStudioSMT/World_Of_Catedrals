@@ -6,12 +6,13 @@
  * dopiero po zaznaczeniu „Zapamiętaj na tym urządzeniu”. Klucz nie wychodzi nigdzie poza „Sprawdź połączenie”,
  * które wysyła go tylko do wybranego dostawcy (nagłówkiem, nigdy w adresie).
  */
+import { t } from '../jezyk.ts';
 import { MOST } from '../silnik/adresy.ts';
 
 export const SILNIKI = ['lokalny', 'gemini', 'groq', 'gpt', 'custom'] as const;
 export type Silnik = typeof SILNIKI[number];
 export const OPIS_SILNIKA: Record<Silnik, string> = {
-  lokalny: '🏠 Lokalny (Most / Ollama)', gemini: '☁️ Gemini', groq: '☁️ Groq', gpt: '☁️ GPT (OpenAI)', custom: '☁️ Własny adres (zgodny z OpenAI)',
+  lokalny: t('🏠 Lokalny (Most / Ollama)', '🏠 Local (Bridge / Ollama)'), gemini: '☁️ Gemini', groq: '☁️ Groq', gpt: '☁️ GPT (OpenAI)', custom: t('☁️ Własny adres (zgodny z OpenAI)', '☁️ Custom address (OpenAI-compatible)'),
 };
 
 export const SKORKI = ['pierwotna', 'mosiadz', 'lod', 'obsydian', 'witraz'] as const;
@@ -77,13 +78,13 @@ export async function sprawdzPolaczenie(u: Ustawienia, klucz: string): Promise<W
   let adres: string, naglowki: Record<string, string> = {};
   if (u.silnik === 'lokalny') adres = `${MOST}/api/ollama/models`;
   else {
-    if (!klucz && u.silnik !== 'custom') return { ok: false, tekst: 'Wpisz klucz API.' };
+    if (!klucz && u.silnik !== 'custom') return { ok: false, tekst: t('Wpisz klucz API.', 'Enter an API key.') };
     if (u.silnik === 'gemini') { adres = 'https://generativelanguage.googleapis.com/v1beta/models'; naglowki = { 'x-goog-api-key': klucz }; }
     else if (u.silnik === 'groq') adres = 'https://api.groq.com/openai/v1/models';
     else if (u.silnik === 'gpt') adres = 'https://api.openai.com/v1/models';
     else {
       const baza = poprawnyAdres(u.adres);
-      if (!baza) return { ok: false, tekst: 'Adres ma być https://… (albo http://127.0.0.1 / localhost) bez loginu w adresie.' };
+      if (!baza) return { ok: false, tekst: t('Adres ma być https://… (albo http://127.0.0.1 / localhost) bez loginu w adresie.', 'The address must be https://… (or http://127.0.0.1 / localhost) with no login in it.') };
       adres = `${baza}/models`;
     }
     if (u.silnik !== 'gemini' && klucz) naglowki = { Authorization: `Bearer ${klucz}` };
@@ -91,17 +92,17 @@ export async function sprawdzPolaczenie(u: Ustawienia, klucz: string): Promise<W
   let r: Response;
   try { r = await fetch(adres, { headers: naglowki, signal: AbortSignal.timeout(10_000) }); }
   catch (e) {
-    return { ok: false, tekst: u.silnik === 'lokalny' ? 'Most nie odpowiada — czy wiesio-bridge działa?' : `Brak odpowiedzi (sieć albo dostawca nie wpuszcza zapytań z przeglądarki): ${(e as Error).message}` };
+    return { ok: false, tekst: u.silnik === 'lokalny' ? t('Most nie odpowiada — czy wiesio-bridge działa?', 'The bridge does not answer — is wiesio-bridge running?') : t(`Brak odpowiedzi (sieć albo dostawca nie wpuszcza zapytań z przeglądarki): ${(e as Error).message}`, `No answer (network, or the provider blocks browser requests): ${(e as Error).message}`) };
   }
-  if (r.status === 401 || r.status === 403) return { ok: false, tekst: `Dostawca odrzucił klucz (${r.status}).` };
-  if (!r.ok) return { ok: false, tekst: `Dostawca odpowiedział błędem ${r.status}.` };
+  if (r.status === 401 || r.status === 403) return { ok: false, tekst: t(`Dostawca odrzucił klucz (${r.status}).`, `The provider rejected the key (${r.status}).`) };
+  if (!r.ok) return { ok: false, tekst: t(`Dostawca odpowiedział błędem ${r.status}.`, `The provider answered with error ${r.status}.`) };
   let j: Record<string, unknown>;
-  try { j = await r.json() as Record<string, unknown>; } catch { return { ok: false, tekst: 'Odpowiedź nie jest JSON-em — to chyba nie ten adres.' }; }
+  try { j = await r.json() as Record<string, unknown>; } catch { return { ok: false, tekst: t('Odpowiedź nie jest JSON-em — to chyba nie ten adres.', 'The answer is not JSON — probably the wrong address.') }; }
   const modele = (Array.isArray(j.models) ? j.models : Array.isArray(j.data) ? j.data : [])
     .map((x: unknown) => typeof x === 'string' ? x : (x as { id?: string; name?: string })?.id ?? (x as { name?: string })?.name ?? '')
     .filter((x: string) => x).map((x: string) => x.replace(/^models\//, '')).slice(0, 200);
-  if (u.silnik === 'lokalny' && typeof j.error === 'string') return { ok: false, tekst: `Most działa, ale Ollama nie: ${j.error}` };
-  return { ok: true, tekst: `✓ Połączono — ${modele.length} modeli do wyboru.`, modele };
+  if (u.silnik === 'lokalny' && typeof j.error === 'string') return { ok: false, tekst: t(`Most działa, ale Ollama nie: ${j.error}`, `The bridge works, but Ollama does not: ${j.error}`) };
+  return { ok: true, tekst: t(`✓ Połączono — ${modele.length} modeli do wyboru.`, `✓ Connected — ${modele.length} models to choose from.`), modele };
 }
 
 // ── 🔗 Parowanie z własną Katedrą (Most Wiesia) ──
@@ -124,8 +125,8 @@ export async function parujZKatedra(): Promise<WynikPolaczenia & { ustawienia: U
   const w = await sprawdzPolaczenie(u, '');
   if (!w.ok) return { ...w, ustawienia: u };
   const model = wybierzModelGry(w.modele ?? [], u.model);
-  if (!model) return { ok: false, tekst: 'Most i Ollama działają, ale nie ma modelu do gry (same chmurowe albo obrazowe). Pobierz np. gemma4:e4b.', modele: w.modele, ustawienia: u };
+  if (!model) return { ok: false, tekst: t('Most i Ollama działają, ale nie ma modelu do gry (same chmurowe albo obrazowe). Pobierz np. gemma4:e4b.', 'Bridge and Ollama work, but there is no game model (only cloud or image ones). Pull e.g. gemma4:e4b.'), modele: w.modele, ustawienia: u };
   const nowe: Ustawienia = { ...u, model, sparowano: new Date().toISOString() };
   zapiszUstawienia(nowe);
-  return { ok: true, tekst: `✓ Sparowano z Twoją Katedrą: ${w.modele?.length ?? 0} modeli, do gry: ${model}.`, modele: w.modele, ustawienia: nowe };
+  return { ok: true, tekst: t(`✓ Sparowano z Twoją Katedrą: ${w.modele?.length ?? 0} modeli, do gry: ${model}.`, `✓ Paired with your Cathedral: ${w.modele?.length ?? 0} models, for the game: ${model}.`), modele: w.modele, ustawienia: nowe };
 }

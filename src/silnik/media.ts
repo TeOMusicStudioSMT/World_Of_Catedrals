@@ -8,6 +8,7 @@
  * Scena rusza raz na świat: przy wejściu do pokoju (`gdy: "wejscie"`) albo gdy gracz ma flagę `gdy` (także zdobytą
  * wcześniej, a sceny jeszcze nie widział). Obejrzane sceny pamięta przeglądarka; „↺ Od nowa” je zapomina.
  */
+import { t } from '../jezyk.ts';
 import type { Film } from './manifest.ts';
 import type { Muzyka } from './muzyka.ts';
 
@@ -47,7 +48,7 @@ export function utworzSpotify(przycisk: HTMLElement, ramka: HTMLElement, link: s
     }
     ramka.hidden = !tak;
     przycisk.classList.toggle('wlaczony', tak);
-    przycisk.title = tak ? 'Zwiń odtwarzacz Spotify' : 'Muzyka na Spotify';
+    przycisk.title = tak ? t('Zwiń odtwarzacz Spotify', 'Collapse the Spotify player') : t('Muzyka na Spotify', 'Music on Spotify');
     // nasz utwór milknie, gdy odtwarzacz jest wczytany — inaczej grałyby dwa naraz
     muzyka.ustap(!!ramka.firstChild);
   };
@@ -128,7 +129,7 @@ export function utworzFilmy(el: HTMLElement, filmy: Film[], swiat: string, ma: (
       v.addEventListener('ended', zamknij);
       v.addEventListener('error', zamknij);   // brak klipu (świeży klon bez katalogu) = scena po cichu znika
       kadr.append(v);
-      const dzwiek = przycisk('🔊 Włącz dźwięk', 'drugi', () => { v.muted = false; dzwiek.remove(); void v.play(); });
+      const dzwiek = przycisk(t('🔊 Włącz dźwięk', '🔊 Sound on'), 'drugi', () => { v.muted = false; dzwiek.remove(); void v.play(); });
       v.play().catch(() => {
         // bez gestu gracza (np. intro na starcie) dźwięk jest zablokowany — gramy wyciszeni
         v.muted = true;
@@ -136,7 +137,7 @@ export function utworzFilmy(el: HTMLElement, filmy: Film[], swiat: string, ma: (
         void v.play().catch(() => { /* zostaje przycisk Pomiń */ });
       });
     }
-    const pomin = przycisk('⏭ Pomiń / Wróć do gry', '', zamknij);
+    const pomin = przycisk(t('⏭ Pomiń / Wróć do gry', '⏭ Skip / Back to the game'), '', zamknij);
     dol.append(pomin);
     el.append(kadr, dol);
     el.hidden = false;

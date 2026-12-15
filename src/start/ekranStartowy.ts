@@ -3,6 +3,7 @@
  * Pokazuje się tylko pod gołym adresem gry — linki z `?swiat=` (Brama, Kreator, pokoje z linku) idą prosto do pokoju.
  * Lekki: tło to CSS (gradienty + kilka świecących kul), bez Three.js; podgląd 3D wstaje dopiero w Panelu Katedry AI.
  */
+import { t, JEZYK, liczba, ustawJezyk } from '../jezyk.ts';
 import { utworzFilmy } from '../silnik/media.ts';
 import { utworzMuzyke } from '../silnik/muzyka.ts';
 import { adresMuzyki } from '../silnik/adresy.ts';
@@ -25,14 +26,14 @@ const nowy = <K extends keyof HTMLElementTagNameMap>(tag: K, klasa?: string, tek
 /** Adres gry z zachowaniem `most` i `test`. */
 export function adresGry(q: Record<string, string>) {
   const p = new URLSearchParams(location.search), w = new URLSearchParams();
-  for (const k of ['most', 'test']) if (p.has(k)) w.set(k, p.get(k)!);
+  for (const k of ['most', 'test', 'jezyk']) if (p.has(k)) w.set(k, p.get(k)!);
   for (const [k, v] of Object.entries(q)) w.set(k, v);
   const s = w.toString();
   return `${location.pathname}${s ? `?${s}` : ''}`;
 }
 
 export function pokazStart(el: HTMLElement) {
-  document.title = 'RooM Companion · Światy Katedry';
+  document.title = t('RooM Companion · Światy Katedry', 'RooM Companion · Worlds of the Cathedral');
   const muzyka = utworzMuzyke(adresMuzyki(MUZYKA_STARTU), 0.35);
   const filmy = utworzFilmy(document.getElementById('film')!, [{ id: 'intro', plik: INTRO, gdy: 'wejscie', tytul: '' }], 'room-companion', () => false, muzyka, true);
   window.__gra.stan = 'start';
@@ -50,46 +51,57 @@ export function pokazStart(el: HTMLElement) {
     scena.className = 'scena-startu';
     const s = zbierzOdkrycia(), pkt = s.ksiega.length;
     const naglowek = nowy('header', 'tytul-startu');
-    naglowek.append(nowy('small', undefined, 'Światy Katedry · 0.00G'), nowy('h1', undefined, 'RooM Companion'),
-      nowy('p', undefined, 'Przechodź pokoje sam — albo patrz, jak gra Twoja Katedralna AI.'));
+    naglowek.append(nowy('small', undefined, t('Światy Katedry · 0.00G', 'Worlds of the Cathedral · 0.00G')), nowy('h1', undefined, 'RooM Companion'),
+      nowy('p', undefined, t('Przechodź pokoje sam — albo patrz, jak gra Twoja Katedralna AI.', 'Solve the rooms yourself — or watch your Cathedral AI play.')));
     const przyciski = nowy('nav', 'menu-startu');
     let ostatni: { swiat?: string; pokoj?: string; nazwa?: string } | null = null;
     try { ostatni = JSON.parse(localStorage.getItem(KLUCZ_OSTATNIEGO) ?? 'null'); } catch { /* brak */ }
     const id = /^[a-z0-9][a-z0-9-]{0,63}$/;
     if (ostatni?.swiat && ostatni.pokoj && id.test(ostatni.swiat) && id.test(ostatni.pokoj)) {
-      const a = nowy('a', 'przycisk-startu glowny', `▶ Kontynuuj${ostatni.nazwa ? `: ${String(ostatni.nazwa).slice(0, 60)}` : ''}`);
+      const a = nowy('a', 'przycisk-startu glowny', `▶ ${t('Kontynuuj', 'Continue')}${ostatni.nazwa ? `: ${String(ostatni.nazwa).slice(0, 60)}` : ''}`);
       a.href = adresGry({ swiat: ostatni.swiat, pokoj: ostatni.pokoj });
       przyciski.append(a);
     }
-    const czlowiek = nowy('button', `przycisk-startu${przyciski.childElementCount ? '' : ' glowny'}`, '🧍 Gra jako Człowiek');
+    const czlowiek = nowy('button', `przycisk-startu${przyciski.childElementCount ? '' : ' glowny'}`, t('🧍 Gra jako Człowiek', '🧍 Play as Human'));
     const wybor = nowy('div', 'wybor-czlowieka');
     wybor.hidden = true;
-    const prolog = nowy('a', 'przycisk-startu maly', '🍺 Prolog — 7 pokoi od Karczmy');
+    const prolog = nowy('a', 'przycisk-startu maly', t('🍺 Prolog — 7 pokoi od Karczmy', '🍺 Prologue — 7 rooms from the Tavern'));
     prolog.href = adresGry({ swiat: 'one-jo-puso', pokoj: 'karczma' });
-    const mini = nowy('a', 'przycisk-startu maly', '⛪ Mini Katedra — Kreator Pokojów');
+    const mini = nowy('a', 'przycisk-startu maly', t('⛪ Mini Katedra — Kreator Pokojów', '⛪ Mini Cathedral — Room Creator'));
     mini.href = adresGry({ swiat: 'one-jo-puso', pokoj: 'mini-katedra' });
     wybor.append(prolog, mini);
     czlowiek.type = 'button';
     czlowiek.addEventListener('click', () => { wybor.hidden = !wybor.hidden; });
-    const ai = nowy('button', 'przycisk-startu', '🤖 Gra Katedra (AI Companion)');
+    const ai = nowy('button', 'przycisk-startu', t('🤖 Gra Katedra (AI Companion)', '🤖 Cathedral plays (AI Companion)'));
     ai.type = 'button';
     ai.addEventListener('click', () => otworzPanel(scena, menu));
     przyciski.append(czlowiek, wybor, ai);
-    const intro = nowy('button', 'intro-startu', '🎬 Obejrzyj intro ponownie');
+    const intro = nowy('button', 'intro-startu', t('🎬 Obejrzyj intro ponownie', '🎬 Watch the intro again'));
     intro.type = 'button';
     intro.hidden = true;
     intro.addEventListener('click', () => filmy.odtworz('intro'));
     // przycisk tylko, gdy klip leży w katalogu (świeży klon gry go nie ma)
     void fetch(INTRO.replace(/^katalog:/, 'katalog/'), { method: 'HEAD' }).then((r) => { intro.hidden = !r.ok; }, () => {});
     const etap = PIEN[etapPnia(pkt)];
-    const nasiono = nowy('p', 'nasiono-startu', `🌱 ${etap.nazwa} · ${pkt} ${pkt === 1 ? 'odkrycie' : 'odkryć'}${wolne(s) ? ` · ${wolne(s)} pkt czeka na kierunek` : ''}`);
+    const nasiono = nowy('p', 'nasiono-startu', `🌱 ${etap.nazwa} · ${liczba(pkt, ['odkrycie', 'odkrycia', 'odkryć'], ['discovery', 'discoveries'])}${wolne(s) ? t(` · ${wolne(s)} pkt czeka na kierunek`, ` · ${wolne(s)} pts await a path`) : ''}`);
     const cisza = nowy('button', 'cisza-startu', '🔈');
     cisza.type = 'button';
-    cisza.title = 'Muzyka (M)';
+    cisza.title = t('Muzyka (M)', 'Music (M)');
     const odswiezCisze = () => { cisza.textContent = muzyka.stan() === 'cisza' ? '🔇' : '🔈'; };
     cisza.addEventListener('click', (e) => { e.stopPropagation(); muzyka.przelaczCisze(); odswiezCisze(); });
     odswiezCisze();
-    scena.append(naglowek, przyciski, nasiono, intro, cisza);
+    // 🌐 PL | EN — zapamiętane, zmiana przeładowuje
+    const jezyki = nowy('div', 'jezyk-startu');
+    jezyki.setAttribute('role', 'group');
+    jezyki.setAttribute('aria-label', t('Język', 'Language'));
+    for (const j of ['pl', 'en'] as const) {
+      const b = nowy('button', j === JEZYK ? 'wybrany' : '', j.toUpperCase());
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(j === JEZYK));
+      b.addEventListener('click', () => { if (j !== JEZYK) ustawJezyk(j); });
+      jezyki.append(b);
+    }
+    scena.append(jezyki, naglowek, przyciski, nasiono, intro, cisza);
   };
   addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'm' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) muzyka.przelaczCisze(); });
   menu();

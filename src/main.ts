@@ -1,6 +1,7 @@
 // 🌍 Światy Katedry — jeden silnik pokojów dla trzech światów (TeO_Genesis/docs/designs/swiaty-katedry.md).
 // Adres: ?swiat=<id>&pokoj=<id> (domyślnie One Jo-Puso, pokój startowy świata). Pokój = manifest JSON
 // sprawdzony walidatorem (src/silnik/manifest.ts); zły manifest nie buduje pokoju, tylko pokazuje błędy.
+import { t, EN } from './jezyk.ts';
 import * as THREE from 'three';
 import { oczyscManifest, type ManifestPokoju, type Obiekt } from './silnik/manifest.ts';
 import { zbudujPokoj, napisTablicy, type ElementPokoju } from './silnik/pokoj.ts';
@@ -37,6 +38,17 @@ interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoj
 
 const ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
 const $ = (id: string) => document.getElementById(id)!;
+
+// 🌐 stałe napisy z index.html w wybranym języku
+if (EN) {
+  $('hud').textContent = 'Loading the world…';
+  $('pomoc').textContent = 'WASD / click: move · Shift: run · drag: turn · wheel: zoom · E: action · M: music';
+  $('odnowa').textContent = '↺ Start over'; $('odnowa').title = 'Forget this world’s discoveries and treasures';
+  $('udostepnij').textContent = '📤 Share'; $('udostepnij').title = 'Link, code or file of this room';
+  $('spotify').title = 'Music on Spotify';
+  $('menu').title = 'RooM Companion menu';
+  $('film').setAttribute('aria-label', 'Scene');
+}
 const parametry = new URLSearchParams(location.search);
 
 /**
@@ -76,12 +88,12 @@ function pokazBlad(tytul: string, linie: string[]) {
 
 async function startProby(tekst: string) {
   let surowy: unknown;
-  try { surowy = JSON.parse(tekst); } catch { return pokazBlad('Próba: manifest w adresie to nie JSON', []); }
+  try { surowy = JSON.parse(tekst); } catch { return pokazBlad(t('Próba: manifest w adresie to nie JSON', 'Trial: the manifest in the address is not JSON'), []); }
   const w = oczyscManifest(surowy);
-  if (!w.ok) return pokazBlad('Próba: manifest nie przeszedł walidatora', w.bledy);
+  if (!w.ok) return pokazBlad(t('Próba: manifest nie przeszedł walidatora', 'Trial: the manifest failed validation'), w.bledy);
   let swiat: Swiat;
   try { swiat = await json<Swiat>(adresDanych(w.manifest.swiat, 'swiat.json')); }
-  catch (e) { return pokazBlad(`Próba: nie ma świata „${w.manifest.swiat}”`, [String((e as Error).message)]); }
+  catch (e) { return pokazBlad(t(`Próba: nie ma świata „${w.manifest.swiat}”`, `Trial: there is no world “${w.manifest.swiat}”`), [String((e as Error).message)]); }
   const dialogi = await json<Dialogi>(adresDanych(w.manifest.swiat, 'dialogi.json')).catch(() => ({} as Dialogi));
   graj(swiat, w.manifest, dialogi);
 }
@@ -95,10 +107,10 @@ async function startGracza(pokojId: string) {
   let m: ManifestPokoju | null = null;
   if (/(^|&)[pg]=/.test(hash)) {
     const w = await wczytajPokoj(hash);
-    if (!w.ok) return pokazBlad('Pokój z linku nie przeszedł sprawdzianów', w.bledy);
+    if (!w.ok) return pokazBlad(t('Pokój z linku nie przeszedł sprawdzianów', 'The room from the link failed its checks'), w.bledy);
     m = w.manifest;
   } else m = znajdzMojPokoj(pokojId);
-  if (!m) return pokazBlad('Nie ma takiego pokoju', [`„${pokojId}” nie leży w Twoich pokojach w tej przeglądarce, a adres nie niesie pokoju (#p=…).`, 'Wróć do Mini Katedry i otwórz go w Kreatorze.']);
+  if (!m) return pokazBlad(t('Nie ma takiego pokoju', 'No such room'), [t(`„${pokojId}” nie leży w Twoich pokojach w tej przeglądarce, a adres nie niesie pokoju (#p=…).`, `“${pokojId}” is not among your rooms in this browser, and the address does not carry a room (#p=…).`), t('Wróć do Mini Katedry i otwórz go w Kreatorze.', 'Go back to the Mini Cathedral and open it in the Creator.')]);
   graj({ id: SWIAT_GRACZA, nazwa: 'Moje Pokoje', start: m.id }, m, {} as Dialogi);
 }
 
@@ -108,25 +120,25 @@ async function start() {
   // 🌌 RooM Companion: goły adres gry = ekran startowy (linki z ?swiat= idą prosto do pokoju, jak dotąd)
   if (!parametry.has('swiat') && !parametry.has('pokoj') && !KADR) return pokazStart($('start'));
   const swiatId = parametry.get('swiat') ?? 'one-jo-puso';
-  if (!ID.test(swiatId)) return pokazBlad('Zły adres świata', [`„${swiatId}” nie jest poprawnym id świata.`]);
+  if (!ID.test(swiatId)) return pokazBlad(t('Zły adres świata', 'Bad world address'), [t(`„${swiatId}” nie jest poprawnym id świata.`, `“${swiatId}” is not a valid world id.`)]);
   if (swiatId === SWIAT_GRACZA) {
     const pokoj = parametry.get('pokoj') ?? '';
-    if (!ID.test(pokoj)) return pokazBlad('Zły adres pokoju', [`„${pokoj}” nie jest poprawnym id pokoju.`]);
+    if (!ID.test(pokoj)) return pokazBlad(t('Zły adres pokoju', 'Bad room address'), [t(`„${pokoj}” nie jest poprawnym id pokoju.`, `“${pokoj}” is not a valid room id.`)]);
     return startGracza(pokoj);
   }
   let swiat: Swiat;
   try { swiat = await json<Swiat>(adresDanych(swiatId, 'swiat.json')); }
-  catch (e) { return pokazBlad(`Nie ma świata „${swiatId}”`, [String((e as Error).message)]); }
+  catch (e) { return pokazBlad(t(`Nie ma świata „${swiatId}”`, `There is no world “${swiatId}”`), [String((e as Error).message)]); }
   const pokojId = parametry.get('pokoj') ?? swiat.start;
-  if (!ID.test(pokojId)) return pokazBlad('Zły adres pokoju', [`„${pokojId}” nie jest poprawnym id pokoju.`]);
+  if (!ID.test(pokojId)) return pokazBlad(t('Zły adres pokoju', 'Bad room address'), [t(`„${pokojId}” nie jest poprawnym id pokoju.`, `“${pokojId}” is not a valid room id.`)]);
   let surowy: unknown;
   try { surowy = await json(adresDanych(swiatId, `pokoje/${pokojId}.json`)); }
-  catch (e) { return pokazBlad(`Nie ma pokoju „${pokojId}” w świecie ${swiat.nazwa}`, [String((e as Error).message)]); }
+  catch (e) { return pokazBlad(t(`Nie ma pokoju „${pokojId}” w świecie ${swiat.nazwa}`, `There is no room “${pokojId}” in the world ${swiat.nazwa}`), [String((e as Error).message)]); }
   const dialogi = await json<Dialogi>(adresDanych(swiatId, 'dialogi.json')).catch(() => ({} as Dialogi));
   const w = oczyscManifest(surowy);
-  if (!w.ok) return pokazBlad(`Manifest pokoju „${pokojId}” nie przeszedł walidatora`, w.bledy);
+  if (!w.ok) return pokazBlad(t(`Manifest pokoju „${pokojId}” nie przeszedł walidatora`, `The manifest of room “${pokojId}” failed validation`), w.bledy);
   if (w.manifest.swiat !== swiatId || w.manifest.id !== pokojId) {
-    return pokazBlad('Manifest nie pasuje do adresu', [`plik pokoje/${pokojId}.json w świecie ${swiatId} mówi: świat „${w.manifest.swiat}”, pokój „${w.manifest.id}”.`]);
+    return pokazBlad(t('Manifest nie pasuje do adresu', 'The manifest does not match the address'), [t(`plik pokoje/${pokojId}.json w świecie ${swiatId} mówi: świat „${w.manifest.swiat}”, pokój „${w.manifest.id}”.`, `file pokoje/${pokojId}.json in world ${swiatId} says: world “${w.manifest.swiat}”, room “${w.manifest.id}”.`)]);
   }
   graj(swiat, w.manifest, dialogi);
 }
@@ -196,7 +208,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const zagadkowy = m.obiekty.some((o) => o.akcja?.wymaga || o.akcja?.daje) || m.skarby.some((s) => s.daje);
   $('odnowa').hidden = !zagadkowy && !flagi.lista().length;
   $('odnowa').addEventListener('click', () => {
-    if (!confirm(MOJ ? `Zacząć „${m.nazwa}” od nowa? Zapomnę odkrycia tego pokoju.` : `Zacząć ${swiat.nazwa} od nowa? Zapomnę odkrycia i zebrane skarby tego świata.`)) return;
+    if (!confirm(MOJ ? t(`Zacząć „${m.nazwa}” od nowa? Zapomnę odkrycia tego pokoju.`, `Start “${m.nazwa}” over? I will forget this room’s discoveries.`) : t(`Zacząć ${swiat.nazwa} od nowa? Zapomnę odkrycia i zebrane skarby tego świata.`, `Start ${swiat.nazwa} over? I will forget this world’s discoveries and collected treasures.`))) return;
     zacznijOdNowa(kluczSwiata);
     location.reload();
   });
@@ -236,7 +248,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       skarbiec.zbierz(el);
       bohater?.akcja('podnosi');
       flagi.daj((el.def as { daje?: string }).daje);
-      komunikat(`💎 Zebrano: ${el.def.nazwa}`);
+      komunikat(t(`💎 Zebrano: ${el.def.nazwa}`, `💎 Collected: ${el.def.nazwa}`));
       return;
     }
     const a = (el.def as Obiekt).akcja!;
@@ -263,7 +275,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       komunikat(opisPokretla(p, a, el.def.nazwa || el.id), 4000);
     }
     else if (a.rodzaj === 'stworz_ze_slowa') {
-      if (PROBA !== null) { komunikat('Ołtarz Słowa śpi w próbie Stada.'); return; }
+      if (PROBA !== null) { komunikat(t('Ołtarz Słowa śpi w próbie Stada.', 'The Altar of the Word sleeps in the Herd trial.')); return; }
       karta.slowo(el.id, oltarz.slowa(), async (slowo) => {
         const w = await oltarz.stworz(slowo, a.miejsce, a.wysokosc);
         return w.ok && a.po ? { ...w, komunikat: `${w.komunikat} ${a.po}` } : w;
@@ -273,12 +285,12 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     else if (a.rodzaj === 'brama') {
       // 🛂 otwarta brama = wpis ukończenia (raz; próba Stada niczego nie zapisuje)
       const nowe = PROBA === null && !AGENT && !!a.ukonczenie && ukoncz(a.ukonczenie, m.swiat, m.id);
-      if (nowe) komunikat('🛂 Paszport Gracza: wpisano ukończenie.', 5000);
+      if (nowe) komunikat(t('🛂 Paszport Gracza: wpisano ukończenie.', '🛂 Player Passport: completion recorded.'), 5000);
       const p = czytajPaszport();
       const wpisy = Object.values(p.ukonczone).filter((u) => u?.gra === 'swiaty-katedry');
       const opis = a.ukonczenie && p.ukonczone[a.ukonczenie]
-        ? `🛂 Paszport: ukończone ${new Date(p.ukonczone[a.ukonczenie].data).toLocaleDateString('pl-PL')} · odwiedzone pokoje: ${(p.odwiedzone[`swiaty-katedry/${m.swiat}`] ?? []).length}`
-        : `🛂 Paszport: wpisów ${wpisy.length}`;
+        ? t(`🛂 Paszport: ukończone ${new Date(p.ukonczone[a.ukonczenie].data).toLocaleDateString('pl-PL')} · odwiedzone pokoje: ${(p.odwiedzone[`swiaty-katedry/${m.swiat}`] ?? []).length}`, `🛂 Passport: completed ${new Date(p.ukonczone[a.ukonczenie].data).toLocaleDateString('en-GB')} · rooms visited: ${(p.odwiedzone[`swiaty-katedry/${m.swiat}`] ?? []).length}`)
+        : t(`🛂 Paszport: wpisów ${wpisy.length}`, `🛂 Passport: ${wpisy.length} entries`);
       karta.brama(el.id, a, opis, (c) => {
         if ('pokoj' in c) przejdz(c.swiat ?? m.swiat, c.pokoj);
         else if ('apka' in c) location.href = new URL(`../${c.apka}/`, location.href).href;   // ta sama gałąź /apki/ mostu
@@ -380,10 +392,10 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     const z = [...pokoj.elementy.values()].filter((e) => e.def.bryla);
     return { gotowe: z.filter((e) => e.stan === 'gotowa').length, wszystkie: z.length, bledy: z.filter((e) => e.stan === 'blad').map((e) => `${e.id}: ${e.blad}`) };
   };
-  const OPIS_MUZYKI = { brak: 'bez muzyki', czeka: '🎵 kliknij, żeby zabrzmiała', gra: '🎵 gra (M wycisza)', cisza: '🔇 wyciszona (M)', blad: '🎵 utwór się nie wczytał' } as const;
+  const OPIS_MUZYKI = { brak: t('bez muzyki', 'no music'), czeka: t('🎵 kliknij, żeby zabrzmiała', '🎵 click to play'), gra: t('🎵 gra (M wycisza)', '🎵 playing (M mutes)'), cisza: t('🔇 wyciszona (M)', '🔇 muted (M)'), blad: t('🎵 utwór się nie wczytał', '🎵 the track did not load') } as const;
   pokoj.gotowe.then(() => {
     const b = stanBryl();
-    if (b.bledy.length) komunikat(`Nie wczytały się bryły: ${b.bledy.join('; ')}`, 9000);
+    if (b.bledy.length) komunikat(t(`Nie wczytały się bryły: ${b.bledy.join('; ')}`, `Some models did not load: ${b.bledy.join('; ')}`), 9000);
     const r2 = (n: number) => Math.round(n * 100) / 100;
     window.__gra.elementy = [...pokoj.elementy.values()].map((e) => ({ id: e.id, stan: e.stan, min: [r2(e.aabb.min.x), r2(e.aabb.min.y), r2(e.aabb.min.z)], max: [r2(e.aabb.max.x), r2(e.aabb.max.y), r2(e.aabb.max.z)] }));
   });
@@ -455,9 +467,9 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     // HUD
     const zebrane = skarbiec.zebrane.size;
     const b = stanBryl();
-    $('hud').textContent = `${swiat.nazwa} · ${m.nazwa} (v${m.wersja})\n💎 Skarby: ${zebrane}/${wszystkieSkarby}` +
-      (zagadkowy || flagi.lista().length ? `\n🗝️ Odkrycia: ${flagi.lista().length}` : '') +
-      (b.gotowe < b.wszystkie ? `\n🗿 Bryły: ${b.gotowe}/${b.wszystkie}${b.bledy.length ? ` (${b.bledy.length} błąd)` : ''}` : '') +
+    $('hud').textContent = `${swiat.nazwa} · ${m.nazwa} (v${m.wersja})\n💎 ${t('Skarby', 'Treasures')}: ${zebrane}/${wszystkieSkarby}` +
+      (zagadkowy || flagi.lista().length ? `\n🗝️ ${t('Odkrycia', 'Discoveries')}: ${flagi.lista().length}` : '') +
+      (b.gotowe < b.wszystkie ? `\n🗿 ${t('Bryły', 'Models')}: ${b.gotowe}/${b.wszystkie}${b.bledy.length ? ` (${b.bledy.length} ${t('błąd', 'error')})` : ''}` : '') +
       `\n${OPIS_MUZYKI[muzyka.stan()]}`;
     const szeptEl = $('szept');
     szeptEl.hidden = !szept;
@@ -518,4 +530,4 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   if (parametry.has('test')) window.__klatki = (n: number, dt = 1 / 30) => { for (let i = 0; i < n; i++) klatka(dt); return { x: window.__gra.x, z: window.__gra.z }; };
 }
 
-start().catch((e) => pokazBlad('Gra się nie uruchomiła', [String((e as Error)?.stack ?? e)]));
+start().catch((e) => pokazBlad(t('Gra się nie uruchomiła', 'The game did not start'), [String((e as Error)?.stack ?? e)]));

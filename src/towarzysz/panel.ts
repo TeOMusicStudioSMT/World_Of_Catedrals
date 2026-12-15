@@ -2,6 +2,7 @@
  * 🤖 Panel Katedry AI (RooM Companion, Faza 1): silnik Towarzysza, skórka z podglądem 3D, Drzewko Umiejętności.
  * Faza 2: „🔗 Paruj z własną Katedrą” (jedno kliknięcie: Most + Ollama + model do gry) i start trybu oglądania.
  */
+import { t, liczba } from '../jezyk.ts';
 import * as THREE from 'three';
 import { utworzGracza } from '../silnik/ruch.ts';
 import { nalozSkorke, utworzAure, WYGLAD_SKOREK, type AuraPostaci } from '../silnik/postac.ts';
@@ -55,12 +56,12 @@ function podglad(plotno: HTMLCanvasElement, postac: IdPostaci) {
   rozmiar();
   const petla = () => {
     ramka = requestAnimationFrame(petla);
-    const t = zegar.getElapsedTime();
-    gracz.grupa.rotation.y = t * 0.6;
-    const dt = Math.min(0.1, t - poprzedni); poprzedni = t;
+    const cz = zegar.getElapsedTime();
+    gracz.grupa.rotation.y = cz * 0.6;
+    const dt = Math.min(0.1, cz - poprzedni); poprzedni = cz;
     bohater?.krok(dt, 0);
     if (bohater && !machal) { machal = true; bohater.akcja('macha'); }   // powitanie w podglądzie
-    a?.aktualizuj(t);
+    a?.aktualizuj(cz);
     renderer.render(scena, kamera);
   };
   petla();
@@ -84,21 +85,21 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
   let s = zbierzOdkrycia();
 
   const gora = nowy('header', 'gora-panelu');
-  const powrot = nowy('button', 'drugi', '← Menu');
+  const powrot = nowy('button', 'drugi', t('← Menu', '← Menu'));
   powrot.type = 'button';
-  gora.append(powrot, nowy('h2', undefined, '🤖 Katedra AI — Twój Towarzysz'));
+  gora.append(powrot, nowy('h2', undefined, t('🤖 Katedra AI — Twój Towarzysz', '🤖 Cathedral AI — Your Companion')));
 
   // ── silnik ──
   const silnik = nowy('section', 'karta-panelu');
-  silnik.append(nowy('h3', undefined, '🧠 Silnik'));
-  const paruj = nowy('button', 'paruj', '🔗 Paruj z własną Katedrą');
+  silnik.append(nowy('h3', undefined, t('🧠 Silnik', '🧠 Engine')));
+  const paruj = nowy('button', 'paruj', t('🔗 Paruj z własną Katedrą', '🔗 Pair with your own Cathedral'));
   paruj.type = 'button';
-  paruj.title = 'Most Wiesia + Ollama na tym komputerze: sprawdzę połączenie i sam wybiorę model do gry';
+  paruj.title = t('Most Wiesia + Ollama na tym komputerze: sprawdzę połączenie i sam wybiorę model do gry', 'Wiesio Bridge + Ollama on this computer: I check the connection and pick a game model myself');
   const sparowano = nowy('p', 'podp');
   const pokazParowanie = () => {
     sparowano.textContent = u.silnik === 'lokalny' && u.sparowano
-      ? `🔗 Sparowano ${new Date(u.sparowano).toLocaleDateString('pl-PL')} · model do gry: ${u.model || '—'}`
-      : 'Jedno kliknięcie: silnik lokalny, sprawdzenie mostu i Ollamy, model do gry wybrany i zapamiętany. Nic nie wychodzi z komputera.';
+      ? t(`🔗 Sparowano ${new Date(u.sparowano).toLocaleDateString('pl-PL')} · model do gry: ${u.model || '—'}`, `🔗 Paired ${new Date(u.sparowano).toLocaleDateString('en-GB')} · game model: ${u.model || '—'}`)
+      : t('Jedno kliknięcie: silnik lokalny, sprawdzenie mostu i Ollamy, model do gry wybrany i zapamiętany. Nic nie wychodzi z komputera.', 'One click: local engine, bridge and Ollama check, game model picked and remembered. Nothing leaves this computer.');
   };
   silnik.append(paruj, sparowano);
   const wybor = nowy('select');
@@ -106,28 +107,28 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
   wybor.value = u.silnik;
   const adres = nowy('input');
   adres.type = 'url';
-  adres.placeholder = 'https://twoj-serwer/v1';
+  adres.placeholder = t('https://twoj-serwer/v1', 'https://your-server/v1');
   adres.value = u.adres;
   const klucz = nowy('input');
   klucz.type = 'password';
   klucz.autocomplete = 'off';
-  klucz.placeholder = 'Klucz API';
+  klucz.placeholder = t('Klucz API', 'API key');
   klucz.spellcheck = false;
   const zapamietaj = nowy('label', 'zapamietaj');
   const zapCb = nowy('input');
   zapCb.type = 'checkbox';
   zapCb.checked = u.zapamietajKlucz;
-  zapamietaj.append(zapCb, ' Zapamiętaj klucz na tym urządzeniu');
-  const ostrzezenie = nowy('p', 'podp', 'Bez zaznaczenia klucz znika po zamknięciu karty. Zapamiętany leży w przeglądarce i może go przeczytać każda apka Huba (ten sam adres mostu). Klucz wysyłamy tylko do wybranego dostawcy — przy „Sprawdź połączenie”.');
+  zapamietaj.append(zapCb, t(' Zapamiętaj klucz na tym urządzeniu', ' Remember the key on this device'));
+  const ostrzezenie = nowy('p', 'podp', t('Bez zaznaczenia klucz znika po zamknięciu karty. Zapamiętany leży w przeglądarce i może go przeczytać każda apka Huba (ten sam adres mostu). Klucz wysyłamy tylko do wybranego dostawcy — przy „Sprawdź połączenie”.', 'Unticked, the key is gone when you close the tab. Remembered, it stays in the browser and any Hub app can read it (same bridge address). The key is sent only to the chosen provider — on “Test connection”.'));
   const model = nowy('input');
-  model.placeholder = 'Model (opcjonalnie — wybierz po sprawdzeniu)';
+  model.placeholder = t('Model (opcjonalnie — wybierz po sprawdzeniu)', 'Model (optional — pick after testing)');
   model.value = u.model;
   model.setAttribute('list', 'modele-ai');
   const lista = nowy('datalist');
   lista.id = 'modele-ai';
-  const sprawdz = nowy('button', undefined, '🔌 Sprawdź połączenie');
+  const sprawdz = nowy('button', undefined, t('🔌 Sprawdź połączenie', '🔌 Test connection'));
   sprawdz.type = 'button';
-  const zapomnij = nowy('button', 'drugi', '🗑️ Zapomnij klucze');
+  const zapomnij = nowy('button', 'drugi', t('🗑️ Zapomnij klucze', '🗑️ Forget keys'));
   zapomnij.type = 'button';
   const wynik = nowy('p', 'wynik');
   const pokazPola = () => {
@@ -135,13 +136,13 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
     adres.hidden = u.silnik !== 'custom';
     klucz.hidden = zapamietaj.hidden = ostrzezenie.hidden = !chmura;
     klucz.value = czytajKlucz(u.silnik);
-    klucz.placeholder = u.silnik === 'custom' ? 'Klucz API (jeśli serwer go wymaga)' : 'Klucz API';
+    klucz.placeholder = u.silnik === 'custom' ? t('Klucz API (jeśli serwer go wymaga)', 'API key (if the server needs one)') : t('Klucz API', 'API key');
   };
   const zapiszU = () => { zapiszUstawienia(u); };
   wybor.addEventListener('change', () => { u = { ...u, silnik: wybor.value as Silnik }; zapiszU(); pokazPola(); pokazParowanie(); wynik.textContent = ''; lista.innerHTML = ''; });
   paruj.addEventListener('click', async () => {
     paruj.disabled = true;
-    wynik.className = 'wynik'; wynik.textContent = '🔗 Paruję…';
+    wynik.className = 'wynik'; wynik.textContent = t('🔗 Paruję…', '🔗 Pairing…');
     const w = await parujZKatedra();
     paruj.disabled = false;
     u = w.ustawienia;
@@ -169,7 +170,7 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
     // lokalny bez modelu: wybierz sam (ten sam wybór co przy parowaniu)
     if (w.ok && u.silnik === 'lokalny' && !u.model) { u = { ...u, model: wybierzModelGry(w.modele ?? []) }; model.value = u.model; zapiszU(); }
   });
-  zapomnij.addEventListener('click', () => { zapomnijWszystkieKlucze(); klucz.value = ''; wynik.className = 'wynik'; wynik.textContent = 'Klucze zapomniane.'; });
+  zapomnij.addEventListener('click', () => { zapomnijWszystkieKlucze(); klucz.value = ''; wynik.className = 'wynik'; wynik.textContent = t('Klucze zapomniane.', 'Keys forgotten.'); });
   const rzad = nowy('div', 'rzad');
   rzad.append(sprawdz, zapomnij);
   silnik.append(wybor, adres, klucz, zapamietaj, ostrzezenie, model, lista, rzad, wynik);
@@ -178,7 +179,7 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
 
   // ── skórka + podgląd ──
   const wyglad = nowy('section', 'karta-panelu');
-  wyglad.append(nowy('h3', undefined, '🎨 Postać'));
+  wyglad.append(nowy('h3', undefined, t('🎨 Postać', '🎨 Character')));
   const plotno = nowy('canvas', 'podglad-postaci');
   const skorki = nowy('div', 'skorki');
   const postacie = nowy('div', 'skorki postacie');
@@ -187,11 +188,11 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
   const pokazPostac = () => {
     skorki.hidden = u.postac !== 'pionek';
     opisPostaci.textContent = u.postac === 'pionek'
-      ? 'Pionek z prostych brył — kolory skórek poniżej. Aurę nosi każda postać.'
-      : `${POSTACI[u.postac].nazwa}: stoi, chodzi, biega, rozmawia, macha i podnosi skarby. Aurę z Drzewka nosi w grze. Plik ~1,8 MB wczytuje się dopiero po wyborze.`;
+      ? t('Pionek z prostych brył — kolory skórek poniżej. Aurę nosi każda postać.', 'A pawn of simple shapes — skin colours below. Every character wears the aura.')
+      : t(`${POSTACI[u.postac].nazwa}: stoi, chodzi, biega, rozmawia, macha i podnosi skarby. Aurę z Drzewka nosi w grze. Plik ~1,8 MB wczytuje się dopiero po wyborze.`, `${POSTACI[u.postac].nazwa}: stands, walks, runs, talks, waves and picks up treasures. Wears the Tree's aura in game. The ~1.8 MB file loads only once chosen.`);
   };
   for (const x of POSTACIE) {
-    const b = nowy('button', `skorka${x === u.postac ? ' wybrana' : ''}`, x === 'pionek' ? '🧩 Pionek' : `${POSTACI[x].emoji} ${POSTACI[x].nazwa.split(' ')[0] === 'Flash' ? 'Flash BoB' : POSTACI[x].nazwa.split(' ')[0]}`);
+    const b = nowy('button', `skorka${x === u.postac ? ' wybrana' : ''}`, x === 'pionek' ? t('🧩 Pionek', '🧩 Pawn') : `${POSTACI[x].emoji} ${POSTACI[x].nazwa.split(' ')[0] === 'Flash' ? 'Flash BoB' : POSTACI[x].nazwa.split(' ')[0]}`);
     b.type = 'button';
     b.dataset.postac = x;
     b.addEventListener('click', () => {
@@ -220,58 +221,58 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
 
   // ── drzewko ──
   const drzewo = nowy('section', 'karta-panelu karta-drzewka');
-  drzewo.append(nowy('h3', undefined, '🌳 Drzewko Umiejętności'));
+  drzewo.append(nowy('h3', undefined, t('🌳 Drzewko Umiejętności', '🌳 Skill Tree')));
   const stan = nowy('p', 'stan-drzewka');
   const miejsce = nowy('div', 'miejsce-drzewka');
   const opis = nowy('p', 'podp');
   const rysuj = () => {
     const pkt = s.ksiega.length, etap = etapPnia(pkt);
-    stan.textContent = `🌱 ${PIEN[etap].nazwa} · ${pkt} ${pkt === 1 ? 'odkrycie' : 'odkryć'}` + (wolne(s) ? ` · ${wolne(s)} pkt czeka na kierunek` : '');
+    stan.textContent = `🌱 ${PIEN[etap].nazwa} · ${liczba(pkt, ['odkrycie', 'odkrycia', 'odkryć'], ['discovery', 'discoveries'])}` + (wolne(s) ? t(` · ${wolne(s)} pkt czeka na kierunek`, ` · ${wolne(s)} pts await a path`) : '');
     miejsce.innerHTML = '';
     miejsce.append(rysujDrzewko(pkt, s.kierunek, s.rozdane, (g) => { s = wybierzKierunek(s.kierunek === g ? null : g); rysuj(); pg.ubierz(u.skorka, s); }));
     const g = GALEZIE.find((x) => x.id === s.kierunek);
     opis.textContent = etap < 2
-      ? `${PIEN[etap].opis} Pień wyrośnie po ${PIEN[2].prog} odkryciach — wtedy punkty pójdą w gałąź.`
-      : g ? `Kierunek: ${g.emoji} ${g.nazwa} (${poziomGalezi(g, s.rozdane[g.id])}/${g.umiejetnosci.length}). Nowe odkrycia rosną w tę gałąź. Kliknij ją jeszcze raz, by odwołać kierunek.`
-        : 'Kliknij gałąź, by wskazać Towarzyszowi kierunek wzrostu. Punkty z odkryć zaczną w nią rosnąć.';
+      ? t(`${PIEN[etap].opis} Pień wyrośnie po ${PIEN[2].prog} odkryciach — wtedy punkty pójdą w gałąź.`, `${PIEN[etap].opis} The Trunk grows after ${PIEN[2].prog} discoveries — then points go into a branch.`)
+      : g ? t(`Kierunek: ${g.emoji} ${g.nazwa} (${poziomGalezi(g, s.rozdane[g.id])}/${g.umiejetnosci.length}). Nowe odkrycia rosną w tę gałąź. Kliknij ją jeszcze raz, by odwołać kierunek.`, `Path: ${g.emoji} ${g.nazwa} (${poziomGalezi(g, s.rozdane[g.id])}/${g.umiejetnosci.length}). New discoveries grow into this branch. Click it again to cancel the path.`)
+        : t('Kliknij gałąź, by wskazać Towarzyszowi kierunek wzrostu. Punkty z odkryć zaczną w nią rosnąć.', 'Click a branch to give your Companion a path of growth. Points from discoveries will grow into it.');
   };
   rysuj();
   drzewo.append(stan, miejsce, opis);
 
   // ── faza 2 ──
   const agent = nowy('section', 'karta-panelu');
-  const start = nowy('button', undefined, '▶ Towarzysz wchodzi do pokoju');
+  const start = nowy('button', undefined, t('▶ Towarzysz wchodzi do pokoju', '▶ Companion enters the room'));
   start.type = 'button';
   const gdzie = nowy('select');
-  gdzie.append(new Option('🍺 Karczma Latarników — początek Prologu', 'one-jo-puso/karczma'), new Option('⛪ Mini Katedra', 'one-jo-puso/mini-katedra'));
+  gdzie.append(new Option(t('🍺 Karczma Latarników — początek Prologu', '🍺 Lamplighters’ Tavern — start of the Prologue'), 'one-jo-puso/karczma'), new Option(t('⛪ Mini Katedra', '⛪ Mini Cathedral'), 'one-jo-puso/mini-katedra'));
   try {
     const o = JSON.parse(localStorage.getItem(KLUCZ_OSTATNIEGO) ?? 'null') as { swiat?: string; pokoj?: string; nazwa?: string } | null;
-    if (o?.swiat && o.pokoj && ![...gdzie.options].some((x) => x.value === `${o.swiat}/${o.pokoj}`)) gdzie.append(new Option(`▶ ${o.nazwa ?? o.pokoj} — Twój ostatni pokój`, `${o.swiat}/${o.pokoj}`));
+    if (o?.swiat && o.pokoj && ![...gdzie.options].some((x) => x.value === `${o.swiat}/${o.pokoj}`)) gdzie.append(new Option(t(`▶ ${o.nazwa ?? o.pokoj} — Twój ostatni pokój`, `▶ ${o.nazwa ?? o.pokoj} — your last room`), `${o.swiat}/${o.pokoj}`));
   } catch { /* bez ostatniego */ }
   const odNowa = nowy('label', 'zapamietaj');
   const odNowaCb = nowy('input');
   odNowaCb.type = 'checkbox';
   odNowaCb.checked = true;
-  odNowa.append(odNowaCb, ' Zacznij od nowa (zapomnij poprzedni bieg Towarzysza)');
+  odNowa.append(odNowaCb, t(' Zacznij od nowa (zapomnij poprzedni bieg Towarzysza)', ' Start over (forget the Companion’s previous run)'));
   const wynikStartu = nowy('p', 'wynik');
   start.addEventListener('click', async () => {
     start.disabled = true;
-    wynikStartu.className = 'wynik'; wynikStartu.textContent = '🔌 Sprawdzam silnik…';
+    wynikStartu.className = 'wynik'; wynikStartu.textContent = t('🔌 Sprawdzam silnik…', '🔌 Checking the engine…');
     let teraz: Ustawienia = czytajUstawienia();
     let ok = true, powod = '';
     if (teraz.silnik === 'lokalny') {
       const w = await parujZKatedra();   // to samo co 🔗 — bez klikania „Sprawdź” przed każdą grą
       ok = w.ok; powod = w.tekst; teraz = w.ustawienia;
-    } else if (!teraz.model) { ok = false; powod = 'Wpisz model chmury (po „Sprawdź połączenie”).'; }
-    else if (!czytajKlucz(teraz.silnik) && teraz.silnik !== 'custom') { ok = false; powod = 'Wpisz klucz API.'; }
+    } else if (!teraz.model) { ok = false; powod = t('Wpisz model chmury (po „Sprawdź połączenie”).', 'Enter a cloud model (after “Test connection”).'); }
+    else if (!czytajKlucz(teraz.silnik) && teraz.silnik !== 'custom') { ok = false; powod = t('Wpisz klucz API.', 'Enter an API key.'); }
     if (!ok) { start.disabled = false; wynikStartu.className = 'wynik zle'; wynikStartu.textContent = powod; return; }
     zapomnijBieg();
     if (odNowaCb.checked) for (const k of Object.keys(localStorage)) if (/^swiaty-katedry:[a-z]+:towarzysz\./.test(k)) localStorage.removeItem(k);
     const [sw, pk] = gdzie.value.split('/');
     location.href = adresGry({ swiat: sw, pokoj: pk, towarzysz: '1' });
   });
-  agent.append(nowy('h3', undefined, '🚪 Gra Towarzysza'), gdzie, odNowa, start, wynikStartu,
-    nowy('p', 'podp', 'Towarzysz gra sam na własnym zapisie — Twoje odkrycia, skarby i Paszport zostają nietknięte. Widzi tylko to, co widać na ekranie (bez odpowiedzi). Pauza oddaje Ci sterowanie. Limit: 60 kroków na pokój, 250 na bieg.'));
+  agent.append(nowy('h3', undefined, t('🚪 Gra Towarzysza', '🚪 Companion’s game')), gdzie, odNowa, start, wynikStartu,
+    nowy('p', 'podp', t('Towarzysz gra sam na własnym zapisie — Twoje odkrycia, skarby i Paszport zostają nietknięte. Widzi tylko to, co widać na ekranie (bez odpowiedzi). Pauza oddaje Ci sterowanie. Limit: 60 kroków na pokój, 250 na bieg.', 'The Companion plays alone on its own save — your discoveries, treasures and Passport stay untouched. It sees only what is on screen (no answers). Pause gives you control. Limit: 60 steps per room, 250 per run.')));
 
   const siatka = nowy('div', 'siatka-panelu');
   const lewa = nowy('div'), prawa = nowy('div');

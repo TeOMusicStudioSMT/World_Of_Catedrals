@@ -77,6 +77,10 @@
       .intro-startu:hover { opacity: 1; }
       .intro-startu[hidden] { display: none; }
       .nasiono-startu { margin: 0; font-size: 14px; color: #9be29b; }
+      .jezyk-startu { position: fixed; top: 14px; right: 14px; display: flex; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255, 194, 120, .45); z-index: 2; }
+      .jezyk-startu button { padding: 6px 11px; font: 600 13px/1 system-ui, sans-serif; letter-spacing: .06em; cursor: pointer; color: #f1e8da; background: rgba(40, 26, 14, .75); border: 0; }
+      .jezyk-startu button + button { border-left: 1px solid rgba(255, 194, 120, .35); }
+      .jezyk-startu button.wybrany { background: rgba(150, 96, 38, .95); color: #fff; }
       .cisza-startu { position: fixed; right: 14px; bottom: 14px; width: 38px; height: 34px; border-radius: 8px; cursor: pointer; color: #f1e8da; background: rgba(40, 26, 14, .75); border: 1px solid rgba(255, 194, 120, .35); }
       #menu { position: fixed; right: 12px; top: 12px; width: 36px; height: 32px; display: flex; align-items: center; justify-content: center; text-decoration: none; color: #f1e8da; font-size: 17px; }
       .panel-ai { justify-content: flex-start; text-align: left; gap: 14px; max-width: 1040px; margin: 0 auto; }

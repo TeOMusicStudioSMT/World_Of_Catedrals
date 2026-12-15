@@ -7,6 +7,7 @@
  * Cokolwiek przyjdzie z zewnątrz, przechodzi `sprawdzPokojGracza` (walidator + łańcuch + dojście + tylko katalog).
  * Część po „#” nie jedzie do serwera, więc pokój z linku nie zostawia śladu w dziennikach mostu.
  */
+import { t as tr } from '../jezyk.ts';
 import type { ManifestPokoju } from './manifest.ts';
 import { sprawdzPokojGracza, czytajKod, generujPokoj, SWIAT_GRACZA, type ZamowieniePokoju } from './generator.ts';
 
@@ -63,13 +64,13 @@ export type WynikWczytania = { ok: true; manifest: ManifestPokoju; skad: 'link' 
 /** Wczytuje pokój z czegokolwiek, co gracz wkleił: link, `#p=…`, sam zapis, kod `g1.…` albo tekst JSON. */
 export async function wczytajPokoj(wejscie: string): Promise<WynikWczytania> {
   const t = wejscie.trim();
-  if (!t) return { ok: false, bledy: ['Wklej link, kod albo treść pliku .json.'] };
+  if (!t) return { ok: false, bledy: [tr('Wklej link, kod albo treść pliku .json.', 'Paste a link, a code or the contents of a .json file.')] };
   const sprawdzony = (surowy: unknown, skad: 'link' | 'kod' | 'json'): WynikWczytania => {
     const w = sprawdzPokojGracza(surowy);
     return w.ok ? { ok: true, manifest: w.manifest, skad } : { ok: false, bledy: w.bledy };
   };
   if (t.startsWith('{')) {
-    try { return sprawdzony(JSON.parse(t), 'json'); } catch { return { ok: false, bledy: ['To wygląda na JSON, ale się nie czyta.'] }; }
+    try { return sprawdzony(JSON.parse(t), 'json'); } catch { return { ok: false, bledy: [tr('To wygląda na JSON, ale się nie czyta.', 'This looks like JSON but does not parse.')] }; }
   }
   const hash = t.includes('#') ? t.slice(t.indexOf('#') + 1) : t;
   const g = hash.match(/(?:^|&)g=([^&]+)/)?.[1] ?? (/^g\d+\./.test(hash) ? hash : null);
@@ -80,9 +81,9 @@ export async function wczytajPokoj(wejscie: string): Promise<WynikWczytania> {
     return w.ok ? { ok: true, manifest: w.manifest, skad: 'kod' } : { ok: false, bledy: w.bledy };
   }
   const p = hash.match(/(?:^|&)p=([^&]+)/)?.[1] ?? (/^[A-Za-z0-9_-]{40,}$/.test(hash) ? hash : null);
-  if (!p) return { ok: false, bledy: ['Nie widzę tu pokoju: link ma część „#p=…” albo „#g=…”, kod zaczyna się od „g1.”.'] };
+  if (!p) return { ok: false, bledy: [tr('Nie widzę tu pokoju: link ma część „#p=…” albo „#g=…”, kod zaczyna się od „g1.”.', 'I see no room here: a link has a “#p=…” or “#g=…” part, a code starts with “g1.”.')] };
   try { return sprawdzony(await rozpakuj(p), 'link'); }
-  catch (e) { return { ok: false, bledy: [`Zapis pokoju jest uszkodzony (${(e as Error).message}). Link mógł się uciąć przy kopiowaniu.`] }; }
+  catch (e) { return { ok: false, bledy: [tr(`Zapis pokoju jest uszkodzony (${(e as Error).message}). Link mógł się uciąć przy kopiowaniu.`, `The room data is damaged (${(e as Error).message}). The link may have been cut while copying.`)] }; }
 }
 
 // ── zapis w przeglądarce ──
@@ -101,10 +102,10 @@ export function mojePokoje(): MojPokoj[] {
 }
 export function zapiszMojPokoj(m: ManifestPokoju): { ok: boolean; komunikat: string } {
   const l = mojePokoje().filter((x) => x.manifest.id !== m.id);
-  if (l.length >= LIMIT_MOICH) return { ok: false, komunikat: `Masz już ${LIMIT_MOICH} pokojów — usuń któryś, żeby zapisać nowy.` };
+  if (l.length >= LIMIT_MOICH) return { ok: false, komunikat: tr(`Masz już ${LIMIT_MOICH} pokojów — usuń któryś, żeby zapisać nowy.`, `You already have ${LIMIT_MOICH} rooms — remove one to save a new one.`) };
   l.unshift({ manifest: m, zapisano: new Date().toISOString() });
   try { localStorage.setItem(KLUCZ_MOICH, JSON.stringify(l)); }
-  catch { return { ok: false, komunikat: 'Przeglądarka nie ma miejsca na zapis.' }; }
+  catch { return { ok: false, komunikat: tr('Przeglądarka nie ma miejsca na zapis.', 'The browser has no room left to save.') }; }
   return { ok: true, komunikat: `💾 Zapisano „${m.nazwa}” w Twoich pokojach.` };
 }
 export function usunMojPokoj(id: string) {

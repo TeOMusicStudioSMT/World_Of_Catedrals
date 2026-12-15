@@ -8,16 +8,17 @@
  * Ruchy: stoi / idzie / biegnie wybiera prędkość (płynne przejścia), a `akcja()` gra raz mowi / macha / podnosi
  * i wraca do chodu albo stania.
  */
+import { t } from '../jezyk.ts';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /** Postacie z lekkiego katalogu (te same id co POSTACIE w ustawienia.ts, bez `pionek`). */
 export const POSTACI = {
-  kapitan: { nazwa: 'Kapitan Arkadiusz', emoji: '⚓', wysokosc: 1.8 },
-  wiesio: { nazwa: 'Wiesio Łącznik', emoji: '🔗', wysokosc: 1.76 },
-  bella: { nazwa: 'Bella Wizjonerka', emoji: '🔮', wysokosc: 1.7 },
-  flashbob: { nazwa: 'Flash BoB Mechanik', emoji: '🔧', wysokosc: 1.76 },
-  jadziunia: { nazwa: 'Jadziunia Archiwum', emoji: '📚', wysokosc: 1.66 },
+  kapitan: { nazwa: t('Kapitan Arkadiusz', 'Captain Arkadiusz'), emoji: '⚓', wysokosc: 1.8 },
+  wiesio: { nazwa: t('Wiesio Łącznik', 'Wiesio the Linker'), emoji: '🔗', wysokosc: 1.76 },
+  bella: { nazwa: t('Bella Wizjonerka', 'Bella the Visionary'), emoji: '🔮', wysokosc: 1.7 },
+  flashbob: { nazwa: t('Flash BoB Mechanik', 'Flash BoB the Mechanic'), emoji: '🔧', wysokosc: 1.76 },
+  jadziunia: { nazwa: t('Jadziunia Archiwum', 'Jadziunia of the Archive'), emoji: '📚', wysokosc: 1.66 },
 } as const;
 export type Postac = keyof typeof POSTACI;
 const plik = (p: Postac) => `katalog/postaci/${p}.glb`;
