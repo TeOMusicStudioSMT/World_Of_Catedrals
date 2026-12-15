@@ -13,6 +13,7 @@ import { utworzMuzyke } from './silnik/muzyka.ts';
 import { adresDanych, adresMuzyki } from './silnik/adresy.ts';
 import { utworzFlagi, zacznijOdNowa } from './silnik/flagi.ts';
 import { utworzPokretla } from './silnik/pokretla.ts';
+import { utworzWiazki } from './silnik/wiazki.ts';
 import { utworzKarte } from './silnik/karta.ts';
 
 interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[] }
@@ -121,6 +122,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const flagi = PROBA === null ? utworzFlagi(m.swiat) : { ma: () => false, spelnia: (w?: string[]) => !(w ?? []).length, daj: () => false, zabierz: () => false, lista: () => [] };
   // 🔁 pokrętła: położenia z przeglądarki, flaga zgodna z położeniem (próba Stada patrzy od startu i nic nie zapisuje)
   const pokretla = utworzPokretla(m.swiat, m.id, pokoj.elementy, flagi, PROBA === null);
+  const wiazki = utworzWiazki(scena, m.wiazki ?? [], flagi);
   const karta = utworzKarte($('karta'));
   const zagadkowy = m.obiekty.some((o) => o.akcja?.wymaga || o.akcja?.daje) || m.skarby.some((s) => s.daje);
   $('odnowa').hidden = !zagadkowy && !flagi.lista().length;
@@ -273,6 +275,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     // `znikaPo`: rzecz znika, gdy świat ma flagę (runy topnieją po zagadce) — bez kolizji i bez akcji
     for (const e of pokoj.elementy.values()) { const f = (e.def as Obiekt).znikaPo; if (f) e.grupa.visible = !flagi.ma(f); }
     pokretla.krok(dt);
+    wiazki.krok(dt);
     // 🧭 wyznaczony kurs: astrolabium powoli się obraca (pierścienie „ruszyły”)
     for (const e of pokoj.elementy.values()) { const a = (e.def as Obiekt).akcja; if (a?.rodzaj === 'kurs' && a.daje && flagi.ma(a.daje)) e.grupa.rotation.y += dt * 0.5; }
     const kolizje = [...pokoj.elementy.values()].filter((e) => e.rodzaj === 'obiekt' && e.grupa.visible && (e.def as Obiekt).kolizja && e.stan !== 'laduje').map((e) => e.aabb);
@@ -318,6 +321,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     window.__gra.podejdz = (id: string) => { const el = pokoj.elementy.get(id); if (!el || zajete()) return false; podejdz(el); return true; };
     window.__gra.zamknijKarte = () => karta.zamknij();
     window.__gra.kurs = (u?: number[]) => karta.wyznaczKurs(u);
+    window.__gra.wiazki = () => wiazki.swieca();
     window.__gra.idzNa = (x: number, z: number) => { oczekujaca = null; gracz.cel = new THREE.Vector3(x, 0, z); };
   }
   if (parametry.has('test')) window.__klatki = (n: number, dt = 1 / 30) => { for (let i = 0; i < n; i++) klatka(dt); return { x: window.__gra.x, z: window.__gra.z }; };

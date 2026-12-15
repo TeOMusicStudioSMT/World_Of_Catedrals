@@ -28,13 +28,17 @@
  * 🧭 Ładownia (pokój 4): akcja `kurs` = astrolabium z 1–4 tarczami {nazwa, pozycje 2–8, dobra}. Gracz ustawia tarcze
  * na karcie (każda zaczyna w położeniu 0) i „wyznacza kurs”: wszystkie dobre = flaga na stałe, inaczej igła mówi,
  * ile tarcz trafia. Kurs, który już stoi dobrze od startu (każde `dobra` = 0), to błąd.
+ *
+ * 🔆 Latarnia (pokój 5): `wiazki` = złote odcinki światła {id, od, do, kolor, wymaga} — świecą, gdy gracz ma WSZYSTKIE
+ * flagi z `wymaga` (puste = zawsze). Lustra to zwykłe pokrętła: każdy ustawiony dokłada odcinek, aż wiązka trafi w zamek.
+ * Wiązka nic nie daje i nic nie otwiera — to obraz stanu flag. Pokój bez wiązek nie ma pola `wiazki`.
  */
 
 export const FORMAT = 'pokoj-1';
 export const LIMITY = {
   bokMin: 2, bokMax: 60, wysMin: 2, wysMax: 30,
   swiatel: 12, obiektow: 60, skarbow: 20, mocMax: 20, zasiegMax: 100,
-  nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000, pozycjiMax: 8, tarczMax: 4,
+  nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000, pozycjiMax: 8, tarczMax: 4, wiazek: 12,
   wymaga: 6, odpowiedzi: 5, odpowiedz: 60,
   ekspozycjaMin: 0.3, ekspozycjaMax: 3,
 } as const;
@@ -65,6 +69,8 @@ export type Akcja = Warunki & (
   | { rodzaj: 'kurs'; tarcze: Tarcza[]; po: string }
 );
 export interface Tarcza { nazwa: string; pozycje: string[]; dobra: number }
+/** 🔆 Odcinek wiązki światła: świeci, gdy gracz ma wszystkie flagi `wymaga`. */
+export interface Wiazka { id: string; od: Wektor3; do: Wektor3; kolor: string; wymaga?: string[] }
 export interface Obiekt {
   id: string; nazwa: string; bryla: string | null; ksztalt: Ksztalt | null; kolor: string | null;
   poz: Wektor3; obrot: number; wysokosc: number; kolizja: boolean; akcja: Akcja | null; znikaPo?: string;
@@ -82,6 +88,7 @@ export interface ManifestPokoju {
   muzyka: { plik: string; glosnosc: number } | null;
   autor_zmiany: string | null;
   motyw?: Motyw;
+  wiazki?: Wiazka[];
 }
 export type WynikManifestu = { ok: true; manifest: ManifestPokoju; bledy: [] } | { ok: false; manifest: null; bledy: string[] };
 
@@ -97,7 +104,7 @@ export const OBRAZ = /^obrazy\/[a-z0-9][a-z0-9-]{0,47}\.(png|jpg|jpeg|webp)$/;
 export const naOdpowiedz = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'l').toLowerCase().replace(/\s+/g, ' ').trim();
 
 const POLA = {
-  manifest: ['format', 'id', 'swiat', 'nazwa', 'wersja', 'wymiary', 'wyglad', 'start', 'swiatla', 'obiekty', 'skarby', 'muzyka', 'autor_zmiany', 'motyw'],
+  manifest: ['format', 'id', 'swiat', 'nazwa', 'wersja', 'wymiary', 'wyglad', 'start', 'swiatla', 'obiekty', 'skarby', 'muzyka', 'autor_zmiany', 'motyw', 'wiazki'],
   motyw: ['podloga', 'sciany', 'cokol', 'cokolWys', 'belki', 'cienie', 'ekspozycja', 'snieg'],
   wymiary: ['x', 'z', 'wys'],
   wyglad: ['podloga', 'sciany', 'sufit', 'tlo', 'mgla'],
@@ -115,6 +122,7 @@ const POLA = {
     kurs: ['rodzaj', 'tarcze', 'po', 'wymaga', 'zamkniete', 'daje'],
   },
   tarcza: ['nazwa', 'pozycje', 'dobra'],
+  wiazka: ['id', 'od', 'do', 'kolor', 'wymaga'],
 } as const;
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -361,12 +369,23 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
     };
   }).filter((s): s is Skarb => s !== null);
 
+  const wiazki: Wiazka[] = lista(m.wiazki, 'wiazki', LIMITY.wiazek).map((v, i) => {
+    const g = `wiazki[${i}]`;
+    if (!jestObiektem(v)) { blad(g, 'ma być obiektem {id, od, do, kolor, wymaga}'); return null; }
+    pola(v, POLA.wiazka, g);
+    const od = pozycja(v.od, `${g}.od`), d = pozycja(v.do, `${g}.do`);
+    if (od.every((x, k) => x === d[k])) blad(g, 'wiązka zaczyna się i kończy w tym samym punkcie');
+    const w = warunki(v, g);
+    return { id: id(v.id, `${g}.id`), od, do: d, kolor: kolor(v.kolor, `${g}.kolor`, true) ?? '#ffd27a', ...(w.wymaga ? { wymaga: w.wymaga } : {}) };
+  }).filter((w): w is Wiazka => w !== null);
+
   // id jednoznaczne: światła osobno, obiekty i skarby wspólnie (oba da się „dotknąć” w grze)
   const powtorzone = (ids: string[], gdzie: string) => {
     const widziane = new Set<string>();
     for (const x of ids) { if (x && widziane.has(x)) blad(gdzie, `id „${x}” powtórzone`); widziane.add(x); }
   };
   powtorzone(swiatla.map((s) => s.id), 'swiatla');
+  powtorzone(wiazki.map((w) => w.id), 'wiazki');
   powtorzone([...obiekty.map((o) => o.id), ...skarby.map((s) => s.id)], 'obiekty+skarby');
 
   let muzyka: ManifestPokoju['muzyka'] = null;
@@ -410,6 +429,7 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
     wymiary, wyglad, start, swiatla, obiekty, skarby, muzyka,
     autor_zmiany: m.autor_zmiany === undefined || m.autor_zmiany === null ? null : tekst(m.autor_zmiany, 'autor_zmiany', LIMITY.nazwa),
     ...(motyw ? { motyw } : {}),
+    ...(wiazki.length ? { wiazki } : {}),
   };
   if (!manifest.nazwa && !bledy.some((b) => b.startsWith('nazwa'))) blad('nazwa', 'pokój musi mieć nazwę');
   return bledy.length ? { ok: false, manifest: null, bledy } : { ok: true, manifest, bledy: [] };

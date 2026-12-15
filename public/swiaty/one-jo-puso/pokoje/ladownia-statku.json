@@ -3,7 +3,7 @@
   "id": "ladownia-statku",
   "swiat": "one-jo-puso",
   "nazwa": "Ładownia Statku",
-  "wersja": 3,
+  "wersja": 4,
   "wymiary": {
     "x": 14,
     "z": 12,
@@ -576,7 +576,7 @@
     },
     {
       "id": "drzwi-grodziowe",
-      "nazwa": "Drzwi grodziowe z kołem sterowym",
+      "nazwa": "Drzwi grodziowe do Latarni",
       "bryla": "skladnica:bryly/drzwi-grodziowe-z-kolem-sterowym/model.glb",
       "ksztalt": null,
       "kolor": null,
@@ -589,13 +589,13 @@
       "wysokosc": 2.45,
       "kolizja": true,
       "akcja": {
-        "rodzaj": "opis",
-        "tekst": "Koło sterowe obraca się lekko jak w dłoni sternika, grodź otwiera się z sykiem. Za nią mroźny wiatr i światło na horyzoncie: Latarnia w Grudniu. Jeszcze się buduje — to następny pokój łańcucha.",
+        "rodzaj": "przejscie",
+        "pokoj": "latarnia-w-grudniu",
+        "swiat": null,
         "wymaga": [
           "kurs-wyznaczony"
         ],
-        "zamkniete": "Koło sterowe ani drgnie. Ktoś je zablokował, dopóki astrolabium na stole nawigatora nie wyznaczy kursu.",
-        "daje": "grodz-otwarta"
+        "zamkniete": "Koło sterowe ani drgnie. Ktoś je zablokował, dopóki astrolabium na stole nawigatora nie wyznaczy kursu."
       }
     },
     {

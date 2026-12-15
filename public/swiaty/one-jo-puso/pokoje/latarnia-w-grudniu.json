@@ -1,0 +1,704 @@
+{
+  "format": "pokoj-1",
+  "id": "latarnia-w-grudniu",
+  "swiat": "one-jo-puso",
+  "nazwa": "Latarnia w Grudniu",
+  "wersja": 2,
+  "wymiary": {
+    "x": 13,
+    "z": 12,
+    "wys": 5
+  },
+  "wyglad": {
+    "podloga": "#6a4a2e",
+    "sciany": "#7d7468",
+    "sufit": "#22190f",
+    "tlo": "#05070c",
+    "mgla": 0.03
+  },
+  "start": {
+    "x": 0.6,
+    "z": 4.9,
+    "obrot": 0
+  },
+  "swiatla": [
+    {
+      "id": "noc",
+      "rodzaj": "polkula",
+      "kolor": "#c9d6ff",
+      "moc": 0.55,
+      "poz": null,
+      "zasieg": null
+    },
+    {
+      "id": "blask-soczewki",
+      "rodzaj": "punkt",
+      "kolor": "#ffd890",
+      "moc": 4,
+      "poz": [
+        0,
+        1.4,
+        -0.7
+      ],
+      "zasieg": 9
+    },
+    {
+      "id": "ogien-kominka",
+      "rodzaj": "punkt",
+      "kolor": "#ff8a3a",
+      "moc": 3.2,
+      "poz": [
+        -3.4,
+        0.7,
+        -5
+      ],
+      "zasieg": 7
+    },
+    {
+      "id": "ksiezyc-okna",
+      "rodzaj": "punkt",
+      "kolor": "#9fc3ff",
+      "moc": 1.4,
+      "poz": [
+        0.2,
+        2,
+        -5.2
+      ],
+      "zasieg": 5
+    },
+    {
+      "id": "latarnia-mapy",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 2.6,
+      "poz": [
+        -6.42,
+        2.5,
+        -1.2
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-drzwi",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 2.8,
+      "poz": [
+        5,
+        2.5,
+        -5.92
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-wschodnia",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 2.4,
+      "poz": [
+        6.42,
+        2.5,
+        1.6
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-grodzi",
+      "rodzaj": "punkt",
+      "kolor": "#ffb062",
+      "moc": 2.2,
+      "poz": [
+        -6.42,
+        2.5,
+        5.2
+      ],
+      "zasieg": 8,
+      "latarnia": true
+    }
+  ],
+  "obiekty": [
+    {
+      "id": "slup-nw",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "kolumna",
+      "kolor": "#4a3220",
+      "poz": [
+        -6.2,
+        0,
+        -5.7
+      ],
+      "obrot": 0,
+      "wysokosc": 5,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "slup-ne",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "kolumna",
+      "kolor": "#4a3220",
+      "poz": [
+        6.2,
+        0,
+        -5.7
+      ],
+      "obrot": 0,
+      "wysokosc": 5,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "slup-sw",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "kolumna",
+      "kolor": "#4a3220",
+      "poz": [
+        -6.2,
+        0,
+        5.7
+      ],
+      "obrot": 0,
+      "wysokosc": 5,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "slup-se",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "kolumna",
+      "kolor": "#4a3220",
+      "poz": [
+        6.2,
+        0,
+        5.7
+      ],
+      "obrot": 0,
+      "wysokosc": 5,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "soczewka",
+      "nazwa": "Soczewka Fresnela",
+      "bryla": "skladnica:bryly/latarnia-fresnela/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        0,
+        0,
+        -0.7
+      ],
+      "obrot": 0,
+      "wysokosc": 2,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Soczewka grzeje jak piec. Jej promień biegnie na zachód, do pierwszego lustra — dalej musisz go poprowadzić sam."
+      }
+    },
+    {
+      "id": "lustro-zachodnie",
+      "nazwa": "Lustro zachodnie",
+      "bryla": "skladnica:bryly/lustro-obrotowe/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -3.7,
+        0,
+        2.5
+      ],
+      "obrot": -116.6,
+      "wysokosc": 1.5,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "pokretlo",
+        "pozycje": [
+          "północny zachód",
+          "północ",
+          "północny wschód",
+          "wschód",
+          "południowy wschód",
+          "południe",
+          "południowy zachód",
+          "zachód"
+        ],
+        "dobra": 3,
+        "start": 0,
+        "po": "✨ Lustro zachodnie łapie złoty promień i odbija go dalej.",
+        "daje": "lustro-zachodnie-ustawione"
+      }
+    },
+    {
+      "id": "lustro-poludniowe",
+      "nazwa": "Lustro południowe",
+      "bryla": "skladnica:bryly/lustro-obrotowe/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        3.3,
+        0,
+        3
+      ],
+      "obrot": 80.7,
+      "wysokosc": 1.5,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "pokretlo",
+        "pozycje": [
+          "wschód",
+          "południowy wschód",
+          "południe",
+          "południowy zachód",
+          "zachód",
+          "północny zachód",
+          "północ",
+          "północny wschód"
+        ],
+        "dobra": 5,
+        "start": 0,
+        "po": "✨ Lustro południowe łapie złoty promień i odbija go dalej.",
+        "daje": "lustro-poludniowe-ustawione"
+      }
+    },
+    {
+      "id": "lustro-wschodnie",
+      "nazwa": "Lustro wschodnie",
+      "bryla": "skladnica:bryly/lustro-obrotowe/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        4.6,
+        0,
+        -2
+      ],
+      "obrot": 178.9,
+      "wysokosc": 1.5,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "pokretlo",
+        "pozycje": [
+          "północ",
+          "północny wschód",
+          "wschód",
+          "południowy wschód",
+          "południe",
+          "południowy zachód",
+          "zachód",
+          "północny zachód"
+        ],
+        "dobra": 6,
+        "start": 0,
+        "po": "✨ Promień trafia w kryształ zamka na mosiężnych drzwiach — zębatki ruszają!",
+        "daje": "lustro-wschodnie-ustawione"
+      }
+    },
+    {
+      "id": "stol-map",
+      "nazwa": "Stół z mapami",
+      "bryla": null,
+      "ksztalt": "stol",
+      "kolor": "#6e4a2c",
+      "poz": [
+        -5.3,
+        0,
+        -0.4
+      ],
+      "obrot": 90,
+      "wysokosc": 1,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Mapa latarnika",
+        "tekst": "Na mapie zatoki latarnik wyrysował drogę światła:\n„Soczewka → lustro zachodnie → południowe → wschodnie → kryształ w drzwiach.\nKażde lustro patrzy w pół drogi między tym, skąd przychodzi promień, a dokąd ma iść:\nzachodnie na wschód, południowe na północny zachód, wschodnie na zachód.\nUstawiaj po kolei — lustro bez światła nic nie odbije.”",
+        "obraz": null,
+        "daje": "mapa-latarnika"
+      }
+    },
+    {
+      "id": "astrolabium-latarnika",
+      "nazwa": "",
+      "bryla": "skladnica:bryly/astrolabium-nawigatora/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -5.35,
+        1,
+        0.3
+      ],
+      "obrot": 90,
+      "wysokosc": 0.45,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "swiecznik-map",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "swiecznik",
+      "kolor": null,
+      "poz": [
+        -5.4,
+        1,
+        -1.2
+      ],
+      "obrot": 0,
+      "wysokosc": 0.4,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "kapitan",
+      "nazwa": "Kapitan latarni",
+      "bryla": "skladnica:bryly/kapitan-arkadiusz/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -3.6,
+        0,
+        -2.4
+      ],
+      "obrot": 60,
+      "wysokosc": 1.8,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Kapitan grzeje dłonie przy latarni: „Grudniowa noc, a światło stoi w miejscu. Mapa na stole mówi, jak je poprowadzić. Zacznij od zachodniego lustra.”"
+      }
+    },
+    {
+      "id": "kominek",
+      "nazwa": "Kominek",
+      "bryla": "skladnica:bryly/kominek-latarni/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -3.4,
+        0,
+        -5.62
+      ],
+      "obrot": 0,
+      "wysokosc": 3.2,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Żar trzaska. Na gzymsie ktoś wyrył: „Światło idzie od soczewki na zachód, a kończy w złocie drzwi.”"
+      }
+    },
+    {
+      "id": "okno-polnocne",
+      "nazwa": "Oszronione okno",
+      "bryla": "skladnica:bryly/okno-oszronione/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        0.2,
+        1,
+        -5.93
+      ],
+      "obrot": 0,
+      "wysokosc": 1.6,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Za szybą grudniowa noc i śnieg. Daleko w zatoce kołysze się statek, z którego przyszedłeś."
+      }
+    },
+    {
+      "id": "okno-wschodnie",
+      "nazwa": "Oszronione okno",
+      "bryla": "skladnica:bryly/okno-oszronione/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        6.43,
+        1,
+        -0.2
+      ],
+      "obrot": -90,
+      "wysokosc": 1.6,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "drzwi-alchemika",
+      "nazwa": "Mosiężne drzwi z zębatkami",
+      "bryla": "skladnica:bryly/drzwi-mosiezne-z-zebatkami/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        3.3,
+        0,
+        -5.82
+      ],
+      "obrot": 0,
+      "wysokosc": 2.55,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "opis",
+        "tekst": "Kryształ płonie złotem, zębatki obracają się z cichym tykaniem i drzwi uchylają się na korytarz pachnący siarką i ziołami: Pracownia Alchemika. Jeszcze się buduje — to następny pokój łańcucha.",
+        "wymaga": [
+          "lustro-zachodnie-ustawione",
+          "lustro-poludniowe-ustawione",
+          "lustro-wschodnie-ustawione"
+        ],
+        "zamkniete": "Zębatki stoją. Kryształ zamka jest ciemny — złoty promień jeszcze do niego nie dochodzi.",
+        "daje": "drzwi-latarni-otwarte"
+      }
+    },
+    {
+      "id": "grodz-ladowni",
+      "nazwa": "Grodź do Ładowni Statku",
+      "bryla": "skladnica:bryly/drzwi-grodziowe-z-kolem-sterowym/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -6.38,
+        0,
+        3.6
+      ],
+      "obrot": 90,
+      "wysokosc": 2.45,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "przejscie",
+        "pokoj": "ladownia-statku",
+        "swiat": null
+      }
+    },
+    {
+      "id": "beczka-1",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#6b4527",
+      "poz": [
+        5.7,
+        0,
+        -3.9
+      ],
+      "obrot": 0,
+      "wysokosc": 1,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "beczka-2",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#6b4527",
+      "poz": [
+        5.75,
+        0,
+        4.6
+      ],
+      "obrot": 0,
+      "wysokosc": 1,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "beczka-3",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#6b4527",
+      "poz": [
+        5,
+        0,
+        5.2
+      ],
+      "obrot": 0,
+      "wysokosc": 0.9,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "skrzynia-1",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "skrzynia",
+      "kolor": "#7a5634",
+      "poz": [
+        5.6,
+        0,
+        2.8
+      ],
+      "obrot": 10,
+      "wysokosc": 0.8,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "skrzynia-2",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "skrzynia",
+      "kolor": "#7a5634",
+      "poz": [
+        1.6,
+        0,
+        -5.4
+      ],
+      "obrot": 0,
+      "wysokosc": 0.7,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "kosz-drewna",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "skrzynia",
+      "kolor": "#7a5634",
+      "poz": [
+        -1.6,
+        0,
+        -5.4
+      ],
+      "obrot": 0,
+      "wysokosc": 0.55,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "beczka-wiadro",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "beczka",
+      "kolor": "#6b4527",
+      "poz": [
+        -5.6,
+        0,
+        4.6
+      ],
+      "obrot": 0,
+      "wysokosc": 0.6,
+      "kolizja": true,
+      "akcja": null
+    }
+  ],
+  "skarby": [
+    {
+      "id": "bursztynowa-lza",
+      "nazwa": "Bursztynowa łza",
+      "bryla": null,
+      "ksztalt": "kula",
+      "kolor": "#ffb347",
+      "poz": [
+        5.75,
+        1,
+        4.6
+      ],
+      "wysokosc": 0.18,
+      "ukryty": false,
+      "podpowiedz": ""
+    },
+    {
+      "id": "mini-mgielka",
+      "nazwa": "Mini-TeOgochi Mgiełka",
+      "bryla": "skladnica:bryly/mini-teogochi-mgielka-puchaty-stworek/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -5.4,
+        0,
+        3.9
+      ],
+      "wysokosc": 0.5,
+      "ukryty": true,
+      "podpowiedz": "Coś puszystego chowa się przy grodzi, z dala od ognia."
+    }
+  ],
+  "muzyka": {
+    "plik": "muzyka:Spotify_Releases/0.00G Christmas/05_The Lighthouse in December/original.mp3",
+    "glosnosc": 0.4
+  },
+  "autor_zmiany": "klaudiusz",
+  "motyw": {
+    "podloga": "deski",
+    "sciany": "kamien",
+    "cokol": null,
+    "cokolWys": 0,
+    "belki": true,
+    "cienie": true,
+    "ekspozycja": 1.25
+  },
+  "wiazki": [
+    {
+      "id": "promien-1",
+      "od": [
+        0,
+        1.02,
+        -0.7
+      ],
+      "do": [
+        -3.7,
+        1.07,
+        2.5
+      ],
+      "kolor": "#ffd27a"
+    },
+    {
+      "id": "promien-2",
+      "od": [
+        -3.7,
+        1.07,
+        2.5
+      ],
+      "do": [
+        3.3,
+        1.07,
+        3
+      ],
+      "kolor": "#ffd27a",
+      "wymaga": [
+        "lustro-zachodnie-ustawione"
+      ]
+    },
+    {
+      "id": "promien-3",
+      "od": [
+        3.3,
+        1.07,
+        3
+      ],
+      "do": [
+        4.6,
+        1.07,
+        -2
+      ],
+      "kolor": "#ffd27a",
+      "wymaga": [
+        "lustro-zachodnie-ustawione",
+        "lustro-poludniowe-ustawione"
+      ]
+    },
+    {
+      "id": "promien-4",
+      "od": [
+        4.6,
+        1.07,
+        -2
+      ],
+      "do": [
+        3.82,
+        1.2,
+        -5.56
+      ],
+      "kolor": "#ffd27a",
+      "wymaga": [
+        "lustro-zachodnie-ustawione",
+        "lustro-poludniowe-ustawione",
+        "lustro-wschodnie-ustawione"
+      ]
+    }
+  ]
+}
