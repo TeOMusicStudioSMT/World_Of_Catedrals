@@ -101,17 +101,49 @@ function zbudujLatarnie(s: Swiatlo, X: number, Z: number, H: number): { grupa: T
 }
 
 const loader = new GLTFLoader();
-const pamiecBryl = new Map<string, Promise<THREE.Group>>();
+const pamiecBryl = new Map<string, Promise<{ scena: THREE.Group; klipy: THREE.AnimationClip[] }>>();
 
-function wczytajBryle(bryla: string): Promise<THREE.Group> {
+function wczytajBryle(bryla: string): Promise<{ model: THREE.Group; klipy: THREE.AnimationClip[] }> {
   let p = pamiecBryl.get(bryla);
   if (!p) {
-    p = loader.loadAsync(adresBryly(bryla)).then((g) => g.scene as unknown as THREE.Group);
+    p = loader.loadAsync(adresBryly(bryla)).then((g) => ({ scena: g.scene as unknown as THREE.Group, klipy: g.animations }));
     pamiecBryl.set(bryla, p);
     p.catch(() => pamiecBryl.delete(bryla));
   }
   // SkeletonUtils.clone, nie clone(true): zwykły klon postaci z riggiem zostawia kości oryginału i postać rysuje się w (0, 0, 0)
-  return p.then((g) => klonujZeSzkieletem(g) as THREE.Group);
+  return p.then((g) => ({ model: klonujZeSzkieletem(g.scena) as THREE.Group, klipy: g.klipy }));
+}
+
+/**
+ * 🧍 Wspólny klip stania dla NPC ze szkieletem Mixamo bez własnych klipów (Mistrz Pauzy, Fungibulba): „stoi” Kapitana
+ * z lekkiego katalogu, same obroty kości — przesunięcia niosą proporcje Kapitana, więc zostają w modelu NPC.
+ * Brak katalogu = NPC stoi nieruchomo, jak dawniej.
+ */
+let wspolneStanie: Promise<THREE.AnimationClip | null> | null = null;
+function klipStania(): Promise<THREE.AnimationClip | null> {
+  wspolneStanie ??= loader.loadAsync('katalog/postaci/kapitan.glb').then((g) => {
+    const c = g.animations.find((a) => a.name === 'stoi');
+    return c ? new THREE.AnimationClip('stoi', c.duration, c.tracks.filter((t) => t.name.endsWith('.quaternion'))) : null;
+  }, () => null);
+  return wspolneStanie;
+}
+/** NPC ożywa klipem stania: własnym („stoi” z katalogu postaci) albo wspólnym. Każdy w innej fazie, żeby nie oddychali razem. */
+async function ozyw(model: THREE.Object3D, klipy: THREE.AnimationClip[], miksery: THREE.AnimationMixer[]) {
+  let skora = false, mixamo = false;
+  model.traverse((o) => {
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh) skora = true;
+    if ((o as THREE.Bone).isBone && o.name.startsWith('mixamorig')) mixamo = true;
+  });
+  if (!skora) return;
+  const klip = klipy.find((k) => k.name === 'stoi') ?? (mixamo ? await klipStania() : null);
+  if (!klip) return;
+  const mikser = new THREE.AnimationMixer(model);
+  const a = mikser.clipAction(klip);
+  a.time = Math.random() * klip.duration;
+  a.timeScale = 0.9 + Math.random() * 0.2;
+  a.play();
+  model.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.frustumCulled = false; });   // poza z klipu wychodzi poza obrys spoczynkowy
+  miksery.push(mikser);
 }
 
 /** Sprowadza model do wysokości `h`: podstawa na y = 0, środek w x/z na 0. */
@@ -262,6 +294,7 @@ export function zbudujPokoj(scena: THREE.Scene, m: ManifestPokoju): Pokoj {
   // ── obiekty i skarby ──
   const elementy = new Map<string, ElementPokoju>();
   const ladowania: Promise<void>[] = [];
+  const miksery: THREE.AnimationMixer[] = [];
   const postaw = (def: Obiekt | Skarb, rodzaj: 'obiekt' | 'skarb') => {
     const grupa = new THREE.Group();
     grupa.name = `${rodzaj}:${def.id}`;
@@ -283,7 +316,7 @@ export function zbudujPokoj(scena: THREE.Scene, m: ManifestPokoju): Pokoj {
       el.stan = 'gotowa';
     } else if (def.bryla) {
       ladowania.push(wczytajBryle(def.bryla).then(
-        (model) => { const w = doWysokosci(model, def.wysokosc); zCieniem(w); gotowa(w); el.stan = 'gotowa'; },
+        ({ model, klipy }) => { const w = doWysokosci(model, def.wysokosc); zCieniem(w); gotowa(w); el.stan = 'gotowa'; void ozyw(model, klipy, miksery); },
         (e: unknown) => { gotowa(ramkaBledu(def.wysokosc)); el.stan = 'blad'; el.blad = e instanceof Error ? e.message : String(e); },
       ));
     }
@@ -291,10 +324,13 @@ export function zbudujPokoj(scena: THREE.Scene, m: ManifestPokoju): Pokoj {
   for (const o of m.obiekty) postaw(o, 'obiekt');
   for (const s of m.skarby) postaw(s, 'skarb');
 
+  let poprzedni = 0;
   return {
     manifest: m, elementy, podloga,
     gotowe: Promise.all(ladowania).then(() => undefined),
     aktualizuj(czas, kamera) {
+      const dt = Math.min(0.1, Math.max(0, czas - poprzedni)); poprzedni = czas;
+      for (const mk of miksery) mk.update(dt);
       for (const l of latarnie) {
         const f = 1 + 0.07 * Math.sin(czas * 7.3 + l.faza) + 0.045 * Math.sin(czas * 13.7 + l.faza * 2.3) + 0.03 * Math.sin(czas * 23.1 + l.faza);
         l.swiatlo.intensity = l.moc * f;
@@ -302,6 +338,6 @@ export function zbudujPokoj(scena: THREE.Scene, m: ManifestPokoju): Pokoj {
       }
       for (const s of sciany) s.grupa.visible = kamera.position.clone().sub(s.punkt).dot(s.normalna) > 0;
     },
-    usun() { scena.remove(korzen); },
+    usun() { for (const mk of miksery) mk.stopAllAction(); scena.remove(korzen); },
   };
 }

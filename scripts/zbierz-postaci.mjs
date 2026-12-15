@@ -44,13 +44,17 @@ const RUCHY = {
 const SPOKOJNE = { ...RUCHY, podnosi: ['ruch-akcje2.glb', 'Female_Crouch_Pick_Up_Place_Side'] };
 /** Postać gracza → katalog w assety3d i klipy. Wybór w Panelu (postac.ts / bohater.ts: POSTACI). */
 const POSTACI = {
-  kapitan: { zrodlo: 'kapitan-arkadiusz-29cf', klipy: SPOKOJNE },
+  kapitan: { zrodlo: 'kapitan-arkadiusz-29cf', klipy: SPOKOJNE, npc: ['skladnica:bryly/kapitan-arkadiusz/model.glb'] },
   wiesio: { zrodlo: 'wiesio-lacznik-e88c', klipy: SPOKOJNE },
   bella: { zrodlo: 'bella-wizjonerka-b72b', klipy: RUCHY },
   flashbob: { zrodlo: 'flash-bob-mechanik-545a', klipy: RUCHY },
-  jadziunia: { zrodlo: 'jadziunia-archiwum-3939', klipy: RUCHY },
+  jadziunia: { zrodlo: 'jadziunia-archiwum-3939', klipy: RUCHY, npc: ['skladnica:bryly/jadziunia-archiwum/model.glb'] },
 };
-const tylko = process.argv.slice(2);   // `node scripts/zbierz-postaci.mjs bella` — jedna postać
+const tylko = process.argv.slice(2);
+/**
+ * `npc`: adresy tej samej postaci w pokojach (Składnica, ~15 MB, bez klipów). Spis katalogu (pliki.json) kieruje je na lekki
+ * plik postaci — NPC w pokoju waży ~1,8 MB i stoi żywo (klip „stoi”). zbierz-katalog.mjs te wpisy zachowuje.
+ */   // `node scripts/zbierz-postaci.mjs bella` — jedna postać
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const WYJ = path.join(GRA, 'public', 'katalog', 'postaci');
@@ -158,3 +162,12 @@ for (const [nazwa, p] of Object.entries(POSTACI).filter(([n]) => !tylko.length |
   const mb = ((await fs.stat(wy)).size / 1e6).toFixed(1);
   console.log(`🧍 ${nazwa}: ${Object.keys(p.klipy).join(', ')} · ${p.trojkaty} → ${path.relative(GRA, wy)} (${mb} MB)`);
 }
+
+// 📒 spis katalogu: NPC z pokoi → lekki plik postaci
+const SPIS = path.join(GRA, 'public', 'katalog', 'pliki.json');
+let spis = { bryly: {}, muzyka: {} };
+try { spis = JSON.parse(await fs.readFile(SPIS, 'utf8')); } catch { /* katalog jeszcze niezebrany */ }
+spis.bryly ??= {};
+for (const [nazwa, p] of Object.entries(POSTACI)) for (const adres of p.npc ?? []) spis.bryly[adres] = `postaci/${nazwa}.glb`;
+await fs.writeFile(SPIS, `${JSON.stringify(spis, null, 2)}\n`);
+console.log(`📒 pliki.json: NPC → postaci (${Object.values(POSTACI).flatMap((p) => p.npc ?? []).length})`);
