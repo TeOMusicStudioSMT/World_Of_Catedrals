@@ -188,7 +188,7 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
     skorki.hidden = u.postac !== 'pionek';
     opisPostaci.textContent = u.postac === 'pionek'
       ? 'Pionek z prostych brył — kolory skórek poniżej. Aurę nosi każda postać.'
-      : `${POSTACI[u.postac].nazwa}: stoi, chodzi, biega, rozmawia, macha i podnosi skarby. Aurę z Drzewka nosi w grze. Plik ~5,5 MB wczytuje się dopiero po wyborze.`;
+      : `${POSTACI[u.postac].nazwa}: stoi, chodzi, biega, rozmawia, macha i podnosi skarby. Aurę z Drzewka nosi w grze. Plik ~1,8 MB wczytuje się dopiero po wyborze.`;
   };
   for (const x of POSTACIE) {
     const b = nowy('button', `skorka${x === u.postac ? ' wybrana' : ''}`, x === 'pionek' ? '🧩 Pionek' : `${POSTACI[x].emoji} ${POSTACI[x].nazwa.split(' ')[0] === 'Flash' ? 'Flash BoB' : POSTACI[x].nazwa.split(' ')[0]}`);

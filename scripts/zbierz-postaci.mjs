@@ -4,7 +4,9 @@
  *
  * Postać w Składnicy (`TeO_Genesis/_OtakOs_AI/assety3d/<id>/`) to model + osobne pliki ruchów z TYM SAMYM szkieletem
  * (Mixamo): `ruch-akcje.glb`, `ruch-akcje2.glb`, `ruch-chod.glb`, `ruch-bieg.glb` — każdy niesie całą siatkę i tekstury
- * (≈15 MB sztuka). Tu sklejamy JEDEN plik: siatka raz, tekstury 1024 px, siatka skwantowana (KHR_mesh_quantization —
+ * (≈15 MB sztuka). Tu sklejamy JEDEN lekki plik (telefon): siatka raz i uproszczona (meshoptimizer, ~25 tys. trójkątów
+ * zamiast 100 tys.), bez tangensów (three liczy mapę normalnych bez nich), kolor JPEG 1024 px, mapa normalnych 512 px,
+ * siatka skwantowana (KHR_mesh_quantization —
  * GLTFLoader czyta ją bez dekodera), a klipy dostają nazwy gry: stoi / idzie / biegnie / mowi / macha / podnosi.
  *
  * Wynik: public/katalog/postaci/<nazwa>.glb (GITIGNORED jak cały katalog — repo gry jest publiczne).
@@ -23,7 +25,10 @@ const AI = process.env.OTAKOS_ASSETY3D || path.join(GENESIS, '_OtakOs_AI', 'asse
 const mod = (p) => import(pathToFileURL(path.join(GENESIS, 'node_modules', '@gltf-transform', p, 'dist', 'index.js')).href);
 const { NodeIO } = await mod('core');
 const { ALL_EXTENSIONS } = await mod('extensions');
-const { quantize, prune, dedup, resample } = await mod('functions');
+const { quantize, prune, dedup, resample, weld, simplify } = await mod('functions');
+const { MeshoptSimplifier } = await import(pathToFileURL(path.join(GENESIS, 'node_modules', 'meshoptimizer', 'index.js')).href);
+/** Ile trójkątów zostaje (część oryginału) i dopuszczalny błąd kształtu (część rozmiaru postaci). OTAKOS_TROJKATY=1 = bez upraszczania. */
+const CZESC = Number(process.env.OTAKOS_TROJKATY ?? 0.25), BLAD = 0.004;
 const uruchom = promisify(execFile);
 
 /** Klipy wspólne (szkielet Mixamo, 28 kości): nazwa w grze ← [plik ruchu, nazwa klipu Mixamo]. */
@@ -39,13 +44,17 @@ const RUCHY = {
 const SPOKOJNE = { ...RUCHY, podnosi: ['ruch-akcje2.glb', 'Female_Crouch_Pick_Up_Place_Side'] };
 /** Postać gracza → katalog w assety3d i klipy. Wybór w Panelu (postac.ts / bohater.ts: POSTACI). */
 const POSTACI = {
-  kapitan: { zrodlo: 'kapitan-arkadiusz-29cf', klipy: SPOKOJNE },
+  kapitan: { zrodlo: 'kapitan-arkadiusz-29cf', klipy: SPOKOJNE, npc: ['skladnica:bryly/kapitan-arkadiusz/model.glb'] },
   wiesio: { zrodlo: 'wiesio-lacznik-e88c', klipy: SPOKOJNE },
   bella: { zrodlo: 'bella-wizjonerka-b72b', klipy: RUCHY },
   flashbob: { zrodlo: 'flash-bob-mechanik-545a', klipy: RUCHY },
-  jadziunia: { zrodlo: 'jadziunia-archiwum-3939', klipy: RUCHY },
+  jadziunia: { zrodlo: 'jadziunia-archiwum-3939', klipy: RUCHY, npc: ['skladnica:bryly/jadziunia-archiwum/model.glb'] },
 };
-const tylko = process.argv.slice(2);   // `node scripts/zbierz-postaci.mjs bella` — jedna postać
+const tylko = process.argv.slice(2);
+/**
+ * `npc`: adresy tej samej postaci w pokojach (Składnica, ~15 MB, bez klipów). Spis katalogu (pliki.json) kieruje je na lekki
+ * plik postaci — NPC w pokoju waży ~1,8 MB i stoi żywo (klip „stoi”). zbierz-katalog.mjs te wpisy zachowuje.
+ */   // `node scripts/zbierz-postaci.mjs bella` — jedna postać
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const WYJ = path.join(GRA, 'public', 'katalog', 'postaci');
@@ -64,11 +73,11 @@ const korzen = (wezel) => { const r = wezel?.getParentNode?.(); return !!r && !r
 const obrotRodzica = (wezel) => (korzen(wezel) ? wezel.getParentNode().getRotation() : [0, 0, 0, 1]);
 
 /** Zmniejsza obraz tekstury ffmpegiem (bez sharp); kolor bez przezroczystości → JPEG. */
-async function zmniejsz(bajty, mime, jpeg) {
+async function zmniejsz(bajty, mime, jpeg, bok = 1024) {
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'postac-'));
   const we = path.join(tmp, mime === 'image/png' ? 'we.png' : 'we.jpg'), wy = path.join(tmp, jpeg ? 'wy.jpg' : 'wy.png');
   await fs.writeFile(we, bajty);
-  await uruchom('ffmpeg', ['-y', '-loglevel', 'error', '-i', we, '-vf', "scale='min(1024,iw)':-1", ...(jpeg ? ['-q:v', '3'] : []), wy]);
+  await uruchom('ffmpeg', ['-y', '-loglevel', 'error', '-i', we, '-vf', `scale='min(${bok},iw)':-1`, ...(jpeg ? ['-q:v', '3'] : []), wy]);
   const b = new Uint8Array(await fs.readFile(wy));
   await fs.rm(tmp, { recursive: true, force: true });
   return { b, mime: jpeg ? 'image/jpeg' : 'image/png' };
@@ -138,12 +147,27 @@ for (const [nazwa, p] of Object.entries(POSTACI).filter(([n]) => !tylko.length |
     if (!img) continue;
     const kolorNieprzezroczysty = root.listMaterials().some((m) => m.getBaseColorTexture() === t && m.getAlphaMode() === 'OPAQUE')
       && !root.listMaterials().some((m) => m.getBaseColorTexture() !== t && [m.getNormalTexture(), m.getMetallicRoughnessTexture(), m.getEmissiveTexture(), m.getOcclusionTexture()].includes(t));
-    const { b, mime } = await zmniejsz(img, t.getMimeType(), kolorNieprzezroczysty);
+    const { b, mime } = await zmniejsz(img, t.getMimeType(), kolorNieprzezroczysty, kolorNieprzezroczysty ? 1024 : 512);
     t.setImage(b).setMimeType(mime).setURI(mime === 'image/jpeg' ? `${t.getName() || 'kolor'}.jpg` : `${t.getName() || 'mapa'}.png`);
   }
-  await doc.transform(resample(), dedup(), prune(), ...(process.env.BEZ_KWANT ? [] : [quantize()]));
+  // tangensy: po upraszczaniu i tak nieaktualne, a three liczy mapę normalnych bez nich
+  for (const m of root.listMeshes()) for (const pr of m.listPrimitives()) { const t = pr.getAttribute('TANGENT'); if (t) { pr.setAttribute('TANGENT', null); t.dispose(); } }
+  const tri = () => root.listMeshes().flatMap((m) => m.listPrimitives()).reduce((s, pr) => s + (pr.getIndices()?.getCount() ?? 0) / 3, 0);
+  const przed = tri();
+  await MeshoptSimplifier.ready;
+  await doc.transform(resample(), dedup(), weld(), ...(CZESC < 1 ? [simplify({ simplifier: MeshoptSimplifier, ratio: CZESC, error: BLAD })] : []), prune(), ...(process.env.BEZ_KWANT ? [] : [quantize()]));
+  p.trojkaty = `${Math.round(przed / 1000)}k → ${Math.round(tri() / 1000)}k trójkątów`;
   const wy = path.join(WYJ, `${nazwa}.glb`);
   await io.write(wy, doc);
   const mb = ((await fs.stat(wy)).size / 1e6).toFixed(1);
-  console.log(`🧍 ${nazwa}: ${Object.keys(p.klipy).join(', ')} → ${path.relative(GRA, wy)} (${mb} MB)`);
+  console.log(`🧍 ${nazwa}: ${Object.keys(p.klipy).join(', ')} · ${p.trojkaty} → ${path.relative(GRA, wy)} (${mb} MB)`);
 }
+
+// 📒 spis katalogu: NPC z pokoi → lekki plik postaci
+const SPIS = path.join(GRA, 'public', 'katalog', 'pliki.json');
+let spis = { bryly: {}, muzyka: {} };
+try { spis = JSON.parse(await fs.readFile(SPIS, 'utf8')); } catch { /* katalog jeszcze niezebrany */ }
+spis.bryly ??= {};
+for (const [nazwa, p] of Object.entries(POSTACI)) for (const adres of p.npc ?? []) spis.bryly[adres] = `postaci/${nazwa}.glb`;
+await fs.writeFile(SPIS, `${JSON.stringify(spis, null, 2)}\n`);
+console.log(`📒 pliki.json: NPC → postaci (${Object.values(POSTACI).flatMap((p) => p.npc ?? []).length})`);
