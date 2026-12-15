@@ -99,16 +99,29 @@ export function utworzWyrocznie(zrodlo: ZrodloPokoi): Gracz {
 
 export interface WpisBiegu { krok: number; pokoj: string; ruch: string; mysl?: string; wynik: WynikRuchu }
 export interface WynikBiegu { koniec: WynikRuchu['koniec'] | 'limit' | 'utknal'; kroki: number; odmowy: number; dziennik: WpisBiegu[] }
+/** Co postanowił gracz: ruch (z myślą) albo powód, czemu ruchu nie ma (model odpowiedział bez sensu). */
+export type Decyzja = { ruch: Ruch; mysl?: string } | { blad: string };
+export type GraczBiegu = (w: Widok, dziennik: readonly WpisBiegu[]) => Ruch | Decyzja | Promise<Ruch | Decyzja>;
 
-/** 🔁 Wspólna pętla: widok → gracz → ruch → wynik. Stop przy końcu biegu, limicie kroków albo `bezPostepu` krokach bez odkrycia. */
-export async function bieg(swiat: SwiatAgenta, gracz: (w: Widok) => Ruch | Promise<Ruch>, o: { limit: number; bezPostepu?: number }): Promise<WynikBiegu> {
+/** Wyrocznia zwraca gołe ruchy, mózg decyzje — tu z obu robi się decyzja. */
+export const naDecyzje = (d: Ruch | Decyzja): Decyzja => ('blad' in d ? d : typeof d.ruch === 'object' ? (d as Decyzja) : { ruch: d as Ruch });
+
+/** 🔂 Jeden krok: widok → decyzja → ruch → wpis do dziennika (wspólny dla Node i trybu oglądania). */
+export async function krokBiegu(swiat: SwiatAgenta, gracz: GraczBiegu, dziennik: WpisBiegu[], w = swiat.widok()): Promise<WpisBiegu> {
+  const d = naDecyzje(await gracz(w, dziennik));
+  const wpis: WpisBiegu = 'blad' in d
+    ? { krok: dziennik.length + 1, pokoj: `${w.swiat}/${w.pokoj}`, ruch: '?', wynik: { ok: false, tekst: d.blad, postep: false } }
+    : { krok: dziennik.length + 1, pokoj: `${w.swiat}/${w.pokoj}`, ruch: opiszRuch(d.ruch), ...(d.mysl ? { mysl: d.mysl } : {}), wynik: await swiat.wykonaj(d.ruch) };
+  dziennik.push(wpis);
+  return wpis;
+}
+
+/** 🔁 Pętla: stop przy końcu biegu, limicie kroków albo `bezPostepu` krokach bez odkrycia. */
+export async function bieg(swiat: SwiatAgenta, gracz: GraczBiegu, o: { limit: number; bezPostepu?: number }): Promise<WynikBiegu> {
   const dziennik: WpisBiegu[] = [];
   let odmowy = 0, cisza = 0;
   for (let k = 1; k <= o.limit; k++) {
-    const w = swiat.widok();
-    const r = await gracz(w);
-    const wynik = await swiat.wykonaj(r);
-    dziennik.push({ krok: k, pokoj: `${w.swiat}/${w.pokoj}`, ruch: opiszRuch(r), wynik });
+    const { wynik } = await krokBiegu(swiat, gracz, dziennik);
     if (!wynik.ok) odmowy++;
     if (wynik.koniec) return { koniec: wynik.koniec, kroki: k, odmowy, dziennik };
     cisza = wynik.postep ? 0 : cisza + 1;

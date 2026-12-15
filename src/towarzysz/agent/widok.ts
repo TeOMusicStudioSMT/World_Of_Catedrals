@@ -4,6 +4,34 @@
  * i świat gry w przeglądarce; `opiszWidok` robi z niego krótki tekst dla modelu.
  */
 import type { NazwaRuchu } from './ruchy.ts';
+import type { Akcja } from '../../silnik/manifest.ts';
+
+/** Co zrobi „użyj” — jak podpowiedź [E] w grze. */
+export const CZASOWNIK: Record<Akcja['rodzaj'], string> = {
+  dialog: 'Porozmawiaj', opis: 'Obejrzyj', wskazowka: 'Przeczytaj', zagadka: 'Rozwiąż', pokretlo: 'Obróć', kurs: 'Wyznacz kurs',
+  receptura: 'Warz', znicz: 'Zapal', brama: 'Wejdź', stworz_ze_slowa: 'Wypowiedz słowo', kreator: 'Stwórz pokój', przejscie: 'Przejdź',
+};
+
+/** Co gracz WIDZI przy rzeczy (bez dobrych odpowiedzi): rozwiązana, położenie pokrętła, płonąca kula, przeczytany tekst. */
+export function stanRzeczy(a: Akcja, s: { ma(f: string): boolean; polozenie(): number; plonie(): number; przeczytana: boolean }): string | undefined {
+  if ((a.rodzaj === 'zagadka' || a.rodzaj === 'kurs' || a.rodzaj === 'receptura') && a.daje && s.ma(a.daje)) return 'rozwiązana';
+  if (a.rodzaj === 'pokretlo') return `patrzy: ${a.pozycje[s.polozenie()]}`;
+  if (a.rodzaj === 'znicz') return s.plonie() >= a.kolejnosc ? 'płonie' : 'zgaszona';
+  if ((a.rodzaj === 'wskazowka' || a.rodzaj === 'opis' || a.rodzaj === 'dialog') && s.przeczytana) return 'przeczytana';
+  return undefined;
+}
+
+/** Ruchy, które mają sens przy danym oknie. */
+export function ruchyDla(okno: OknoWidoku | null): NazwaRuchu[] {
+  const ruchy: NazwaRuchu[] = ['uzyj', 'podejdz', 'idz'];
+  if (okno?.rodzaj === 'zagadka' && !okno.rozwiazana) ruchy.push('odpowiedz', ...(okno.maPodpowiedz && !okno.podpowiedz ? ['podpowiedz' as const] : []));
+  if (okno?.rodzaj === 'kurs' && !okno.rozwiazana) ruchy.push('ustaw_tarcze');
+  if (okno?.rodzaj === 'receptura' && !okno.rozwiazana) ruchy.push('warz');
+  if ((okno?.rodzaj === 'dialog' && okno.opcje.length) || okno?.rodzaj === 'brama') ruchy.push('wybierz');
+  ruchy.push('zanotuj');
+  if (okno) ruchy.push('zamknij');
+  return ruchy;
+}
 
 export interface RzeczWidoku {
   id: string;
@@ -69,8 +97,8 @@ function opiszOkno(o: OknoWidoku): string {
 export function opiszWidok(w: Widok, o: { krok?: number; z?: number; ostatnio?: string[] } = {}): string {
   const linie = [`POKÓJ: ${w.nazwa}${w.gdzie ? ` · stoisz ${w.gdzie}` : ''} · odkrycia: ${w.odkrycia}${o.krok !== undefined ? ` · krok ${o.krok}${o.z ? `/${o.z}` : ''}` : ''}`];
   if (w.okno) linie.push(`OKNO: ${opiszOkno(w.okno)}`);
-  linie.push('WIDZISZ:', ...(w.rzeczy.length ? w.rzeczy.map((r) => `- ${r.id} „${r.nazwa}” — ${r.zamknieta ? '🔒 ' : ''}${r.czasownik}${r.gdzie || r.stan ? ` (${[r.gdzie, r.stan].filter(Boolean).join(', ')})` : ''}`) : ['- nic, z czym da się coś zrobić']));
-  if (w.otoczenie.length) linie.push(`OTOCZENIE (tylko podejdz): ${w.otoczenie.map((r) => `${r.id} „${r.nazwa}” (${r.gdzie})`).join(' · ')}`);
+  linie.push('WIDZISZ ([id] nazwa — co zrobi „uzyj”):', ...(w.rzeczy.length ? w.rzeczy.map((r) => `- [${r.id}] ${r.nazwa} — ${r.zamknieta ? '🔒 ' : ''}${r.czasownik}${r.gdzie || r.stan ? ` (${[r.gdzie, r.stan].filter(Boolean).join(', ')})` : ''}`) : ['- nic, z czym da się coś zrobić']));
+  if (w.otoczenie.length) linie.push(`OTOCZENIE (tylko podejdz): ${w.otoczenie.map((r) => `[${r.id}] ${r.nazwa} (${r.gdzie})`).join(' · ')}`);
   if (w.szept) linie.push(`SZEPT: ${cytat(w.szept, 200)}`);
   if (w.przeczytane.length) linie.push('PRZECZYTANE:', ...w.przeczytane.slice(-8).map((p) => `- ${p.id}: ${cytat(p.tekst, 300)}`));
   if (o.ostatnio?.length) linie.push('OSTATNIO:', ...o.ostatnio.map((l) => `- ${l}`));

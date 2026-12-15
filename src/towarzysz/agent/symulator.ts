@@ -11,7 +11,7 @@
  * symulator bierze wtedy kwadrat z wysokości i nie liczy jej jako przeszkody — trasa bywa krótsza niż w grze, nigdy
  * niemożliwa tam, gdzie gra przejdzie.
  */
-import { naOdpowiedz, type Akcja, type ManifestPokoju, type Obiekt, type Skarb } from '../../silnik/manifest.ts';
+import { type Akcja, type ManifestPokoju, type Obiekt, type Skarb } from '../../silnik/manifest.ts';
 import { prostokatyManifestu, zbudujSiatke, trasa, type Prostokat, type Punkt } from '../../silnik/dojscie.ts';
 import { ODSLONA, SZEPT } from '../../silnik/skarby.ts';
 import { SWIAT_GRACZA } from '../../silnik/generator.ts';
@@ -19,8 +19,8 @@ import type { Dialogi } from '../../silnik/dialogi.ts';
 import {
   dobreHaslo, opisHasla, ocenKurs, opisKursu, ocenWywar, opisWywaru, zapalKule, opisKuli, obrocPokretlo, opisPokretla, opisZamkniecia, zawin,
 } from '../../silnik/zasady.ts';
-import type { Ruch, WynikRuchu, Wybor, NazwaRuchu } from './ruchy.ts';
-import type { Widok, RzeczWidoku, OknoWidoku, SwiatAgenta } from './widok.ts';
+import { indeksWyboru, rozpoznajCel, type Ruch, type WynikRuchu } from './ruchy.ts';
+import { CZASOWNIK, stanRzeczy, ruchyDla, type Widok, type RzeczWidoku, type OknoWidoku, type SwiatAgenta } from './widok.ts';
 import { stronaPunktu, opisStrony, punktKierunku } from './miejsca.ts';
 
 type A<R extends Akcja['rodzaj']> = Extract<Akcja, { rodzaj: R }>;
@@ -40,10 +40,6 @@ export interface Symulator extends SwiatAgenta {
 /** `ozdoba` = rzecz bez akcji z nazwą (beczka, regał): da się do niej podejść — kryjówki skarbów mówią „przy: Beczka piwa”. */
 interface Rzecz { id: string; nazwa: string; def: Obiekt | Skarb; skarb: boolean; ozdoba: boolean; prost: Prostokat }
 
-const CZASOWNIK: Record<Akcja['rodzaj'], string> = {
-  dialog: 'Porozmawiaj', opis: 'Obejrzyj', wskazowka: 'Przeczytaj', zagadka: 'Rozwiąż', pokretlo: 'Obróć', kurs: 'Wyznacz kurs',
-  receptura: 'Warz', znicz: 'Zapal', brama: 'Wejdź', stworz_ze_slowa: 'Wypowiedz słowo', kreator: 'Stwórz pokój', przejscie: 'Przejdź',
-};
 
 export function utworzSymulator(zrodlo: ZrodloPokoi, swiat: string, pokoj: string): Symulator {
   // ── stan biegu (przeżywa przejścia) ──
@@ -155,14 +151,13 @@ export function utworzSymulator(zrodlo: ZrodloPokoi, swiat: string, pokoj: strin
     return s;
   };
 
-  const stanRzeczy = (r: Rzecz): string | undefined => {
+  const stan = (r: Rzecz): string | undefined => {
     const a = (r.def as Obiekt).akcja;
-    if (!a) return undefined;
-    if ((a.rodzaj === 'zagadka' || a.rodzaj === 'kurs' || a.rodzaj === 'receptura') && a.daje && ma(a.daje)) return 'rozwiązana';
-    if (a.rodzaj === 'pokretlo') return `patrzy: ${a.pozycje[pokretla.get(`${klucz}/${m.id}/${r.id}`) ?? a.start]}`;
-    if (a.rodzaj === 'znicz') return (znicze.get(a.grupa) ?? 0) >= a.kolejnosc ? 'płonie' : 'zgaszona';
-    if ((a.rodzaj === 'wskazowka' || a.rodzaj === 'opis') && przeczytane.some((p) => p.id === `${m.id}/${r.id}`)) return 'przeczytana';
-    return undefined;
+    return a ? stanRzeczy(a, {
+      ma, przeczytana: przeczytane.some((p) => p.id === `${m.id}/${r.id}`),
+      polozenie: () => (a.rodzaj === 'pokretlo' ? pokretla.get(`${klucz}/${m.id}/${r.id}`) ?? a.start : 0),
+      plonie: () => (a.rodzaj === 'znicz' ? znicze.get(a.grupa) ?? 0 : 0),
+    }) : undefined;
   };
 
   function widok(): Widok {
@@ -173,17 +168,11 @@ export function utworzSymulator(zrodlo: ZrodloPokoi, swiat: string, pokoj: strin
       const a = (r.def as Obiekt).akcja;
       const w: RzeczWidoku = { id: r.id, nazwa: r.nazwa, czasownik: r.skarb ? 'Zabierz' : CZASOWNIK[a!.rodzaj], gdzie: opisStrony(stronaPunktu(m.wymiary, r.def.poz[0], r.def.poz[2])) };
       if (a && !spelnia(a.wymaga)) w.zamknieta = true;
-      const s = stanRzeczy(r);
+      const s = stan(r);
       if (s) w.stan = s;
       lista.push(w);
     }
-    const ruchy: NazwaRuchu[] = ['uzyj', 'podejdz', 'idz'];
-    if (okno?.rodzaj === 'zagadka' && !okno.rozwiazana) ruchy.push('odpowiedz', ...(okno.maPodpowiedz && !okno.podpowiedz ? ['podpowiedz' as const] : []));
-    if (okno?.rodzaj === 'kurs' && !okno.rozwiazana) ruchy.push('ustaw_tarcze');
-    if (okno?.rodzaj === 'receptura' && !okno.rozwiazana) ruchy.push('warz');
-    if ((okno?.rodzaj === 'dialog' && okno.opcje.length) || okno?.rodzaj === 'brama') ruchy.push('wybierz');
-    ruchy.push('zanotuj');
-    if (okno) ruchy.push('zamknij');
+    const ruchy = ruchyDla(okno);
     return {
       swiat: m.swiat, pokoj: m.id, nazwa: m.nazwa, rzeczy: lista, otoczenie, okno: okno ? { ...okno } : null, szept: szept(),
       przeczytane: przeczytane.map((p) => ({ ...p })), notatki: [...notatki], odkrycia: flagi().size, ruchy, gdzie: opisStrony(stronaPunktu(m.wymiary, poz.x, poz.z)),
@@ -192,12 +181,7 @@ export function utworzSymulator(zrodlo: ZrodloPokoi, swiat: string, pokoj: strin
 
   const odmowa = (tekst: string): WynikRuchu => ({ ok: false, tekst, postep: false });
 
-  /** Numer od 1 albo nazwa → indeks; null = nie ma takiej. */
-  const wybor = (w: Wybor, nazwy: string[]): number | null => {
-    if (typeof w === 'number') return w >= 1 && w <= nazwy.length ? w - 1 : null;
-    const i = nazwy.findIndex((n) => naOdpowiedz(n) === naOdpowiedz(w));
-    return i >= 0 ? i : null;
-  };
+  const wybor = indeksWyboru;
 
   function dzialaj(r: Rzecz): WynikRuchu {
     if (r.skarb) {
@@ -296,7 +280,7 @@ export function utworzSymulator(zrodlo: ZrodloPokoi, swiat: string, pokoj: strin
         return { ok: true, tekst: `Stoisz ${opisStrony(stronaPunktu(m.wymiary, poz.x, poz.z))}.${s ? ` Coś szepcze: „${s}”` : ''}`, postep: false };
       }
       case 'uzyj': case 'podejdz': {
-        const rz = rzeczy.get(r.cel);
+        const rz = rzeczy.get(rozpoznajCel(r.cel, [...rzeczy.values()].filter(widoczna)) ?? r.cel);
         if (!rz || !widoczna(rz)) return odmowa(`Nie widzisz tu „${r.cel}”. Użyj id z listy WIDZISZ albo OTOCZENIE.`);
         if (rz.ozdoba && r.ruch === 'uzyj') return odmowa(`„${rz.nazwa}”: nic tu do zrobienia. Możesz tylko podejść i się rozejrzeć.`);
         okno = null; wezel = null;   // jak Esc, zanim gracz kliknie coś innego

@@ -153,3 +153,42 @@ test('🎲 Wyrocznia przechodzi pokoje z Kreatora: każdy motyw × każda mechan
   }
   assert.equal(n, G.ID_MOTYWOW.length * G.MECHANIKI.length * G.MECHANIKI.length * 3);
 });
+
+test('mózg: gadatliwy JSON, poprawka, odmowa, UWAGA i brak odpowiedzi w prompcie', async () => {
+  globalThis.location ??= new URL('http://127.0.0.1:3001/apki/swiaty-katedry/');   // adresy.ts czyta location przy imporcie
+  const { utworzMozg, zbudujPrompt } = await imp('src/towarzysz/agent/model.ts');
+  const { krokBiegu } = await imp('src/towarzysz/agent/wyrocznia.ts');
+  const { rozpoznajCel } = await imp('src/towarzysz/agent/ruchy.ts');
+  const k = utworzSymulator(zDysku(), 'one-jo-puso', 'karczma');
+  const w = k.widok();
+  const prompty = [];
+  const odp = (lista) => { let i = 0; return async (_s, p) => { prompty.push(p); return lista[i++] ?? 'nic'; }; };
+
+  // gadatliwa odpowiedź z JSON-em w środku i polem pod synonimem
+  let d = await utworzMozg(odp(['Hmm, myślę… {"mysl":"lada","ruch":"podejdz","id":"lada"} ok']), { limit: 50 })(w, []);
+  assert.deepEqual(d.ruch, { ruch: 'podejdz', cel: 'lada' });
+  // zła, potem dobra: jedna poprawka z powodem
+  prompty.length = 0;
+  d = await utworzMozg(odp(['tak sobie', '{"ruch":"zamknij"}']), { limit: 50 })(w, []);
+  assert.equal(d.ruch.ruch, 'zamknij');
+  assert.match(prompty[1], /Twoja odpowiedź była zła/);
+  // dwie złe: blad → krok liczy się jako odmowa
+  const dziennik = [];
+  await krokBiegu(k, utworzMozg(odp(['x', 'y']), { limit: 50 }), dziennik);
+  assert.equal(dziennik[0].ruch, '?');
+  assert.equal(dziennik[0].wynik.ok, false);
+  // po dwóch nieudanych UWAGA z ruchami, które mają sens
+  await krokBiegu(k, utworzMozg(odp(['x', 'y']), { limit: 50 }), dziennik);
+  assert.match(zbudujPrompt(k.widok(), dziennik, { krok: 3, limit: 50 }), /UWAGA: dwa ostatnie ruchy/);
+  // uczciwość: prompt nie zawiera odpowiedzi zagadek pokoju
+  const m = JSON.parse(fs.readFileSync(path.join(GRA, 'public/swiaty/one-jo-puso/pokoje/karczma.json'), 'utf8'));
+  const hasla = m.obiekty.flatMap((o) => (o.akcja?.rodzaj === 'zagadka' ? o.akcja.odpowiedzi ?? [o.akcja.odpowiedz] : [])).filter(Boolean);
+  assert.ok(hasla.length > 0);
+  for (const p of prompty) for (const h of hasla) assert.ok(!p.includes(h), `prompt zdradza hasło ${h}`);
+  // cel jak klik: id z doklejoną nazwą albo sama nazwa
+  const rz = [{ id: 'kapitan', nazwa: 'Kapitan Arkadiusz' }, { id: 'lada', nazwa: 'Lada' }, { id: 'b1', nazwa: 'Beczka' }, { id: 'b2', nazwa: 'Beczka' }];
+  assert.equal(rozpoznajCel('kapitan "Kapitan Arkadiusz"', rz), 'kapitan');
+  assert.equal(rozpoznajCel('[lada] Lada', rz), 'lada');
+  assert.equal(rozpoznajCel('Kapitan Arkadiusz', rz), 'kapitan');
+  assert.equal(rozpoznajCel('Beczka', rz), null);
+});

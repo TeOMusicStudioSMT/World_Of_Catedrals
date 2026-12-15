@@ -29,6 +29,8 @@ import { czytajUstawienia } from './towarzysz/ustawienia.ts';
 import { zasil, zbierzOdkrycia } from './towarzysz/punkty.ts';
 import { aura as auraNasiona } from './towarzysz/drzewko.ts';
 import { pokazStart, adresGry, KLUCZ_OSTATNIEGO } from './start/ekranStartowy.ts';
+import { utworzSwiatGry } from './towarzysz/agent/wGrze.ts';
+import { uruchomOgladanie, czytajBieg, nowyBieg, zapomnijBieg, type Ogladanie } from './towarzysz/ogladanie.ts';
 
 interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[] }
 
@@ -42,6 +44,8 @@ const parametry = new URLSearchParams(location.search);
  * w `__gra.znak` — most po nim poznaje, że zdjęcie robi TA gra z TYM manifestem (stary dist zignorowałby parametry).
  */
 const PROBA = parametry.get('probaJson');
+/** 🤖 Tryb oglądania (Faza 2c): Towarzysz gra sam, na WŁASNYM zapisie (`towarzysz.<świat>`) — Twoje odkrycia, skarby, Paszport i Nasiono zostają nietknięte. */
+const AGENT = parametry.has('towarzysz') && PROBA === null;
 const KADR = (() => {
   const t = (parametry.get('kadr') ?? '').split(',').map(Number);
   return t.length === 3 && t.every(Number.isFinite) && t[2] > 0 ? { x: t[0], z: t[1], r: t[2] } : null;
@@ -161,7 +165,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const kam: Kamera = { yaw: THREE.MathUtils.degToRad(m.start.obrot), pitch: 0.62, dystans: 6.5 };
   // 🎲 pokój gracza ma własne odkrycia, skarby i pokrętła (każdy pokój osobno, „Od nowa” czyści tylko jego)
   const MOJ = m.swiat === SWIAT_GRACZA;
-  const kluczSwiata = MOJ ? `${SWIAT_GRACZA}.${m.id}` : m.swiat;
+  const kluczSwiata = `${AGENT ? 'towarzysz.' : ''}${MOJ ? `${SWIAT_GRACZA}.${m.id}` : m.swiat}`;
   const skarbiec = utworzSkarbiec(kluczSwiata, m.id, pokoj.elementy);
   const muzyka = utworzMuzyke(m.muzyka && PROBA === null ? adresMuzyki(m.muzyka.plik) : null, m.muzyka?.glosnosc ?? 0);
   const okno = utworzOknoDialogu($('dialog'), dialogi, () => {});
@@ -172,15 +176,15 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const media = PROBA === null && !KADR;
   const filmy = utworzFilmy($('film'), m.filmy ?? [], kluczSwiata, (f) => flagi.ma(f), muzyka, media);
   const dajFlage = flagi.daj;
-  flagi.daj = (f) => { const nowa = dajFlage(f); if (nowa) { filmy.sprawdz(); if (PROBA === null && f) zasil(kluczSwiata, [f]); } return nowa; };   // 🌱 każde odkrycie karmi Nasiono
+  flagi.daj = (f) => { const nowa = dajFlage(f); if (nowa) { filmy.sprawdz(); if (PROBA === null && !AGENT && f) zasil(kluczSwiata, [f]); } return nowa; };   // 🌱 każde odkrycie karmi Nasiono
   const spotify = utworzSpotify($('spotify'), $('odtwarzacz'), media ? m.spotify : undefined, muzyka);
   const pokretla = utworzPokretla(kluczSwiata, m.id, pokoj.elementy, flagi, PROBA === null);
   const wiazki = utworzWiazki(scena, m.wiazki ?? [], flagi);
   const znicze = utworzZnicze(pokoj.elementy, flagi);
   const oltarz = utworzOltarzSlowa(scena);
-  if (PROBA === null) odwiedz(m.swiat, m.id);   // 🛂 Paszport Gracza: pokój odwiedzony
+  if (PROBA === null && !AGENT) odwiedz(m.swiat, m.id);   // 🛂 Paszport Gracza: pokój odwiedzony
   // ▶ „Kontynuuj” na ekranie startowym (pokoje gracza żyją w linku, więc ich nie zapamiętujemy)
-  if (PROBA === null && !MOJ) localStorage.setItem(KLUCZ_OSTATNIEGO, JSON.stringify({ swiat: m.swiat, pokoj: m.id, nazwa: m.nazwa }));
+  if (PROBA === null && !MOJ && !AGENT) localStorage.setItem(KLUCZ_OSTATNIEGO, JSON.stringify({ swiat: m.swiat, pokoj: m.id, nazwa: m.nazwa }));
   $('menu').hidden = PROBA !== null || !!KADR;
   ($('menu') as HTMLAnchorElement).href = adresGry({});   // ⌂ z zachowaniem ?most i ?test
   const karta = utworzKarte($('karta'));
@@ -207,8 +211,9 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   for (const el of pokoj.elementy.values()) elementPoNazwie.set(el.grupa.name, el);
 
   // ── komunikaty ──
-  let komunikatDo = 0;
+  let komunikatDo = 0, komunikatNr = 0, ostatniKomunikat = '', dzialan = 0, ostatniSzept: string | null = null;
   const komunikat = (tekst: string, ms = 4500) => {
+    komunikatNr++; ostatniKomunikat = tekst;
     const el = $('komunikat');
     el.textContent = tekst;
     el.hidden = false;
@@ -219,6 +224,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   // ── akcje ──
   const dzialaj = (el: ElementPokoju) => {
     if (!interaktywny(el, skarbiec.zebrane)) return;
+    dzialan++;
     if (el.rodzaj === 'skarb') {
       skarbiec.zbierz(el);
       flagi.daj((el.def as { daje?: string }).daje);
@@ -258,7 +264,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     else if (a.rodzaj === 'kreator') karta.wlasna(el.id, (k, z) => kartaKreatora(k, z, { graj: (p) => void grajPokoj(p), udostepnij }));
     else if (a.rodzaj === 'brama') {
       // 🛂 otwarta brama = wpis ukończenia (raz; próba Stada niczego nie zapisuje)
-      const nowe = PROBA === null && !!a.ukonczenie && ukoncz(a.ukonczenie, m.swiat, m.id);
+      const nowe = PROBA === null && !AGENT && !!a.ukonczenie && ukoncz(a.ukonczenie, m.swiat, m.id);
       if (nowe) komunikat('🛂 Paszport Gracza: wpisano ukończenie.', 5000);
       const p = czytajPaszport();
       const wpisy = Object.values(p.ukonczone).filter((u) => u?.gra === 'swiaty-katedry');
@@ -282,8 +288,9 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   // ── wejście ──
   const klawisze = new Set<string>();
   let oczekujaca: ElementPokoju | null = null;
+  let agent: Ogladanie | null = null;   // 🤖 tryb oglądania (niżej, po scenie)
   addEventListener('keydown', (e) => {
-    if (zajete() || KADR) return;
+    if (zajete() || KADR || agent?.steruje()) return;
     klawisze.add(e.code);
     if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') {
       const el = najblizszy(gracz.grupa.position, pokoj.elementy.values(), skarbiec.zebrane);
@@ -311,7 +318,8 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   /** Podejdź trasą tam, skąd sięgasz bryły, i zadziałaj, gdy będzie w zasięgu (klik na rzecz). */
   const podejdz = (el: ElementPokoju) => {
     oczekujaca = el;
-    if (prowadz(naProstokat(el.aabb))) return;
+    // pusta trasa = siatka mówi „już sięgasz”; bryła żywej postaci drga (animacja), więc na granicy zasięgu dociągnij prosto
+    if (prowadz(naProstokat(el.aabb)) && (gracz.cel || odlegloscDoBryly(gracz.grupa.position, el.aabb) <= ZASIEG)) return;
     // trasy nie ma (siatka ciaśniejsza niż świat) — po staremu: prosto do krawędzi, kolizje i tak przepchną
     const g = gracz.grupa.position;
     const bx = THREE.MathUtils.clamp(g.x, el.aabb.min.x, el.aabb.max.x), bz = THREE.MathUtils.clamp(g.z, el.aabb.min.z, el.aabb.max.z);
@@ -340,7 +348,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   addEventListener('pointerup', (e) => {
     const p = przeciaganie;
     przeciaganie = null;
-    if (!p || p.ruszone || zajete() || e.target !== renderer.domElement) return;
+    if (!p || p.ruszone || zajete() || agent?.steruje() || e.target !== renderer.domElement) return;
     const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     promien.setFromCamera(ndc, kamera);
     // najpierw rzeczy, z którymi da się coś zrobić
@@ -388,8 +396,9 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     const czas = dtTestu === undefined ? zegar.elapsedTime : (czasTestu += dtTestu);
     auraPostaci?.aktualizuj(czas);
     const wolny = !zajete() && !KADR;
-    const przod = wolny ? (+(klawisze.has('KeyW') || klawisze.has('ArrowUp')) - +(klawisze.has('KeyS') || klawisze.has('ArrowDown'))) : 0;
-    const bok = wolny ? (+(klawisze.has('KeyD') || klawisze.has('ArrowRight')) - +(klawisze.has('KeyA') || klawisze.has('ArrowLeft'))) : 0;
+    const reka = wolny && !agent?.steruje();   // klawisze człowieka (w trybie oglądania tylko w pauzie)
+    const przod = reka ? (+(klawisze.has('KeyW') || klawisze.has('ArrowUp')) - +(klawisze.has('KeyS') || klawisze.has('ArrowDown'))) : 0;
+    const bok = reka ? (+(klawisze.has('KeyD') || klawisze.has('ArrowRight')) - +(klawisze.has('KeyA') || klawisze.has('ArrowLeft'))) : 0;
     if (przod || bok) oczekujaca = null;
     // `znikaPo`: rzecz znika, gdy świat ma flagę (runy topnieją po zagadce) — bez kolizji i bez akcji
     for (const e of pokoj.elementy.values()) { const f = (e.def as Obiekt).znikaPo; if (f) e.grupa.visible = !flagi.ma(f); }
@@ -413,6 +422,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     const v = wolny ? krokRuchu(gracz, dt, { przod, bok, bieg: klawisze.has('ShiftLeft') || klawisze.has('ShiftRight') }, kam.yaw, kolizje, m.wymiary.x / 2, m.wymiary.z / 2) : 0;
 
     const szept = skarbiec.krok(gracz.grupa.position, czas);
+    ostatniSzept = szept;
     const blisko = wolny ? najblizszy(gracz.grupa.position, pokoj.elementy.values(), skarbiec.zebrane) : null;
     // kliknięta rzecz działa, gdy jest w zasięgu — nawet jeśli coś innego stoi bliżej (postument tuż przy drzwiach)
     if (oczekujaca && wolny && (blisko === oczekujaca || (interaktywny(oczekujaca, skarbiec.zebrane) && odlegloscDoBryly(gracz.grupa.position, oczekujaca.aabb) <= ZASIEG))) { dzialaj(oczekujaca); oczekujaca = null; zatrzymaj(gracz); }
@@ -421,6 +431,16 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     ustawWidok(dt);
     pokoj.aktualizuj(czas, kamera);
     renderer.render(scena, kamera);
+    // 💭 dymek Towarzysza nad głową postaci
+    const mysl = agent?.dymek() ?? null;
+    const dymekEl = $('dymek');
+    dymekEl.hidden = !mysl;
+    if (mysl) {
+      const p = gracz.grupa.position.clone().setY(2.05).project(kamera);
+      dymekEl.textContent = mysl;
+      dymekEl.style.left = `${((p.x + 1) / 2) * innerWidth}px`;
+      dymekEl.style.top = `${((1 - p.y) / 2) * innerHeight}px`;
+    }
 
     // HUD
     const zebrane = skarbiec.zebrane.size;
@@ -445,6 +465,27 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       film: filmy.otwarty(), spotify: spotify.stan(),
     });
   };
+  // 🤖 tryb oglądania: świat agenta nad tą sceną + panel, dziennik i pętla z modelem
+  if (AGENT) {
+    const stan = czytajBieg() ?? nowyBieg({ swiat: m.swiat, pokoj: m.id });
+    const swiatAgenta = utworzSwiatGry({
+      m, elementy: pokoj.elementy, zebrane: skarbiec.zebrane, flagi, polozenie: (id) => pokretla.polozenie(id), zniczeStan: () => znicze.stan(),
+      karta, okno, filmOtwarty: () => filmy.otwarty(), pozycja: () => ({ x: gracz.grupa.position.x, z: gracz.grupa.position.z }),
+      szept: () => ostatniSzept, komunikat: () => ({ nr: komunikatNr, tekst: ostatniKomunikat }), prowadz, uzyj: podejdz,
+      dzialania: () => dzialan, wRuchu: () => !!gracz.cel, czeka: () => !!oczekujaca, stoj: () => { oczekujaca = null; zatrzymaj(gracz); },
+    }, stan.pamiec);
+    document.body.classList.add('tryb-towarzysza');
+    (window as unknown as { __agent: unknown }).__agent = { swiat: swiatAgenta, gracz: () => ({ x: gracz.grupa.position.x, z: gracz.grupa.position.z, cel: !!gracz.cel, trasa: gracz.trasa.length, czeka: oczekujaca?.id ?? null, zajete: zajete() }) };   // 🧪 testy trybu oglądania
+    agent = uruchomOgladanie({
+      el: $('towarzysz'), stan, swiat: swiatAgenta, pokoj: m.id, nazwaPokoju: m.nazwa,
+      wyjdz: () => { location.href = adresGry({}); },
+      odNowa: () => {
+        for (const k of Object.keys(localStorage)) if (/^swiaty-katedry:[a-z]+:towarzysz\./.test(k)) localStorage.removeItem(k);
+        zapomnijBieg();
+        location.href = adresGry({ swiat: stan.start.swiat, pokoj: stan.start.pokoj, towarzysz: '1' });
+      },
+    });
+  }
   renderer.setAnimationLoop(() => klatka());
   filmy.sprawdz();   // scena na wejście (albo na flagę zdobytą wcześniej, a jeszcze nieobejrzaną)
   // ?test: testy (i ukryty panel przeglądarki, w którym pętla animacji stoi) kręcą grą klatka po klatce
