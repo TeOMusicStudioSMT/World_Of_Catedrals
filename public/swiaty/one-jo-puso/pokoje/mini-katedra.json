@@ -1,0 +1,264 @@
+{
+  "format": "pokoj-1",
+  "id": "mini-katedra",
+  "swiat": "one-jo-puso",
+  "nazwa": "Mini Katedra",
+  "wersja": 2,
+  "wymiary": {
+    "x": 10,
+    "z": 10,
+    "wys": 5
+  },
+  "wyglad": {
+    "podloga": "#e4dccd",
+    "sciany": "#b7a88f",
+    "sufit": "#2a2218",
+    "tlo": "#05060a",
+    "mgla": 0.01
+  },
+  "start": {
+    "x": -3.6,
+    "z": 2.2,
+    "obrot": 0
+  },
+  "swiatla": [
+    {
+      "id": "blask",
+      "rodzaj": "polkula",
+      "kolor": "#ffe9c4",
+      "moc": 0.8,
+      "poz": null,
+      "zasieg": null
+    },
+    {
+      "id": "nad-oltarzem",
+      "rodzaj": "punkt",
+      "kolor": "#ffd98a",
+      "moc": 3.2,
+      "poz": [
+        0,
+        3.6,
+        -1.6
+      ],
+      "zasieg": 7
+    },
+    {
+      "id": "latarnia-zach",
+      "rodzaj": "punkt",
+      "kolor": "#ffc27a",
+      "moc": 2.4,
+      "poz": [
+        -4.92,
+        2.6,
+        -2.6
+      ],
+      "zasieg": 7,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-wsch",
+      "rodzaj": "punkt",
+      "kolor": "#ffc27a",
+      "moc": 2.4,
+      "poz": [
+        4.92,
+        2.6,
+        -2.6
+      ],
+      "zasieg": 7,
+      "latarnia": true
+    },
+    {
+      "id": "latarnia-wsch-2",
+      "rodzaj": "punkt",
+      "kolor": "#ffc27a",
+      "moc": 2.4,
+      "poz": [
+        4.92,
+        2.6,
+        2.4
+      ],
+      "zasieg": 7,
+      "latarnia": true
+    }
+  ],
+  "obiekty": [
+    {
+      "id": "oltarz-slowa",
+      "nazwa": "Ołtarz Słowa",
+      "bryla": "skladnica:bryly/okragly-podest/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        0,
+        0,
+        -1.6
+      ],
+      "obrot": 0,
+      "wysokosc": 0.6,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "stworz_ze_slowa",
+        "miejsce": [
+          0,
+          0.6,
+          -1.6
+        ],
+        "wysokosc": 1.1,
+        "po": "Ołtarz zapamięta je do świtu (przeładowania strony)."
+      }
+    },
+    {
+      "id": "kolumna-zach",
+      "nazwa": "",
+      "bryla": "skladnica:bryly/kolumna-z-kula/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -2.6,
+        0,
+        -3.4
+      ],
+      "obrot": 0,
+      "wysokosc": 3.2,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "kolumna-wsch",
+      "nazwa": "",
+      "bryla": "skladnica:bryly/kolumna-z-kula/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        2.6,
+        0,
+        -3.4
+      ],
+      "obrot": 0,
+      "wysokosc": 3.2,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "tablica-slow",
+      "nazwa": "Tablica Słów",
+      "bryla": null,
+      "ksztalt": "tablica",
+      "kolor": "#3a2a1a",
+      "poz": [
+        0,
+        1.2,
+        -4.9
+      ],
+      "obrot": 0,
+      "wysokosc": 1.4,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Ołtarz Słowa",
+        "tekst": "Tu zaczyna się Mini Katedra.\nPodejdź do ołtarza i wypowiedz słowo:\nklucz, kielich, dzwon, latarnia albo tron.\nOłtarz nada mu kształt.",
+        "obraz": null
+      }
+    },
+    {
+      "id": "witraz-zach",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "witraz",
+      "kolor": "#ffcf7a",
+      "poz": [
+        -4.95,
+        1.2,
+        -0.4
+      ],
+      "obrot": 90,
+      "wysokosc": 2.4,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "witraz-wsch",
+      "nazwa": "",
+      "bryla": null,
+      "ksztalt": "witraz",
+      "kolor": "#ffcf7a",
+      "poz": [
+        4.95,
+        1.2,
+        -0.4
+      ],
+      "obrot": -90,
+      "wysokosc": 2.4,
+      "kolizja": false,
+      "akcja": null
+    },
+    {
+      "id": "krysztal-zach",
+      "nazwa": "",
+      "bryla": "skladnica:bryly/postument-z-krysztalem/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -1.6,
+        0,
+        -3.9
+      ],
+      "obrot": 0,
+      "wysokosc": 1.1,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "krysztal-wsch",
+      "nazwa": "",
+      "bryla": "skladnica:bryly/postument-z-krysztalem/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        1.6,
+        0,
+        -3.9
+      ],
+      "obrot": 0,
+      "wysokosc": 1.1,
+      "kolizja": true,
+      "akcja": null
+    },
+    {
+      "id": "drzwi-sali",
+      "nazwa": "Drzwi do Sali Portalu",
+      "bryla": "skladnica:bryly/drzwi-alchemiczne/model.glb",
+      "ksztalt": null,
+      "kolor": null,
+      "poz": [
+        -4.88,
+        0,
+        2.2
+      ],
+      "obrot": 90,
+      "wysokosc": 2.5,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "przejscie",
+        "pokoj": "sala-portalu",
+        "swiat": null
+      }
+    }
+  ],
+  "skarby": [],
+  "muzyka": {
+    "plik": "muzyka:Spotify_Releases/0.00G Christmas/04_Golden Pause at Midnight/original.mp3",
+    "glosnosc": 0.4
+  },
+  "autor_zmiany": "klaudiusz",
+  "motyw": {
+    "podloga": "marmur",
+    "sciany": "kamien",
+    "cokol": null,
+    "cokolWys": 0,
+    "belki": true,
+    "cienie": true,
+    "ekspozycja": 1.25
+  }
+}

@@ -3,12 +3,13 @@
  * Odpowiedź porównywana `naOdpowiedz` (bez wielkich liter i polskich znaków) z listą z manifestu.
  * Esc zamyka, Enter sprawdza. Gdy karta jest otwarta, gra stoi (main.ts pyta `otwarta()`).
  */
-import { naOdpowiedz, type Akcja } from './manifest.ts';
+import { naOdpowiedz, type Akcja, type CelBramy } from './manifest.ts';
 
 type Wskazowka = Extract<Akcja, { rodzaj: 'wskazowka' }>;
 type Zagadka = Extract<Akcja, { rodzaj: 'zagadka' }>;
 type Kurs = Extract<Akcja, { rodzaj: 'kurs' }>;
 type Receptura = Extract<Akcja, { rodzaj: 'receptura' }>;
+type Brama = Extract<Akcja, { rodzaj: 'brama' }>;
 export interface WynikWarzenia { dobrze: boolean; trafione: number }
 export interface WynikKursu { dobrze: boolean; trafione: number }
 
@@ -21,8 +22,14 @@ export interface Karta {
   kurs(id: string, a: Kurs, ustawiony: boolean, poUstawieniu: () => void): void;
   /** ⚗️ kociołek: klik składnika = wrzuć, „Warz” sprawdza całą kolejność, „Wylej” zaczyna od nowa. */
   receptura(id: string, a: Receptura, uwarzona: boolean, poUwarzeniu: () => void): void;
+  /** 🌀 Brama Wymiarów: przycisk na cel; zalążek pokazuje swój tekst na karcie, resztą zajmuje się `wybierz`. */
+  brama(id: string, a: Brama, paszport: string, wybierz: (c: CelBramy) => void, zapomnij: () => void): void;
+  /** ✨ Ołtarz Słowa: pole na słowo, „Stwórz”; `stworz` zwraca komunikat (dobry albo z powodem odmowy). */
+  slowo(id: string, slowa: Promise<string[] | null>, stworz: (s: string) => Promise<{ ok: boolean; komunikat: string }>): void;
   zamknij(): void;
   otwarta(): string | null;
+  /** Dla testów: wybierz cel bramy o numerze `i` w otwartej karcie bramy. */
+  wybierzCel(i: number): string | null;
   /** Dla testów: ustaw tarcze (opcjonalnie) i wyznacz kurs w otwartej karcie kursu. */
   wyznaczKurs(ustawienia?: number[]): WynikKursu | null;
   /** Dla testów: wrzuć składniki (numery, opcjonalnie od nowa) i warz w otwartej karcie kociołka. */
@@ -36,6 +43,7 @@ export function utworzKarte(el: HTMLElement): Karta {
   let sprawdz: ((t: string) => boolean) | null = null;
   let wyznacz: ((u?: number[]) => WynikKursu) | null = null;
   let warzenie: ((s?: number[]) => WynikWarzenia) | null = null;
+  let wyborCelu: ((i: number) => string) | null = null;
   const polozenia = new Map<string, number[]>();
   const nowy = <K extends keyof HTMLElementTagNameMap>(tag: K, klasa?: string, tekst?: string) => {
     const e = document.createElement(tag);
@@ -50,7 +58,7 @@ export function utworzKarte(el: HTMLElement): Karta {
     return b;
   };
   const otworz = (id: string) => { biezaca = id; el.innerHTML = ''; el.hidden = false; el.classList.remove('plansza'); };
-  const zamknij = () => { biezaca = null; sprawdz = null; wyznacz = null; el.hidden = true; el.innerHTML = ''; };
+  const zamknij = () => { biezaca = null; sprawdz = null; wyznacz = null; wyborCelu = null; el.hidden = true; el.innerHTML = ''; };
 
   addEventListener('keydown', (e) => {
     if (!biezaca) return;
@@ -188,8 +196,64 @@ export function utworzKarte(el: HTMLElement): Karta {
       if (uwarzona) pokazUwarzona();
     },
 
+    brama(id, a, paszport, wybierz, zapomnij) {
+      otworz(id);
+      el.append(nowy('b', undefined, `🌀 ${a.tytul || 'Brama Wymiarów'}`), nowy('p', 'podp', paszport));
+      const wynik = nowy('p', 'wynik');
+      const cele = nowy('div', 'cele');
+      wyborCelu = (i) => {
+        const c = a.cele[i];
+        if (!c) return 'brak';
+        if ('zalazek' in c) { wynik.className = 'wynik dobrze'; wynik.textContent = c.zalazek; return 'zalazek'; }
+        wybierz(c);
+        return 'apka' in c ? 'apka' : 'pokoj';
+      };
+      a.cele.forEach((c, i) => {
+        const b = przycisk(c.nazwa, () => wyborCelu?.(i), 'cel');
+        if (c.opis) b.append(nowy('small', undefined, c.opis));
+        cele.append(b);
+      });
+      const zapomnijPrzycisk = przycisk('🗑️ Zapomnij paszport', () => {
+        if (!confirm('Zapomnieć wpisy Paszportu Gracza z tej gry? Odkrycia świata zostają.')) return;
+        zapomnij(); zamknij();
+      }, 'drugi');
+      el.append(cele, wynik, przycisk('Zamknij (Esc)', zamknij, 'drugi'), zapomnijPrzycisk);
+    },
+
+    slowo(id, slowa, stworz) {
+      otworz(id);
+      el.append(nowy('b', undefined, '✨ Ołtarz Słowa'), nowy('p', undefined, 'Wypowiedz słowo, a ołtarz nada mu kształt.'));
+      const znane = nowy('p', 'podp', 'Ołtarz nasłuchuje…');
+      slowa.then((l) => { if (biezaca === id) znane.textContent = l?.length ? `Ołtarz zna słowa: ${l.join(', ')}.` : 'Ołtarz milczy: most nie podał słów.'; });
+      const formularz = nowy('form', 'odpowiedz');
+      const pole = nowy('input');
+      pole.placeholder = 'słowo, np. kielich';
+      pole.maxLength = 32;
+      const guzik = nowy('button', undefined, '✨ Stwórz');
+      guzik.type = 'submit';
+      formularz.append(pole, guzik);
+      const wynik = nowy('p', 'wynik');
+      sprawdz = (t) => {
+        if (!t.trim()) return false;
+        guzik.disabled = true;
+        wynik.className = 'wynik';
+        wynik.textContent = '…';
+        stworz(t).then((w) => {
+          guzik.disabled = false;
+          wynik.className = w.ok ? 'wynik dobrze' : 'wynik zle';
+          wynik.textContent = w.komunikat;
+          pole.select();
+        });
+        return true;
+      };
+      formularz.addEventListener('submit', (e) => { e.preventDefault(); sprawdz?.(pole.value); });
+      el.append(znane, formularz, wynik, przycisk('Zamknij (Esc)', zamknij, 'drugi'));
+      setTimeout(() => pole.focus(), 0);
+    },
+
     zamknij,
     otwarta: () => biezaca,
+    wybierzCel: (i) => (wyborCelu ? wyborCelu(i) : null),
     warz: (u) => (warzenie ? warzenie(u) : null),
     wyznaczKurs: (u) => (wyznacz ? wyznacz(u) : null),
     odpowiedz: (t) => (sprawdz ? sprawdz(t) : null),

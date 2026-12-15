@@ -14,6 +14,8 @@ import { adresDanych, adresMuzyki } from './silnik/adresy.ts';
 import { utworzFlagi, zacznijOdNowa } from './silnik/flagi.ts';
 import { utworzPokretla } from './silnik/pokretla.ts';
 import { utworzZnicze } from './silnik/znicze.ts';
+import { utworzOltarzSlowa } from './silnik/oltarzSlowa.ts';
+import { czytajPaszport, odwiedz, ukoncz, zapomnijPaszport } from './silnik/paszport.ts';
 import { utworzWiazki } from './silnik/wiazki.ts';
 import { utworzKarte } from './silnik/karta.ts';
 
@@ -125,6 +127,8 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const pokretla = utworzPokretla(m.swiat, m.id, pokoj.elementy, flagi, PROBA === null);
   const wiazki = utworzWiazki(scena, m.wiazki ?? [], flagi);
   const znicze = utworzZnicze(pokoj.elementy, flagi);
+  const oltarz = utworzOltarzSlowa(scena);
+  if (PROBA === null) odwiedz(m.swiat, m.id);   // 🛂 Paszport Gracza: pokój odwiedzony
   const karta = utworzKarte($('karta'));
   const zagadkowy = m.obiekty.some((o) => o.akcja?.wymaga || o.akcja?.daje) || m.skarby.some((s) => s.daje);
   $('odnowa').hidden = !zagadkowy && !flagi.lista().length;
@@ -179,13 +183,35 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       const p = pokretla.obroc(el.id);
       komunikat(p === a.dobra && a.po ? a.po : `🔁 ${el.def.nazwa || el.id} patrzy teraz: ${a.pozycje[p]}`, 4000);
     }
-    else {
-      const q = new URLSearchParams(location.search);
-      q.set('swiat', a.swiat ?? m.swiat);
-      q.set('pokoj', a.pokoj);
-      location.search = q.toString();
+    else if (a.rodzaj === 'stworz_ze_slowa') {
+      if (PROBA !== null) { komunikat('Ołtarz Słowa śpi w próbie Stada.'); return; }
+      karta.slowo(el.id, oltarz.slowa(), async (slowo) => {
+        const w = await oltarz.stworz(slowo, a.miejsce, a.wysokosc);
+        return w.ok && a.po ? { ...w, komunikat: `${w.komunikat} ${a.po}` } : w;
+      });
     }
+    else if (a.rodzaj === 'brama') {
+      // 🛂 otwarta brama = wpis ukończenia (raz; próba Stada niczego nie zapisuje)
+      const nowe = PROBA === null && !!a.ukonczenie && ukoncz(a.ukonczenie, m.swiat, m.id);
+      if (nowe) komunikat('🛂 Paszport Gracza: wpisano ukończenie.', 5000);
+      const p = czytajPaszport();
+      const wpisy = Object.values(p.ukonczone).filter((u) => u?.gra === 'swiaty-katedry');
+      const opis = a.ukonczenie && p.ukonczone[a.ukonczenie]
+        ? `🛂 Paszport: ukończone ${new Date(p.ukonczone[a.ukonczenie].data).toLocaleDateString('pl-PL')} · odwiedzone pokoje: ${(p.odwiedzone[`swiaty-katedry/${m.swiat}`] ?? []).length}`
+        : `🛂 Paszport: wpisów ${wpisy.length}`;
+      karta.brama(el.id, a, opis, (c) => {
+        if ('pokoj' in c) przejdz(c.swiat ?? m.swiat, c.pokoj);
+        else if ('apka' in c) location.href = new URL(`../${c.apka}/`, location.href).href;   // ta sama gałąź /apki/ mostu
+      }, zapomnijPaszport);
+    }
+    else przejdz(a.swiat ?? m.swiat, a.pokoj);
   };
+  function przejdz(swiatCelu: string, pokojCelu: string) {
+    const q = new URLSearchParams(location.search);
+    q.set('swiat', swiatCelu);
+    q.set('pokoj', pokojCelu);
+    location.search = q.toString();
+  }
 
   // ── wejście ──
   const klawisze = new Set<string>();
@@ -286,6 +312,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     pokretla.krok(dt);
     wiazki.krok(dt);
     znicze.krok(dt, czas);
+    oltarz.krok(dt, czas);
     // 🧭 wyznaczony kurs: astrolabium powoli się obraca (pierścienie „ruszyły”)
     for (const e of pokoj.elementy.values()) { const a = (e.def as Obiekt).akcja; if (a?.rodzaj === 'kurs' && a.daje && flagi.ma(a.daje)) e.grupa.rotation.y += dt * 0.5; }
     // ⚗️ uwarzony eliksir: nad kociołkiem pulsuje zielony blask
@@ -343,6 +370,10 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     window.__gra.kurs = (u?: number[]) => karta.wyznaczKurs(u);
     window.__gra.warz = (u?: number[]) => karta.warz(u);
     window.__gra.znicze = () => znicze.stan();
+    window.__gra.brama = (i: number) => karta.wybierzCel(i);
+    window.__gra.stworz = (slowo: string) => { const a = [...pokoj.elementy.values()].map((e) => (e.def as Obiekt).akcja).find((x) => x?.rodzaj === 'stworz_ze_slowa'); return a?.rodzaj === 'stworz_ze_slowa' ? oltarz.stworz(slowo, a.miejsce, a.wysokosc) : Promise.resolve(null); };
+    window.__gra.slowo = () => oltarz.obecne();
+    window.__gra.paszport = () => czytajPaszport();
     window.__gra.wiazki = () => wiazki.swieca();
     window.__gra.idzNa = (x: number, z: number) => { oczekujaca = null; gracz.cel = new THREE.Vector3(x, 0, z); };
   }

@@ -40,20 +40,28 @@
  * 🕯️ Sala Portalu (pokój 7): akcja `znicz` {grupa, kolejnosc 1–8} = kula zapalana w kolejności. Następny numer zapala,
  * zły gasi całą grupę; flagę daje tylko ostatni (pozostałe nie mają `daje`), numery w grupie 1..n bez dziur.
  * Materiał `marmur` = szachownica z jasnego marmuru (kolor z `wyglad`) i złota.
+ *
+ * 🌀 Brama Wymiarów: akcja `brama` {tytul, cele 2–6, ukonczenie?} = karta z wyborem dalszej drogi. Cel ma DOKŁADNIE jedno:
+ * `pokoj` (+ `swiat`) jak przejście, `apka` = id gry pod tym samym mostem (`/apki/<id>/`, żadnych dowolnych adresów),
+ * `zalazek` = tekst „tu dopiero się zacznie”. Brama nie daje flag; `ukonczenie` zapisuje wpis w Paszporcie Gracza.
+ *
+ * ✨ Ołtarz Słowa (Mini Katedra): akcja `stworz_ze_slowa` {miejsce [x,y,z] w pokoju, wysokosc 0,2–3 (0,9), po} = karta z polem
+ * na słowo; most robi z przepisu Sculty bryłę GLB (`POST /api/swiaty-katedry/slowo`), a ona materializuje się w `miejsce`.
+ * Nic nie daje (bryła żyje do przeładowania); słowa zna tylko most — manifest ich nie wymienia.
  */
 
 export const FORMAT = 'pokoj-1';
 export const LIMITY = {
   bokMin: 2, bokMax: 60, wysMin: 2, wysMax: 30,
   swiatel: 12, obiektow: 60, skarbow: 20, mocMax: 20, zasiegMax: 100,
-  nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000, pozycjiMax: 8, tarczMax: 4, wiazek: 12, skladnikowMax: 8, kolejnoscMax: 6, zniczyMax: 8,
+  nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000, pozycjiMax: 8, tarczMax: 4, wiazek: 12, skladnikowMax: 8, kolejnoscMax: 6, zniczyMax: 8, celowBramyMin: 2, celowBramyMax: 6,
   wymaga: 6, odpowiedzi: 5, odpowiedz: 60,
   ekspozycjaMin: 0.3, ekspozycjaMax: 3,
 } as const;
 export const KSZTALTY = ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'kolumna', 'kula', 'plyta', 'tablica', 'witraz', 'runy', 'pulpit', 'swiecznik'] as const;
 export const MATERIALY = ['gladka', 'deski', 'kamien', 'tynk', 'marmur'] as const;
 export const RODZAJE_SWIATLA = ['otoczenie', 'polkula', 'punkt', 'kierunkowe'] as const;
-export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka', 'pokretlo', 'kurs', 'receptura', 'znicz'] as const;
+export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka', 'pokretlo', 'kurs', 'receptura', 'znicz', 'brama', 'stworz_ze_slowa'] as const;
 
 export type Ksztalt = (typeof KSZTALTY)[number];
 export type RodzajSwiatla = (typeof RODZAJE_SWIATLA)[number];
@@ -79,7 +87,13 @@ export type Akcja = Warunki & (
   | { rodzaj: 'receptura'; skladniki: string[]; kolejnosc: number[]; po: string }
   /** 🕯️ kula zapalana w kolejności grupy: zły numer gasi całą grupę, ostatni daje flagę */
   | { rodzaj: 'znicz'; grupa: string; kolejnosc: number; po: string }
+  /** 🌀 karta z celami: pokój, inna apka pod mostem albo zalążek; `ukonczenie` = wpis w Paszporcie Gracza przy otwarciu */
+  | { rodzaj: 'brama'; tytul: string; cele: CelBramy[]; ukonczenie?: string }
+  /** ✨ Ołtarz Słowa: gracz wpisuje słowo, most (Sculta) oddaje bryłę, która rośnie w `miejsce` (współrzędne pokoju) do `wysokosc` */
+  | { rodzaj: 'stworz_ze_slowa'; miejsce: Wektor3; wysokosc: number; po: string }
 );
+/** Cel bramy: dokładnie jedno z pokoj (+ swiat), apka (`/apki/<id>/` pod tym samym mostem), zalazek (tekst). */
+export type CelBramy = { nazwa: string; opis: string } & ({ pokoj: string; swiat: string | null } | { apka: string } | { zalazek: string });
 export interface Tarcza { nazwa: string; pozycje: string[]; dobra: number }
 /** 🔆 Odcinek wiązki światła: świeci, gdy gracz ma wszystkie flagi `wymaga`. */
 export interface Wiazka { id: string; od: Wektor3; do: Wektor3; kolor: string; wymaga?: string[] }
@@ -134,8 +148,11 @@ const POLA = {
     kurs: ['rodzaj', 'tarcze', 'po', 'wymaga', 'zamkniete', 'daje'],
     receptura: ['rodzaj', 'skladniki', 'kolejnosc', 'po', 'wymaga', 'zamkniete', 'daje'],
     znicz: ['rodzaj', 'grupa', 'kolejnosc', 'po', 'wymaga', 'zamkniete', 'daje'],
+    brama: ['rodzaj', 'tytul', 'cele', 'ukonczenie', 'wymaga', 'zamkniete'],
+    stworz_ze_slowa: ['rodzaj', 'miejsce', 'wysokosc', 'po', 'wymaga', 'zamkniete'],
   },
   tarcza: ['nazwa', 'pozycje', 'dobra'],
+  cel: ['nazwa', 'opis', 'pokoj', 'swiat', 'apka', 'zalazek'],
   wiazka: ['id', 'od', 'do', 'kolor', 'wymaga'],
 } as const;
 
@@ -374,6 +391,36 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
       if (!Number.isInteger(v.kolejnosc) || (v.kolejnosc as number) < 1 || (v.kolejnosc as number) > LIMITY.zniczyMax) blad(`${g}.kolejnosc`, `numer od 1 do ${LIMITY.zniczyMax}`);
       else kolejnosc = v.kolejnosc as number;
       return { rodzaj, grupa, kolejnosc, po: tekst(v.po, `${g}.po`, LIMITY.tekst, ''), ...wspolne() };
+    }
+    if (rodzaj === 'brama') {
+      pola(v, POLA.akcja.brama, g);
+      const lista: unknown[] = Array.isArray(v.cele) ? v.cele : [];
+      if (!Array.isArray(v.cele) || lista.length < LIMITY.celowBramyMin || lista.length > LIMITY.celowBramyMax) blad(`${g}.cele`, `lista ${LIMITY.celowBramyMin}–${LIMITY.celowBramyMax} celów {nazwa, opis, pokoj|apka|zalazek}`);
+      const cele: CelBramy[] = [];
+      lista.slice(0, LIMITY.celowBramyMax).forEach((c: unknown, i: number) => {
+        const gc = `${g}.cele[${i}]`;
+        if (!jestObiektem(c)) { blad(gc, 'ma być obiektem {nazwa, opis, pokoj|apka|zalazek}'); return; }
+        pola(c, POLA.cel, gc);
+        const nazwa = tekst(c.nazwa, `${gc}.nazwa`, LIMITY.nazwa);
+        if (!nazwa) blad(`${gc}.nazwa`, 'cel bramy musi mieć nazwę');
+        const opis = tekst(c.opis, `${gc}.opis`, LIMITY.tekst, '');
+        const rodzaje = ['pokoj', 'apka', 'zalazek'].filter((k) => c[k] !== undefined && c[k] !== null);
+        if (rodzaje.length !== 1) { blad(gc, 'cel ma dokładnie jedno z: pokoj (+ swiat), apka, zalazek'); return; }
+        if (c.swiat !== undefined && c.swiat !== null && rodzaje[0] !== 'pokoj') blad(`${gc}.swiat`, 'swiat tylko przy pokoj');
+        if (rodzaje[0] === 'pokoj') cele.push({ nazwa, opis, pokoj: id(c.pokoj, `${gc}.pokoj`), swiat: c.swiat === undefined || c.swiat === null ? null : id(c.swiat, `${gc}.swiat`) });
+        else if (rodzaje[0] === 'apka') cele.push({ nazwa, opis, apka: id(c.apka, `${gc}.apka`) });
+        else {
+          const z = tekst(c.zalazek, `${gc}.zalazek`, LIMITY.tekst);
+          if (!z) blad(`${gc}.zalazek`, 'zalążek musi mieć tekst');
+          cele.push({ nazwa, opis, zalazek: z });
+        }
+      });
+      const w = warunki(v, g);
+      return { rodzaj, tytul: tekst(v.tytul, `${g}.tytul`, LIMITY.nazwa, ''), cele, ...(v.ukonczenie === undefined || v.ukonczenie === null ? {} : { ukonczenie: id(v.ukonczenie, `${g}.ukonczenie`) }), ...w };
+    }
+    if (rodzaj === 'stworz_ze_slowa') {
+      pola(v, POLA.akcja.stworz_ze_slowa, g);
+      return { rodzaj, miejsce: pozycja(v.miejsce, `${g}.miejsce`), wysokosc: liczba(v.wysokosc, `${g}.wysokosc`, 0.2, 3, 0.9), po: tekst(v.po, `${g}.po`, LIMITY.tekst, ''), ...warunki(v, g) };
     }
     blad(`${g}.rodzaj`, `jeden z: ${RODZAJE_AKCJI.join(', ')}`);
     return null;

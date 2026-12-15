@@ -115,7 +115,7 @@ function wczytajBryle(bryla: string): Promise<THREE.Group> {
 }
 
 /** Sprowadza model do wysokości `h`: podstawa na y = 0, środek w x/z na 0. */
-function doWysokosci(model: THREE.Object3D, h: number): THREE.Object3D {
+export function doWysokosci(model: THREE.Object3D, h: number): THREE.Object3D {
   const box = new THREE.Box3().setFromObject(model);
   const size = box.getSize(new THREE.Vector3());
   const s = size.y > 1e-6 ? h / size.y : 1;

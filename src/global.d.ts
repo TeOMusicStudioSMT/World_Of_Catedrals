@@ -32,6 +32,10 @@ declare global {
       wiazki?: () => string[];
       warz?: (skladniki?: number[]) => { dobrze: boolean; trafione: number } | null;
       znicze?: () => Record<string, number>;
+      brama?: (i: number) => string | null;
+      paszport?: () => unknown;
+      stworz?: (slowo: string) => Promise<unknown>;
+      slowo?: () => string | null;
       /** Tylko z ?test: podejdź do rzeczy jak po kliknięciu (akcja w zasięgu) / zamknij kartę. */
       podejdz?: (id: string) => boolean;
       zamknijKarte?: () => void;

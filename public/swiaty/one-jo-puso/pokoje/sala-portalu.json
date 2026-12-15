@@ -3,7 +3,7 @@
   "id": "sala-portalu",
   "swiat": "one-jo-puso",
   "nazwa": "Sala Portalu",
-  "wersja": 2,
+  "wersja": 4,
   "wymiary": {
     "x": 14,
     "z": 13,
@@ -111,7 +111,7 @@
   "obiekty": [
     {
       "id": "portal",
-      "nazwa": "Portal 0.00G",
+      "nazwa": "Brama Wymiarów",
       "bryla": "skladnica:bryly/portal-gwiezdny/model.glb",
       "ksztalt": null,
       "kolor": null,
@@ -124,9 +124,33 @@
       "wysokosc": 4.4,
       "kolizja": true,
       "akcja": {
-        "rodzaj": "przejscie",
-        "pokoj": "karczma",
-        "swiat": null,
+        "rodzaj": "brama",
+        "tytul": "Brama Wymiarów",
+        "cele": [
+          {
+            "nazwa": "🏠 Powrót do Karczmy",
+            "opis": "Zagraj jeszcze raz od pierwszego pokoju.",
+            "pokoj": "karczma",
+            "swiat": null
+          },
+          {
+            "nazwa": "⛵ Wypłyń na Ocean",
+            "opis": "One Jo-Puso — żaglowiec Latarni na otwartym morzu.",
+            "apka": "one-jo-puso"
+          },
+          {
+            "nazwa": "🏝️ Zejdź na Wyspy",
+            "opis": "Teterhia — Wieczna Saga.",
+            "apka": "teterhia-wieczna-saga"
+          },
+          {
+            "nazwa": "✨ Mini Katedra",
+            "opis": "Nowe pokoje: Ołtarz Słowa.",
+            "pokoj": "mini-katedra",
+            "swiat": null
+          }
+        ],
+        "ukonczenie": "prolog-katedry",
         "wymaga": [
           "kule-zapalone"
         ],
