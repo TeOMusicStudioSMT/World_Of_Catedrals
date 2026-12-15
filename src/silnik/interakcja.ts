@@ -2,6 +2,7 @@
  * 🤝 Co jest w zasięgu ręki: najbliższy obiekt z akcją albo odsłonięty, niezebrany skarb.
  * Odległość liczona do krawędzi prostokąta bryły (nie do jej środka), bo do lady podchodzi się z boku.
  */
+import { t } from '../jezyk.ts';
 import * as THREE from 'three';
 import type { ElementPokoju } from './pokoj.ts';
 import type { Obiekt } from './manifest.ts';
@@ -16,23 +17,23 @@ export function odlegloscDoBryly(p: THREE.Vector3, b: THREE.Box3): number {
 
 /** Co zrobi [E]. `flagi` = odkrycia gracza: zamknięte dostaje 🔒, rozwiązana zagadka staje się „Obejrzyj”. */
 export function czasownik(el: ElementPokoju, flagi?: { spelnia(w?: string[]): boolean; ma(f: string): boolean }): string {
-  if (el.rodzaj === 'skarb') return 'Zabierz';
+  if (el.rodzaj === 'skarb') return t('Zabierz', 'Take');
   const a = (el.def as Obiekt).akcja;
   if (!a) return '';
   if (flagi && !flagi.spelnia(a.wymaga)) return '🔒';
   switch (a.rodzaj) {
-    case 'dialog': return 'Porozmawiaj:';
-    case 'opis': return 'Obejrzyj:';
-    case 'wskazowka': return 'Przeczytaj:';
-    case 'zagadka': return flagi && a.daje && flagi.ma(a.daje) ? 'Obejrzyj:' : 'Rozwiąż:';
-    case 'pokretlo': return 'Obróć:';
-    case 'kurs': return flagi && a.daje && flagi.ma(a.daje) ? 'Obejrzyj:' : 'Wyznacz kurs:';
-    case 'receptura': return flagi && a.daje && flagi.ma(a.daje) ? 'Obejrzyj:' : 'Warz:';
-    case 'znicz': return 'Zapal:';
-    case 'brama': return 'Wejdź:';
-    case 'stworz_ze_slowa': return 'Wypowiedz słowo:';
-    case 'kreator': return 'Stwórz pokój:';
-    default: return 'Przejdź:';
+    case 'dialog': return t('Porozmawiaj:', 'Talk:');
+    case 'opis': return t('Obejrzyj:', 'Examine:');
+    case 'wskazowka': return t('Przeczytaj:', 'Read:');
+    case 'zagadka': return flagi && a.daje && flagi.ma(a.daje) ? t('Obejrzyj:', 'Examine:') : t('Rozwiąż:', 'Solve:');
+    case 'pokretlo': return t('Obróć:', 'Turn:');
+    case 'kurs': return flagi && a.daje && flagi.ma(a.daje) ? t('Obejrzyj:', 'Examine:') : t('Wyznacz kurs:', 'Plot course:');
+    case 'receptura': return flagi && a.daje && flagi.ma(a.daje) ? t('Obejrzyj:', 'Examine:') : t('Warz:', 'Brew:');
+    case 'znicz': return t('Zapal:', 'Light:');
+    case 'brama': return t('Wejdź:', 'Enter:');
+    case 'stworz_ze_slowa': return t('Wypowiedz słowo:', 'Speak a word:');
+    case 'kreator': return t('Stwórz pokój:', 'Create room:');
+    default: return t('Przejdź:', 'Go through:');
   }
 }
 

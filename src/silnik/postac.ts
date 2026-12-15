@@ -5,17 +5,18 @@
  * Aura: pierścień u stóp (Nasiono/Kiełek/Pień = coraz jaśniejszy) + iskry krążące wokół postaci, po jednej
  * na każdą otwartą umiejętność wybranej gałęzi, w jej kolorze.
  */
+import { t } from '../jezyk.ts';
 import * as THREE from 'three';
 import type { Skorka } from '../towarzysz/ustawienia.ts';
 import type { Aura } from '../towarzysz/drzewko.ts';
 
 interface WygladSkorki { nazwa: string; cialo: THREE.MeshStandardMaterialParameters; glowa?: THREE.MeshStandardMaterialParameters }
 export const WYGLAD_SKOREK: Record<Skorka, WygladSkorki> = {
-  pierwotna: { nazwa: '🌊 Pierwotna', cialo: { color: 0x3fb7a8, roughness: 0.6 } },
-  mosiadz: { nazwa: '🔔 Mosiądz', cialo: { color: 0xd2a764, roughness: 0.38, metalness: 0.45, emissive: 0x3a2408, emissiveIntensity: 0.4 } },   // bez mapy otoczenia pełny metal wychodzi brązowo-czarny
-  lod: { nazwa: '❄️ Lód', cialo: { color: 0xa9dcf2, roughness: 0.12, metalness: 0.1, emissive: 0x1d4a66, emissiveIntensity: 0.35 }, glowa: { color: 0xe6f6ff, roughness: 0.3 } },
-  obsydian: { nazwa: '🌑 Obsydian', cialo: { color: 0x1d1a24, roughness: 0.18, metalness: 0.35 } },
-  witraz: { nazwa: '🔮 Witraż', cialo: { color: 0x7a3fb7, roughness: 0.25, emissive: 0x3a1066, emissiveIntensity: 0.6 } },
+  pierwotna: { nazwa: t('🌊 Pierwotna', '🌊 Primal'), cialo: { color: 0x3fb7a8, roughness: 0.6 } },
+  mosiadz: { nazwa: t('🔔 Mosiądz', '🔔 Brass'), cialo: { color: 0xd2a764, roughness: 0.38, metalness: 0.45, emissive: 0x3a2408, emissiveIntensity: 0.4 } },   // bez mapy otoczenia pełny metal wychodzi brązowo-czarny
+  lod: { nazwa: t('❄️ Lód', '❄️ Ice'), cialo: { color: 0xa9dcf2, roughness: 0.12, metalness: 0.1, emissive: 0x1d4a66, emissiveIntensity: 0.35 }, glowa: { color: 0xe6f6ff, roughness: 0.3 } },
+  obsydian: { nazwa: t('🌑 Obsydian', '🌑 Obsidian'), cialo: { color: 0x1d1a24, roughness: 0.18, metalness: 0.35 } },
+  witraz: { nazwa: t('🔮 Witraż', '🔮 Stained Glass'), cialo: { color: 0x7a3fb7, roughness: 0.25, emissive: 0x3a1066, emissiveIntensity: 0.6 } },
 };
 
 /** Podmienia materiały ciała (i głowy) w grupie gracza z ruch.ts: [0] ciało, [1] głowa, [2] nos. */

@@ -1,0 +1,98 @@
+{
+  "nazwa": "Ship’s Hold",
+  "elementy": {
+    "stol-nawigatora": {
+      "nazwa": "Navigator’s table",
+      "akcja": {
+        "tytul": "Navigator’s map",
+        "tekst": "Someone circled the Lighthouse in December on the map and added:\n“The astrolabe will plot the course once you set three dials: direction, star and days of sailing.\nI hid my notes in the hold: by the barrels, under the deck grating and in the chest with the log.”"
+      }
+    },
+    "astrolabium": {
+      "nazwa": "Navigator’s astrolabe",
+      "akcja": {
+        "po": "The astrolabe rings move by themselves, the course needle stops at south-east. Somewhere behind the bulkhead the ship’s wheel creaks and gives way.",
+        "tarcze": [
+          {
+            "nazwa": "Compass rose",
+            "pozycje": [
+              "north",
+              "north-east",
+              "east",
+              "south-east",
+              "south",
+              "south-west",
+              "west",
+              "north-west"
+            ]
+          },
+          {
+            "nazwa": "Guiding star",
+            "pozycje": [
+              "Sun",
+              "Moon",
+              "Pole Star",
+              "Sirius",
+              "Venus"
+            ]
+          },
+          {
+            "nazwa": "Days of sailing",
+            "pozycje": [
+              "1 day",
+              "2 days",
+              "3 days",
+              "4 days",
+              "5 days",
+              "6 days",
+              "7 days"
+            ]
+          }
+        ]
+      }
+    },
+    "nawigator": {
+      "nazwa": "Navigator of the Rift",
+      "akcja": {
+        "tekst": "“The course to the Lighthouse in December is set on the astrolabe, not on the ship’s wheel. The wheel lets go only once the needle shows the way. I no longer remember the details — I wrote everything down and scattered it around the hold.”"
+      }
+    },
+    "beczka-z-napisem": {
+      "nazwa": "Barrel with a carved inscription",
+      "akcja": {
+        "tytul": "Inscription on the barrel lid",
+        "tekst": "Carved with a knife:\n“The Lighthouse in December stands where the sun rises in December — low, between east and south.”"
+      }
+    },
+    "krata-pokladowa": {
+      "nazwa": "Deck grating",
+      "akcja": {
+        "tytul": "Under the deck grating",
+        "tekst": "On the underside of the bars someone scratched:\n“On December nights trust neither the Sun nor the Moon. The guide is the one star that does not wander across the sky.”"
+      }
+    },
+    "skrzynia-z-dziennikiem": {
+      "nazwa": "Chest with the log",
+      "akcja": {
+        "tytul": "Ship’s log",
+        "tekst": "Last entry:\n“From the Storehouse to the Lighthouse we sailed seven days without wind. With the wind at our backs — three days fewer. In December the wind always blows at your back.”"
+      }
+    },
+    "drzwi-grodziowe": {
+      "nazwa": "Bulkhead door to the Lighthouse",
+      "akcja": {
+        "zamkniete": "The ship’s wheel does not budge. Someone locked it until the astrolabe on the navigator’s table plots the course."
+      }
+    },
+    "wlaz-komnaty": {
+      "nazwa": "Hatch to the Storehouse Chamber"
+    },
+    "zlota-moneta": {
+      "nazwa": "Gold coin with an anchor"
+    },
+    "mini-lampion": {
+      "nazwa": "Mini-TeOgochi Lampion",
+      "podpowiedz": "Between the crates by the east side, something glows softly."
+    }
+  }
+}

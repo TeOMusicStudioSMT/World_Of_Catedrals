@@ -3,6 +3,7 @@
  * Odpowiedź porównywana `naOdpowiedz` (bez wielkich liter i polskich znaków) z listą z manifestu.
  * Esc zamyka, Enter sprawdza. Gdy karta jest otwarta, gra stoi (main.ts pyta `otwarta()`).
  */
+import { t } from '../jezyk.ts';
 import type { Akcja, CelBramy } from './manifest.ts';
 import { dobreHaslo, opisHasla, ocenKurs, opisKursu, ocenWywar, opisWywaru, zawin } from './zasady.ts';
 
@@ -76,18 +77,18 @@ export function utworzKarte(el: HTMLElement): Karta {
         const img = nowy('img');
         img.src = adresObrazu;
         img.alt = `${a.tytul}. ${a.tekst}`;   // czytnik ekranu dostaje całą treść planszy
-        el.append(img, przycisk('Zamknij (Esc)', zamknij));
+        el.append(img, przycisk(t('Zamknij (Esc)', 'Close (Esc)'), zamknij));
         return;
       }
-      el.append(nowy('b', undefined, a.tytul || 'Wskazówka'));
+      el.append(nowy('b', undefined, a.tytul || t('Wskazówka', 'Clue')));
       if (adresObrazu) {
         const img = nowy('img');
         img.src = adresObrazu;
-        img.alt = a.tytul || 'wskazówka';
-        img.addEventListener('error', () => img.replaceWith(nowy('p', 'urwane', `Obraz się nie wczytał (${a.obraz}).`)));
+        img.alt = a.tytul || t('wskazówka', 'clue');
+        img.addEventListener('error', () => img.replaceWith(nowy('p', 'urwane', t(`Obraz się nie wczytał (${a.obraz}).`, `The image did not load (${a.obraz}).`))));
         el.append(img);
       }
-      el.append(nowy('p', undefined, a.tekst), przycisk('Zamknij (Esc)', zamknij));
+      el.append(nowy('p', undefined, a.tekst), przycisk(t('Zamknij (Esc)', 'Close (Esc)'), zamknij));
     },
 
     zagadka(id, a, rozwiazana, poRozwiazaniu) {
@@ -106,8 +107,8 @@ export function utworzKarte(el: HTMLElement): Karta {
       pole.type = 'text';
       pole.autocomplete = 'off';
       pole.maxLength = 60;
-      pole.placeholder = 'Twoja odpowiedź…';
-      formularz.append(pole, przycisk('Sprawdź', () => formularz.requestSubmit()));
+      pole.placeholder = t('Twoja odpowiedź…', 'Your answer…');
+      formularz.append(pole, przycisk(t('Sprawdź', 'Check'), () => formularz.requestSubmit()));
       let prob = 0;
       sprawdz = (t) => {
         if (dobreHaslo(a, t)) { poRozwiazaniu(); pokazRozwiazana(); return true; }
@@ -118,10 +119,10 @@ export function utworzKarte(el: HTMLElement): Karta {
         return false;
       };
       formularz.addEventListener('submit', (e) => { e.preventDefault(); sprawdz?.(pole.value); });
-      const podp = a.podpowiedz ? przycisk('💡 Podpowiedź', () => { podp!.replaceWith(nowy('p', 'podp', `💡 ${a.podpowiedz}`)); }, 'drugi') : null;
+      const podp = a.podpowiedz ? przycisk(t('💡 Podpowiedź', '💡 Hint'), () => { podp!.replaceWith(nowy('p', 'podp', `💡 ${a.podpowiedz}`)); }, 'drugi') : null;
       el.append(formularz, wynik);
       if (podp) el.append(podp);
-      el.append(przycisk('Zamknij (Esc)', zamknij, 'drugi'));
+      el.append(przycisk(t('Zamknij (Esc)', 'Close (Esc)'), zamknij, 'drugi'));
       if (rozwiazana) pokazRozwiazana();
       else setTimeout(() => pole.focus(), 0);
     },
@@ -131,7 +132,7 @@ export function utworzKarte(el: HTMLElement): Karta {
       const n = a.tarcze.length;
       const ust = polozenia.get(id) ?? a.tarcze.map(() => 0);
       polozenia.set(id, ust);
-      el.append(nowy('b', undefined, '🧭 Kurs nawigatora'), nowy('p', undefined, 'Ustaw tarcze astrolabium i wyznacz kurs.'));
+      el.append(nowy('b', undefined, t('🧭 Kurs nawigatora', '🧭 Navigator’s course')), nowy('p', undefined, t('Ustaw tarcze astrolabium i wyznacz kurs.', 'Set the astrolabe dials and plot the course.')));
       const tarcze = nowy('div', 'tarcze');
       const wartosci: HTMLElement[] = [];
       const ustaw = (i: number, p: number) => { const t = a.tarcze[i]; ust[i] = zawin(p, t.pozycje.length); wartosci[i].textContent = t.pozycje[ust[i]]; };
@@ -159,16 +160,16 @@ export function utworzKarte(el: HTMLElement): Karta {
         return o;
       };
       const przyciskKursu = przycisk('🧭 Wyznacz kurs', () => wyznacz?.());
-      el.append(tarcze, przyciskKursu, wynik, przycisk('Zamknij (Esc)', zamknij, 'drugi'));
+      el.append(tarcze, przyciskKursu, wynik, przycisk(t('Zamknij (Esc)', 'Close (Esc)'), zamknij, 'drugi'));
       if (ustawiony) pokazUstawiony();
     },
 
     receptura(id, a, uwarzona, poUwarzeniu) {
       otworz(id);
-      el.append(nowy('b', undefined, '⚗️ Kociołek alchemika'), nowy('p', undefined, `Wrzucaj składniki po kolei (${a.kolejnosc.length}) i warz.`));
+      el.append(nowy('b', undefined, t('⚗️ Kociołek alchemika', '⚗️ Alchemist’s cauldron')), nowy('p', undefined, t(`Wrzucaj składniki po kolei (${a.kolejnosc.length}) i warz.`, `Add the ingredients in order (${a.kolejnosc.length}) and brew.`)));
       const wkociole: number[] = [];
       const zawartosc = nowy('p', 'wartosc', '');
-      const pokaz = () => { zawartosc.textContent = wkociole.length ? `W kociołku: ${wkociole.map((k) => a.skladniki[k]).join(' → ')}` : 'Kociołek pusty.'; };
+      const pokaz = () => { zawartosc.textContent = wkociole.length ? `${t('W kociołku', 'In the cauldron')}: ${wkociole.map((k) => a.skladniki[k]).join(' → ')}` : t('Kociołek pusty.', 'The cauldron is empty.'); };
       const polka = nowy('div', 'tarcze');
       a.skladniki.forEach((nazwa, k) => polka.append(przycisk(nazwa, () => { if (wkociole.length < a.kolejnosc.length) { wkociole.push(k); pokaz(); } }, 'drugi')));
       const wynik = nowy('p', 'wynik');
@@ -188,16 +189,16 @@ export function utworzKarte(el: HTMLElement): Karta {
         if (!o.zaMalo) { wkociole.length = 0; pokaz(); }
         return { dobrze: false, trafione: o.trafione };
       };
-      const przyciskWarz = przycisk('⚗️ Warz', () => warzenie?.());
+      const przyciskWarz = przycisk(t('⚗️ Warz', '⚗️ Brew'), () => warzenie?.());
       const przyciskWylej = przycisk('🫗 Wylej', () => { wkociole.length = 0; pokaz(); wynik.textContent = ''; }, 'drugi');
       pokaz();
-      el.append(polka, zawartosc, przyciskWarz, przyciskWylej, wynik, przycisk('Zamknij (Esc)', zamknij, 'drugi'));
+      el.append(polka, zawartosc, przyciskWarz, przyciskWylej, wynik, przycisk(t('Zamknij (Esc)', 'Close (Esc)'), zamknij, 'drugi'));
       if (uwarzona) pokazUwarzona();
     },
 
     brama(id, a, paszport, wybierz, zapomnij) {
       otworz(id);
-      el.append(nowy('b', undefined, `🌀 ${a.tytul || 'Brama Wymiarów'}`), nowy('p', 'podp', paszport));
+      el.append(nowy('b', undefined, `🌀 ${a.tytul || t('Brama Wymiarów', 'Gate of Dimensions')}`), nowy('p', 'podp', paszport));
       const wynik = nowy('p', 'wynik');
       const cele = nowy('div', 'cele');
       wyborCelu = (i) => {
@@ -212,23 +213,23 @@ export function utworzKarte(el: HTMLElement): Karta {
         if (c.opis) b.append(nowy('small', undefined, c.opis));
         cele.append(b);
       });
-      const zapomnijPrzycisk = przycisk('🗑️ Zapomnij paszport', () => {
-        if (!confirm('Zapomnieć wpisy Paszportu Gracza z tej gry? Odkrycia świata zostają.')) return;
+      const zapomnijPrzycisk = przycisk(t('🗑️ Zapomnij paszport', '🗑️ Forget passport'), () => {
+        if (!confirm(t('Zapomnieć wpisy Paszportu Gracza z tej gry? Odkrycia świata zostają.', 'Forget this game’s Player Passport entries? World discoveries stay.'))) return;
         zapomnij(); zamknij();
       }, 'drugi');
-      el.append(cele, wynik, przycisk('Zamknij (Esc)', zamknij, 'drugi'), zapomnijPrzycisk);
+      el.append(cele, wynik, przycisk(t('Zamknij (Esc)', 'Close (Esc)'), zamknij, 'drugi'), zapomnijPrzycisk);
     },
 
     slowo(id, slowa, stworz) {
       otworz(id);
-      el.append(nowy('b', undefined, '✨ Ołtarz Słowa'), nowy('p', undefined, 'Wypowiedz słowo, a ołtarz nada mu kształt.'));
-      const znane = nowy('p', 'podp', 'Ołtarz nasłuchuje…');
-      slowa.then((l) => { if (biezaca === id) znane.textContent = l?.length ? `Ołtarz zna słowa: ${l.join(', ')}.` : 'Ołtarz milczy: most nie podał słów.'; });
+      el.append(nowy('b', undefined, t('✨ Ołtarz Słowa', '✨ Altar of the Word')), nowy('p', undefined, t('Wypowiedz słowo, a ołtarz nada mu kształt.', 'Speak a word and the altar gives it shape.')));
+      const znane = nowy('p', 'podp', t('Ołtarz nasłuchuje…', 'The altar listens…'));
+      slowa.then((l) => { if (biezaca === id) znane.textContent = l?.length ? t(`Ołtarz zna słowa: ${l.join(', ')}.`, `The altar knows the words: ${l.join(', ')}.`) : t('Ołtarz milczy: most nie podał słów.', 'The altar is silent: the bridge gave no words.'); });
       const formularz = nowy('form', 'odpowiedz');
       const pole = nowy('input');
-      pole.placeholder = 'słowo, np. kielich';
+      pole.placeholder = t('słowo, np. kielich', 'a word, e.g. chalice');
       pole.maxLength = 32;
-      const guzik = nowy('button', undefined, '✨ Stwórz');
+      const guzik = nowy('button', undefined, t('✨ Stwórz', '✨ Create'));
       guzik.type = 'submit';
       formularz.append(pole, guzik);
       const wynik = nowy('p', 'wynik');
@@ -246,7 +247,7 @@ export function utworzKarte(el: HTMLElement): Karta {
         return true;
       };
       formularz.addEventListener('submit', (e) => { e.preventDefault(); sprawdz?.(pole.value); });
-      el.append(znane, formularz, wynik, przycisk('Zamknij (Esc)', zamknij, 'drugi'));
+      el.append(znane, formularz, wynik, przycisk(t('Zamknij (Esc)', 'Close (Esc)'), zamknij, 'drugi'));
       setTimeout(() => pole.focus(), 0);
     },
 

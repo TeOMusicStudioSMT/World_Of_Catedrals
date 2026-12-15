@@ -3,6 +3,7 @@
  * (karta, kule, pokrętła w grze) i dla Towarzysza (agent, Wyrocznia, symulator w Node). Tu decyduje się, czy
  * odpowiedź jest dobra i co gracz o tym przeczyta — karta i świat agenta tylko to pokazują.
  */
+import { t } from '../jezyk.ts';
 import { naOdpowiedz, type Akcja } from './manifest.ts';
 
 type A<R extends Akcja['rodzaj']> = Extract<Akcja, { rodzaj: R }>;
@@ -12,7 +13,7 @@ export interface Ocena { dobrze: boolean; trafione: number }
 export const dobreHaslo = (a: Pick<A<'zagadka'>, 'odpowiedzi'>, tekst: string): boolean =>
   !!naOdpowiedz(tekst) && a.odpowiedzi.some((o) => naOdpowiedz(o) === naOdpowiedz(tekst));
 export const opisHasla = (dobrze: boolean, a: Pick<A<'zagadka'>, 'po'>, prob: number): string =>
-  dobrze ? `✓ ${a.po || 'Rozwiązane.'}` : prob > 1 ? `To nie to (${prob}).` : 'To nie to.';
+  dobrze ? `✓ ${a.po || t('Rozwiązane.', 'Solved.')}` : prob > 1 ? t(`To nie to (${prob}).`, `That’s not it (${prob}).`) : t('To nie to.', 'That’s not it.');
 
 // ── 🧭 astrolabium ──
 /** Położenie tarczy zawinięte w zakres jej pozycji. */
@@ -22,8 +23,8 @@ export function ocenKurs(a: Pick<A<'kurs'>, 'tarcze'>, ustawienia: readonly numb
   return { dobrze: trafione === a.tarcze.length, trafione };
 }
 export const opisKursu = (o: Ocena, a: Pick<A<'kurs'>, 'tarcze' | 'po'>): string =>
-  o.dobrze ? `✓ ${a.po || 'Kurs wyznaczony.'}`
-    : o.trafione ? `Igła drży i opada: ${o.trafione} z ${a.tarcze.length} tarcz wskazuje kurs.` : 'Igła ani drgnie: żadna tarcza nie wskazuje kursu.';
+  o.dobrze ? `✓ ${a.po || t('Kurs wyznaczony.', 'Course plotted.')}`
+    : o.trafione ? t(`Igła drży i opada: ${o.trafione} z ${a.tarcze.length} tarcz wskazuje kurs.`, `The needle trembles and falls: ${o.trafione} of ${a.tarcze.length} dials point the course.`) : t('Igła ani drgnie: żadna tarcza nie wskazuje kursu.', 'The needle does not stir: no dial points the course.');
 
 // ── ⚗️ kociołek ──
 /** `trafione` = ile pierwszych składników było dobrych (kolejność się liczy). */
@@ -34,10 +35,10 @@ export function ocenWywar(a: Pick<A<'receptura'>, 'kolejnosc'>, wkociole: readon
   return { dobrze: !zaMalo && trafione === a.kolejnosc.length && wkociole.length === a.kolejnosc.length, trafione, zaMalo };
 }
 export const opisWywaru = (o: Ocena & { zaMalo: boolean }, a: Pick<A<'receptura'>, 'kolejnosc' | 'po'>): string =>
-  o.dobrze ? `✓ ${a.po || 'Eliksir uwarzony.'}`
-    : o.zaMalo ? `Za mało składników: receptura ma ich ${a.kolejnosc.length}.`
-    : o.trafione ? `Wywar mętnieje — ${o.trafione === 1 ? 'dobry był tylko pierwszy składnik' : `dobre były tylko ${o.trafione} pierwsze składniki`}. Wylewasz i zaczynasz od nowa.`
-    : 'Wywar od razu mętnieje — już pierwszy składnik był zły. Wylewasz i zaczynasz od nowa.';
+  o.dobrze ? `✓ ${a.po || t('Eliksir uwarzony.', 'Elixir brewed.')}`
+    : o.zaMalo ? t(`Za mało składników: receptura ma ich ${a.kolejnosc.length}.`, `Too few ingredients: the recipe has ${a.kolejnosc.length}.`)
+    : o.trafione ? t(`Wywar mętnieje — ${o.trafione === 1 ? 'dobry był tylko pierwszy składnik' : `dobre były tylko ${o.trafione} pierwsze składniki`}. Wylewasz i zaczynasz od nowa.`, `The brew clouds — ${o.trafione === 1 ? 'only the first ingredient was right' : `only the first ${o.trafione} ingredients were right`}. You pour it out and start again.`)
+    : t('Wywar od razu mętnieje — już pierwszy składnik był zły. Wylewasz i zaczynasz od nowa.', 'The brew clouds at once — the very first ingredient was wrong. You pour it out and start again.');
 
 // ── 🕯️ kule w kolejności ──
 export type WynikZnicza = 'zapalony' | 'gotowe' | 'juz' | 'zgasly' | 'brak';
@@ -48,14 +49,14 @@ export function zapalKule(zapalone: number, n: number, kolejnosc: number): { zap
   return { zapalone: zapalone + 1, wynik: zapalone + 1 === n ? 'gotowe' : 'zapalony' };
 }
 export const opisKuli = (w: WynikZnicza, a: Pick<A<'znicz'>, 'po'>, nazwa: string): string =>
-  w === 'zgasly' ? '💨 Wszystkie kule gasną — nie ta kolejność. Zacznij od nowa.'
-    : w === 'juz' ? `${nazwa || 'Kula'} już płonie.`
-    : a.po || `✨ ${nazwa || 'Kula'} rozbłyska.`;
+  w === 'zgasly' ? t('💨 Wszystkie kule gasną — nie ta kolejność. Zacznij od nowa.', '💨 All the orbs go out — wrong order. Start again.')
+    : w === 'juz' ? t(`${nazwa || 'Kula'} już płonie.`, `${nazwa || 'The orb'} is already burning.`)
+    : a.po || t(`✨ ${nazwa || 'Kula'} rozbłyska.`, `✨ ${nazwa || 'The orb'} flares up.`);
 
 // ── 🔁 pokrętło ──
 export const obrocPokretlo = (poz: number, a: Pick<A<'pokretlo'>, 'pozycje'>): number => (poz + 1) % a.pozycje.length;
 export const opisPokretla = (poz: number, a: Pick<A<'pokretlo'>, 'pozycje' | 'dobra' | 'po'>, nazwa: string): string =>
-  poz === a.dobra && a.po ? a.po : `🔁 ${nazwa} patrzy teraz: ${a.pozycje[poz]}`;
+  poz === a.dobra && a.po ? a.po : t(`🔁 ${nazwa} patrzy teraz: ${a.pozycje[poz]}`, `🔁 ${nazwa} now faces: ${a.pozycje[poz]}`);
 
 /** 🔒 Komunikat zamkniętej rzeczy. */
-export const opisZamkniecia = (a: Pick<Akcja, 'zamkniete'>): string => `🔒 ${a.zamkniete ?? 'Zamknięte. Czegoś jeszcze brakuje.'}`;
+export const opisZamkniecia = (a: Pick<Akcja, 'zamkniete'>): string => `🔒 ${a.zamkniete ?? t('Zamknięte. Czegoś jeszcze brakuje.', 'Locked. Something is still missing.')}`;

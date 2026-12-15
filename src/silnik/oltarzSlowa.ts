@@ -4,6 +4,7 @@
  * i obrotem. Nowe słowo zastępuje poprzednią bryłę; nic się nie zapisuje (żyje do przeładowania).
  * Most śpi albo odmawia (tunel: Straż 403, nieznane słowo 404, brak Sculty 503) = komunikat z powodem, nic nie udajemy.
  */
+import { t } from '../jezyk.ts';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { doWysokosci } from './pokoj.ts';
@@ -47,14 +48,14 @@ export function utworzOltarzSlowa(scena: THREE.Scene): OltarzSlowa {
       try {
         r = await fetch('/api/swiaty-katedry/slowo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slowo }) });
       } catch {
-        return { ok: false, komunikat: 'Ołtarz milczy: most Katedry nie odpowiada.' };
+        return { ok: false, komunikat: t('Ołtarz milczy: most Katedry nie odpowiada.', 'The altar is silent: the Cathedral bridge does not answer.') };
       }
       const j = await r.json().catch(() => ({})) as { adres?: string; slowo?: string; ms?: number; zPamieci?: boolean; message?: string; slowa?: string[] };
-      if (r.status === 403) return { ok: false, komunikat: 'Ołtarz słucha tylko na komputerze Katedry.' };
-      if (!r.ok || !j.adres) return { ok: false, komunikat: j.message || `Ołtarz milczy (${r.status}).`, slowa: j.slowa };
+      if (r.status === 403) return { ok: false, komunikat: t('Ołtarz słucha tylko na komputerze Katedry.', 'The altar listens only on the Cathedral computer.') };
+      if (!r.ok || !j.adres) return { ok: false, komunikat: j.message || t(`Ołtarz milczy (${r.status}).`, `The altar is silent (${r.status}).`), slowa: j.slowa };
       let model: THREE.Object3D;
       try { model = (await loader.loadAsync(j.adres)).scene; }
-      catch { return { ok: false, komunikat: 'Bryła przyszła, ale nie dała się wczytać.' }; }
+      catch { return { ok: false, komunikat: t('Bryła przyszła, ale nie dała się wczytać.', 'The model arrived but would not load.') }; }
       usun();
       const grupa = new THREE.Group();
       const w = doWysokosci(model, wysokosc);
@@ -68,7 +69,7 @@ export function utworzOltarzSlowa(scena: THREE.Scene): OltarzSlowa {
       grupa.add(swiatlo);
       scena.add(grupa);
       biezaca = { slowo: j.slowo!, grupa, swiatlo, t: 0 };
-      return { ok: true, slowo: j.slowo, ms: j.ms, zPamieci: j.zPamieci, komunikat: `✨ Słowo „${j.slowo}” staje się bryłą.` };
+      return { ok: true, slowo: j.slowo, ms: j.ms, zPamieci: j.zPamieci, komunikat: t(`✨ Słowo „${j.slowo}” staje się bryłą.`, `✨ The word “${j.slowo}” becomes a shape.`) };
     },
     krok(dt, czas) {
       if (!biezaca) return;

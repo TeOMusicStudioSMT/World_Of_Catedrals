@@ -3,6 +3,7 @@
  * `dalej: null` kończy rozmowę. Brakujący dialog albo węzeł = rozmowa urywa się z komunikatem, nie zgaduje.
  * Klawisze 1–9 wybierają opcję, Esc zamyka.
  */
+import { t } from '../jezyk.ts';
 export interface Opcja { tekst: string; dalej: string | null }
 export interface Wezel { tekst: string; opcje?: Opcja[] }
 export interface Dialog { kto: string; start: string; wezly: Record<string, Wezel> }
@@ -29,13 +30,13 @@ export function utworzOknoDialogu(el: HTMLElement, dialogi: Dialogi, poKoncu: ()
       el.innerHTML = '';
       const p = document.createElement('p');
       p.className = 'urwane';
-      p.textContent = `Rozmowa się urwała: brak ${!d ? `dialogu „${id}”` : `węzła „${wezel}” w dialogu „${id}”`} w dialogi.json.`;
-      el.append(p, przycisk('Zamknij', () => zamknij()));
+      p.textContent = t(`Rozmowa się urwała: brak ${!d ? `dialogu „${id}”` : `węzła „${wezel}” w dialogu „${id}”`} w dialogi.json.`, `The conversation broke off: ${!d ? `dialogue “${id}”` : `node “${wezel}” in dialogue “${id}”`} is missing from dialogi.json.`);
+      el.append(p, przycisk(t('Zamknij', 'Close'), () => zamknij()));
       opcje = [];
       widac = { kto: id, tekst: p.textContent, opcje: [] };
       return;
     }
-    opcje = Array.isArray(w.opcje) && w.opcje.length ? w.opcje : [{ tekst: 'Dalej', dalej: null }];
+    opcje = Array.isArray(w.opcje) && w.opcje.length ? w.opcje : [{ tekst: t('Dalej', 'Continue'), dalej: null }];
     widac = { kto: d.kto, tekst: w.tekst, opcje: opcje.map((o) => o.tekst) };
     el.innerHTML = '';
     const kto = document.createElement('b');

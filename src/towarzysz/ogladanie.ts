@@ -8,6 +8,7 @@
  * Budżet: 60 kroków na pokój i 250 na bieg (twardo); 10 kroków bez odkrycia = pauza z pytaniem do człowieka.
  * Pauza oddaje sterowanie człowiekowi (klawisze i klik działają) — „Przejmij sterowanie” to pauza z napisem.
  */
+import { t } from '../jezyk.ts';
 import { utworzMozg, zapytajModel } from './agent/model.ts';
 import type { PamiecBiegu } from './agent/wGrze.ts';
 import { opiszRuch, type Ruch } from './agent/ruchy.ts';
@@ -70,7 +71,7 @@ export function uruchomOgladanie(o: {
   // po przeładowaniu: ruch, który przeprowadził przez drzwi, dostaje swój wynik
   if (stan.oczekuje) {
     const nowy = stan.oczekuje.pokoj.split('/')[1] !== o.pokoj;
-    stan.dziennik.push({ ...stan.oczekuje, wynik: nowy ? { ok: true, tekst: `🚪 Wchodzisz: ${o.nazwaPokoju}`, postep: true } : { ok: true, tekst: 'Strona się przeładowała.', postep: false } });
+    stan.dziennik.push({ ...stan.oczekuje, wynik: nowy ? { ok: true, tekst: t(`🚪 Wchodzisz: ${o.nazwaPokoju}`, `🚪 You enter: ${o.nazwaPokoju}`), postep: true } : { ok: true, tekst: t('Strona się przeładowała.', 'The page reloaded.'), postep: false } });
     if (nowy) stan.cisza = 0;
     stan.oczekuje = null;
     zapiszBieg(stan);
@@ -82,19 +83,19 @@ export function uruchomOgladanie(o: {
   const nowy = <K extends keyof HTMLElementTagNameMap>(tag: K, klasa?: string, tekst?: string) => { const e = document.createElement(tag); if (klasa) e.className = klasa; if (tekst !== undefined) e.textContent = tekst; return e; };
   const przycisk = (napis: string, tytul: string, akcja: () => void) => { const b = nowy('button', undefined, napis); b.type = 'button'; b.title = tytul; b.addEventListener('click', akcja); return b; };
   const naglowek = nowy('div', 'naglowek');
-  const tytul = nowy('b', undefined, '🤖 Towarzysz gra');
-  const zwin = przycisk('▾', 'Zwiń / rozwiń dziennik', () => { el.classList.toggle('zwiniety'); zwin.textContent = el.classList.contains('zwiniety') ? '▸' : '▾'; });
+  const tytul = nowy('b', undefined, t('🤖 Towarzysz gra', '🤖 Companion plays'));
+  const zwin = przycisk('▾', t('Zwiń / rozwiń dziennik', 'Collapse / expand the log'), () => { el.classList.toggle('zwiniety'); zwin.textContent = el.classList.contains('zwiniety') ? '▸' : '▾'; });
   naglowek.append(tytul, zwin);
   const silnik = nowy('div', 'podp', stan.opis);
   const liczniki = nowy('div', 'liczniki');
   const stanEl = nowy('div', 'stan');
-  const pauza = przycisk('⏸', 'Pauza / graj dalej', () => { stan.pauza = !stan.pauza; if (!stan.pauza) { stan.powod = ''; stan.cisza = 0; } zapiszBieg(stan); rysuj(); });
-  const krok = przycisk('⏭', 'Jeden krok (w pauzie)', () => { krokTeraz = true; });
-  const tempo = przycisk('1×', 'Tempo', () => { stan.tempo = stan.tempo === 1 ? 2 : stan.tempo === 2 ? 4 : 1; zapiszBieg(stan); rysuj(); });
-  const przejmij = przycisk('🎮 Przejmij', 'Przejmij sterowanie (pauza; klawisze i klik działają)', () => { stan.pauza = true; stan.powod = '🎮 Sterujesz Ty. ▶ oddaje grę Towarzyszowi.'; zapiszBieg(stan); rysuj(); });
-  const stop = przycisk('⏹', 'Zakończ bieg i wróć do menu', () => { dziala = false; kontroler.abort(); zapomnijBieg(); o.wyjdz(); });
-  const odnowa = przycisk('↺', 'Zapis Towarzysza od nowa', () => {
-    if (!confirm('Zacząć bieg Towarzysza od nowa? Zapomnę jego odkrycia, skarby i dziennik (Twoje zostają).')) return;
+  const pauza = przycisk('⏸', t('Pauza / graj dalej', 'Pause / play on'), () => { stan.pauza = !stan.pauza; if (!stan.pauza) { stan.powod = ''; stan.cisza = 0; } zapiszBieg(stan); rysuj(); });
+  const krok = przycisk('⏭', t('Jeden krok (w pauzie)', 'One step (while paused)'), () => { krokTeraz = true; });
+  const tempo = przycisk('1×', t('Tempo', 'Speed'), () => { stan.tempo = stan.tempo === 1 ? 2 : stan.tempo === 2 ? 4 : 1; zapiszBieg(stan); rysuj(); });
+  const przejmij = przycisk(t('🎮 Przejmij', '🎮 Take over'), t('Przejmij sterowanie (pauza; klawisze i klik działają)', 'Take control (pause; keys and clicks work)'), () => { stan.pauza = true; stan.powod = t('🎮 Sterujesz Ty. ▶ oddaje grę Towarzyszowi.', '🎮 You are in control. ▶ hands the game back to the Companion.'); zapiszBieg(stan); rysuj(); });
+  const stop = przycisk('⏹', t('Zakończ bieg i wróć do menu', 'End the run and return to the menu'), () => { dziala = false; kontroler.abort(); zapomnijBieg(); o.wyjdz(); });
+  const odnowa = przycisk('↺', t('Zapis Towarzysza od nowa', 'Reset the Companion’s save'), () => {
+    if (!confirm(t('Zacząć bieg Towarzysza od nowa? Zapomnę jego odkrycia, skarby i dziennik (Twoje zostają).', 'Restart the Companion’s run? I will forget its discoveries, treasures and log (yours stay).'))) return;
     dziala = false; kontroler.abort(); o.odNowa();
   });
   const guziki = nowy('div', 'guziki');
@@ -105,7 +106,7 @@ export function uruchomOgladanie(o: {
 
   function rysuj() {
     const wPokoju = stan.krokiPokoju[o.pokoj] ?? 0;
-    liczniki.textContent = `krok ${stan.kroki}/${LIMIT_BIEGU} · w pokoju ${wPokoju}/${LIMIT_POKOJU} · odkrycia: ${swiat.widok().odkrycia}`;
+    liczniki.textContent = t(`krok ${stan.kroki}/${LIMIT_BIEGU} · w pokoju ${wPokoju}/${LIMIT_POKOJU} · odkrycia: ${swiat.widok().odkrycia}`, `step ${stan.kroki}/${LIMIT_BIEGU} · in room ${wPokoju}/${LIMIT_POKOJU} · discoveries: ${swiat.widok().odkrycia}`);
     stanEl.textContent = stan.koniec || stan.powod || status;
     stanEl.className = `stan${stan.koniec ? ' koniec' : stan.powod ? ' pauza' : ''}`;
     pauza.textContent = stan.pauza ? '▶' : '⏸';
@@ -129,18 +130,18 @@ export function uruchomOgladanie(o: {
     while (dziala) {
       rysuj();
       if (stan.koniec) { dymek = null; return; }
-      if (stan.kroki >= LIMIT_BIEGU) { stan.koniec = `⏹ Limit biegu: ${LIMIT_BIEGU} kroków.`; zapiszBieg(stan); continue; }
-      if (!stan.pauza && (stan.krokiPokoju[o.pokoj] ?? 0) >= LIMIT_POKOJU) { stan.pauza = true; stan.powod = `⏸ ${LIMIT_POKOJU} kroków w tym pokoju. ▶ daje następne ${LIMIT_POKOJU}.`; stan.krokiPokoju[o.pokoj] = 0; zapiszBieg(stan); continue; }
-      if (!stan.pauza && stan.cisza >= BEZ_POSTEPU) { stan.pauza = true; stan.powod = `🤔 ${BEZ_POSTEPU} kroków bez odkrycia. Pomożesz? (🎮 Przejmij albo ▶ dalej)`; zapiszBieg(stan); continue; }
+      if (stan.kroki >= LIMIT_BIEGU) { stan.koniec = t(`⏹ Limit biegu: ${LIMIT_BIEGU} kroków.`, `⏹ Run limit: ${LIMIT_BIEGU} steps.`); zapiszBieg(stan); continue; }
+      if (!stan.pauza && (stan.krokiPokoju[o.pokoj] ?? 0) >= LIMIT_POKOJU) { stan.pauza = true; stan.powod = t(`⏸ ${LIMIT_POKOJU} kroków w tym pokoju. ▶ daje następne ${LIMIT_POKOJU}.`, `⏸ ${LIMIT_POKOJU} steps in this room. ▶ gives another ${LIMIT_POKOJU}.`); stan.krokiPokoju[o.pokoj] = 0; zapiszBieg(stan); continue; }
+      if (!stan.pauza && stan.cisza >= BEZ_POSTEPU) { stan.pauza = true; stan.powod = t(`🤔 ${BEZ_POSTEPU} kroków bez odkrycia. Pomożesz? (🎮 Przejmij albo ▶ dalej)`, `🤔 ${BEZ_POSTEPU} steps without a discovery. Will you help? (🎮 Take over or ▶ go on)`); zapiszBieg(stan); continue; }
       if (stan.pauza && !krokTeraz) { dymek = stan.powod ? null : dymek; await czekaj(250); continue; }
       krokTeraz = false;
       const w = swiat.widok();
-      status = '🧠 myśli…'; dymek = '…'; rysuj();
+      status = t('🧠 myśli…', '🧠 thinking…'); dymek = '…'; rysuj();
       let d;
       try { d = await mozg(w, stan.dziennik); }
       catch (e) {
         if (!dziala) return;
-        stan.pauza = true; stan.powod = `⚠️ Model nie odpowiedział: ${(e as Error).message}. ▶ spróbuje znowu.`; dymek = null; zapiszBieg(stan); continue;
+        stan.pauza = true; stan.powod = t(`⚠️ Model nie odpowiedział: ${(e as Error).message}. ▶ spróbuje znowu.`, `⚠️ The model did not answer: ${(e as Error).message}. ▶ will try again.`); dymek = null; zapiszBieg(stan); continue;
       }
       if (!dziala) return;
       const nr = stan.kroki + 1;
@@ -165,7 +166,7 @@ export function uruchomOgladanie(o: {
       if ('blad' in d) stan.krokiPokoju[o.pokoj] = (stan.krokiPokoju[o.pokoj] ?? 0) + 1;
       stan.dziennik.push(wpis);
       stan.cisza = wpis.wynik.postep ? 0 : stan.cisza + 1;
-      if (wpis.wynik.koniec) stan.koniec = wpis.wynik.koniec === 'ukonczenie' ? '🏁 Towarzysz przeszedł Bramę — bieg ukończony!' : '🏁 Towarzysz wyszedł z pokoju — bieg ukończony!';
+      if (wpis.wynik.koniec) stan.koniec = wpis.wynik.koniec === 'ukonczenie' ? t('🏁 Towarzysz przeszedł Bramę — bieg ukończony!', '🏁 The Companion passed the Gate — run complete!') : t('🏁 Towarzysz wyszedł z pokoju — bieg ukończony!', '🏁 The Companion left the room — run complete!');
       status = '';
       zapiszBieg(stan);
       await czekaj(700 / stan.tempo);

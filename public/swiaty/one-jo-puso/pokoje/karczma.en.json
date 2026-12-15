@@ -1,0 +1,89 @@
+{
+  "nazwa": "Lamplighters’ Tavern",
+  "elementy": {
+    "lada": {
+      "nazwa": "Counter",
+      "akcja": {
+        "zamkniete": "The drawer under the counter is locked with a combination padlock. Look around: the captain’s table and the ship model hide something.",
+        "pytanie": "Under the counter there is a drawer with a padlock of two digit wheels. What combination opens it?",
+        "podpowiedz": "The map on the captain’s table knows the first digit, the hull of the ship model the second.",
+        "po": "The padlock gives way. In the drawer lies a heavy brass key engraved with an anchor."
+      }
+    },
+    "wiesio": {
+      "nazwa": "Wiesio"
+    },
+    "kapitan": {
+      "nazwa": "Captain Arkadiusz"
+    },
+    "stol-kapitana": {
+      "nazwa": "Table with maps",
+      "akcja": {
+        "tytul": "Map of Lamplighters’ Bay",
+        "tekst": "Someone circled the bay on the map and drew lighthouses beside it: one at the entrance, two on the cape.\nBelow, a note in the captain’s hand: “First digit of the padlock — as many as there are lighthouses”."
+      }
+    },
+    "lawa-kapitana": {
+      "nazwa": "Bench"
+    },
+    "stol-statku": {
+      "nazwa": "Table"
+    },
+    "model-statku": {
+      "nazwa": "Model of the Lighthouse Ship",
+      "akcja": {
+        "tytul": "Hull of the Lighthouse Ship",
+        "tekst": "Someone carved into the hull: “We do not win battles. We make them stop existing”.\nBy the stern, four equal notches, one below the other, and beside them, cut with a knife: “second digit”."
+      }
+    },
+    "lawa-statku": {
+      "nazwa": "Bench"
+    },
+    "kolumna": {
+      "nazwa": "Pillar"
+    },
+    "beczka-1": {
+      "nazwa": "Barrel"
+    },
+    "beczka-2": {
+      "nazwa": "Barrel"
+    },
+    "beczka-3": {
+      "nazwa": "Barrel"
+    },
+    "drzwi-poklad": {
+      "nazwa": "Door with an anchor",
+      "akcja": {
+        "zamkniete": "The door to the Deck is locked with a brass padlock engraved with an anchor."
+      }
+    },
+    "tablica-mapa": {
+      "nazwa": "Map of Pirate Island",
+      "akcja": {
+        "tytul": "Map of Pirate Island",
+        "tekst": "Three islands, a compass rose and a red cross by the bay.\nIn the margin, a note: “Count the Bay’s lighthouses on the captain’s map, not on this one. This one only leads to treasure”."
+      }
+    },
+    "tablica-znaki": {
+      "nazwa": "Signs and Keys",
+      "akcja": {
+        "tytul": "Signs and Keys",
+        "tekst": "Anchor — the key to the Deck.\nLighthouse — as many lights, that’s the digit.\nA notch on the hull — every one counts.\nThe padlock speaks in digits, not words."
+      }
+    },
+    "list-gonczy": {
+      "nazwa": "Wanted poster",
+      "akcja": {
+        "tytul": "Wanted poster",
+        "tekst": "WANTED: Knirscher, the grinder from the Bay.\nFor stealing the lighthouse bell and singing out of tune after midnight.\nReward: a barrel of Jo-Puso sauce. Report to Wiesio behind the counter."
+      }
+    },
+    "skrzynia-latarnikow": {
+      "nazwa": "Lamplighters’ Chest"
+    },
+    "nuta-sosu": {
+      "nazwa": "Sauce Note",
+      "podpowiedz": "Behind the barrels by the wall, something quietly chimes with gold."
+    }
+  }
+}

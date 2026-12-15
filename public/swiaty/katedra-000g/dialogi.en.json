@@ -1,0 +1,71 @@
+{
+  "mistrz-pauzy": {
+    "kto": "Master of the Pause",
+    "start": "a",
+    "wezly": {
+      "a": {
+        "tekst": "Quiet, wanderer. In the Winter Nave the most important sounds are the ones never played.",
+        "opcje": [
+          {
+            "tekst": "What is the Golden Pause?",
+            "dalej": "b"
+          },
+          {
+            "tekst": "I’m looking for something valuable.",
+            "dalej": "c"
+          },
+          {
+            "tekst": "I won’t disturb you.",
+            "dalej": null
+          }
+        ]
+      },
+      "b": {
+        "tekst": "The Golden Pause comes at midnight. Everything stops for a moment, and then plays on, only more beautifully. The Cathedral learns it anew every winter.",
+        "opcje": [
+          {
+            "tekst": "Thank you, Master.",
+            "dalej": null
+          }
+        ]
+      },
+      "c": {
+        "tekst": "The Curator’s Chest was left by the entrance so that everyone gets something. The Book of Floom is shyer: listen for pages between the columns.",
+        "opcje": [
+          {
+            "tekst": "I’ll listen.",
+            "dalej": null
+          }
+        ]
+      }
+    }
+  },
+  "nawa": {
+    "kto": "Nave",
+    "start": "a",
+    "wezly": {
+      "a": {
+        "tekst": "My name is the same as this hall’s. I make sure the light in the Cathedral stays simple.",
+        "opcje": [
+          {
+            "tekst": "Simple light?",
+            "dalej": "b"
+          },
+          {
+            "tekst": "See you.",
+            "dalej": null
+          }
+        ]
+      },
+      "b": {
+        "tekst": "The Simple Light. One candle that does not have to prove anything. The door behind you leads to the Storehouse Chamber, where the light is colourful.",
+        "opcje": [
+          {
+            "tekst": "I’ll take a look.",
+            "dalej": null
+          }
+        ]
+      }
+    }
+  }
+}

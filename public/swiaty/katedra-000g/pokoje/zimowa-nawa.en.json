@@ -1,0 +1,134 @@
+{
+  "nazwa": "Winter Nave",
+  "elementy": {
+    "luk-biblioteki": {
+      "nazwa": "Arch of the Cathedral Library",
+      "akcja": {
+        "tekst": "An arch of shelves full of lights. Every book is someone’s pause, set aside for later. One day the Library will open beyond the arch."
+      }
+    },
+    "witraz-zachodni": {
+      "nazwa": "Stained glass"
+    },
+    "witraz-srodkowy": {
+      "nazwa": "Stained glass"
+    },
+    "witraz-wschodni": {
+      "nazwa": "Stained glass"
+    },
+    "mistrz-pauzy": {
+      "nazwa": "Master of the Pause"
+    },
+    "bohater-nawa": {
+      "nazwa": "Nave"
+    },
+    "choinka": {
+      "nazwa": "Tree of the Grove",
+      "akcja": {
+        "tekst": "The Tree of the Grove came to the Cathedral for the winter. Someone hung seven sparks on it around a campfire."
+      }
+    },
+    "podest": {
+      "nazwa": "Platform"
+    },
+    "pulpit-strofy": {
+      "nazwa": "Lectern with a book",
+      "akcja": {
+        "tytul": "Song of the Bells",
+        "tekst": "On the open page, under the frost, someone wrote a song:\n“First wake the quietest, Frost,\nthen let the Lantern show the way,\nlet the Source ring third from under the ice,\nand the Pause close the song — and the ice will let go.”"
+      }
+    },
+    "swiecznik-lewy": {
+      "nazwa": "Candlestick"
+    },
+    "swiecznik-prawy": {
+      "nazwa": "Candlestick"
+    },
+    "jarzmo-dzwonow": {
+      "nazwa": "Bell yoke"
+    },
+    "dzwon-1": {
+      "nazwa": "Bell I · Source",
+      "akcja": {
+        "tytul": "Bell I — Source",
+        "tekst": "The largest. Stamped on its mantle: “I · SOURCE”. The lowest voice, like breath under the ice."
+      }
+    },
+    "dzwon-2": {
+      "nazwa": "Bell II · Pause",
+      "akcja": {
+        "tytul": "Bell II — Pause",
+        "tekst": "On its mantle: “II · PAUSE”. It rings briefly and falls silent at once, as if waiting for an answer."
+      }
+    },
+    "dzwon-3": {
+      "nazwa": "Bell III · Frost",
+      "akcja": {
+        "tytul": "Bell III — Frost",
+        "tekst": "The smallest, all in frost. The inscription: “III · FROST”. It barely whispers."
+      }
+    },
+    "dzwon-4": {
+      "nazwa": "Bell IV · Lantern",
+      "akcja": {
+        "tytul": "Bell IV — Lantern",
+        "tekst": "On its mantle: “IV · LANTERN”. It reflects the lantern’s flame like a little mirror."
+      }
+    },
+    "stol-mechanizmu": {
+      "nazwa": "Mechanism table"
+    },
+    "zebatka-duza": {
+      "nazwa": "Belfry cogs",
+      "akcja": {
+        "tekst": "The belfry cogs froze mid-turn. A cord with a number runs to each bell — from I by the north wall to IV on the entrance side."
+      }
+    },
+    "zebatka-mala": {
+      "nazwa": "Cog"
+    },
+    "drzwi-komnata": {
+      "nazwa": "Door to the Storehouse Chamber",
+      "akcja": {
+        "zamkniete": "Ice runes hold the door. The seal on the pedestal waits for the song of the bells."
+      }
+    },
+    "runy-na-drzwiach": {
+      "nazwa": "Ice runes"
+    },
+    "postument-pieczeci": {
+      "nazwa": "Ice seal",
+      "akcja": {
+        "zamkniete": "The seal is silent. Someone wrote down the song of the bells — look for it on the lectern.",
+        "pytanie": "The seal listens to the bells. In what order must they ring? Give the bell numbers (e.g. 1 2 3 4).",
+        "podpowiedz": "The song on the lectern names the bells. Each bell’s name and number are on its mantle.",
+        "po": "Frost, Lantern, Source, Pause — the bells answer one by one. The runes crack and run down the door as water."
+      }
+    },
+    "lawa-1": {
+      "nazwa": "Bench"
+    },
+    "lawa-2": {
+      "nazwa": "Bench"
+    },
+    "lawa-3": {
+      "nazwa": "Bench"
+    },
+    "lawa-4": {
+      "nazwa": "Bench"
+    },
+    "beczka-zimowa": {
+      "nazwa": "Barrel"
+    },
+    "drzwi-karczma": {
+      "nazwa": "Door to the Lamplighters’ Tavern"
+    },
+    "skrzynia-kustosza": {
+      "nazwa": "Curator’s Chest"
+    },
+    "ksiega-floom": {
+      "nazwa": "Book of Floom",
+      "podpowiedz": "By the east wall, in a snowdrift, pages rustle though no one is reading."
+    }
+  }
+}

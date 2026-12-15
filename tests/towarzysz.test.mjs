@@ -192,3 +192,15 @@ test('mózg: gadatliwy JSON, poprawka, odmowa, UWAGA i brak odpowiedzi w prompci
   assert.equal(rozpoznajCel('Kapitan Arkadiusz', rz), 'kapitan');
   assert.equal(rozpoznajCel('Beczka', rz), null);
 });
+
+test('🌐 Kreator EN: każdy motyw ma angielskie teksty o tych samych długościach list, hasła A–Z', async () => {
+  const { MOTYWY_EN } = await imp('src/silnik/generatorEn.ts');
+  for (const id of G.ID_MOTYWOW) {
+    const pl = G.MOTYWY[id], en = MOTYWY_EN[id];
+    assert.ok(en, `brak EN dla motywu ${id}`);
+    for (const k of ['dekory', 'hasla', 'symbole', 'skladniki', 'kule', 'tarcze']) assert.equal(en[k].length, pl[k].length, `${id}.${k}`);
+    for (const k of ['przed', 'po']) assert.equal(en.nazwy[k].length, pl.nazwy[k].length, `${id}.nazwy.${k}`);
+    en.tarcze.forEach((x, i) => assert.equal(x.pozycje.length, pl.tarcze[i].pozycje.length, `${id}.tarcze[${i}]`));
+    for (const h of en.hasla) assert.match(h, /^[A-Z]{3,12}$/, `${id}: hasło ${h}`);
+  }
+});

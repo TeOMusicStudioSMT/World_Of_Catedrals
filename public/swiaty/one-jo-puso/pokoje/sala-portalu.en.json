@@ -1,0 +1,83 @@
+{
+  "nazwa": "Portal Hall",
+  "elementy": {
+    "portal": {
+      "nazwa": "Gate of Dimensions",
+      "akcja": {
+        "zamkniete": "The vortex sleeps, the gold stands still. The six orbs on the columns are dark — the portal waits for the song to be born.",
+        "tytul": "Gate of Dimensions",
+        "cele": [
+          {
+            "nazwa": "🏠 Back to the Tavern",
+            "opis": "Play again from the first room."
+          },
+          {
+            "nazwa": "⛵ Sail out to the Ocean",
+            "opis": "One Jo-Puso — the Lighthouse sailing ship on the open sea."
+          },
+          {
+            "nazwa": "🏝️ Go ashore on the Islands",
+            "opis": "Teterhia — the Eternal Saga."
+          },
+          {
+            "nazwa": "✨ Mini Cathedral",
+            "opis": "New rooms: the Altar of the Word."
+          }
+        ]
+      }
+    },
+    "kolumna-ciszy": {
+      "nazwa": "Column of Silence"
+    },
+    "kolumna-oddechu": {
+      "nazwa": "Column of Breath"
+    },
+    "kolumna-iskry": {
+      "nazwa": "Column of the Spark"
+    },
+    "kolumna-nuty": {
+      "nazwa": "Column of the Note"
+    },
+    "kolumna-refrenu": {
+      "nazwa": "Column of the Refrain"
+    },
+    "kolumna-echa": {
+      "nazwa": "Column of the Echo",
+      "akcja": {
+        "po": "🌀 The sixth orb flares — the golden vortex in the portal wakes and begins to spin. The way home stands open."
+      }
+    },
+    "oltarz": {
+      "nazwa": "Book of Songs",
+      "akcja": {
+        "tytul": "Book of Songs",
+        "tekst": "“Every song is born the same way.\nFirst there is SILENCE. From silence comes BREATH, from breath a SPARK.\nThe spark becomes a NOTE, notes gather into a REFRAIN,\nand after the refrain only the ECHO remains.\nLight the orbs in this order — one false tone and they all go out.”"
+      }
+    },
+    "krysztal-zachodni": {
+      "nazwa": "Rock crystal",
+      "akcja": {
+        "tekst": "A recorded echo trembles in the crystal: “…from silence… breath… spark…”. Then static, as if someone lost the rest of the song on the altar."
+      }
+    },
+    "skrzynia-wsch": {
+      "nazwa": "Curator’s chest",
+      "akcja": {
+        "tekst": "In the chest lies a letter: “Whoever passed the Tavern, the Hold, the Lighthouse and the Workshop knows that every room was a verse. Here the refrain is sung.”"
+      }
+    },
+    "drzwi-pracowni": {
+      "nazwa": "Door to the Alchemist’s Workshop"
+    },
+    "krysztalowa-nuta": {
+      "nazwa": "Crystal note"
+    },
+    "mini-nutka": {
+      "nazwa": "Mini-TeOgochi Note",
+      "podpowiedz": "Something hums quietly behind the left crystal by the portal."
+    }
+  },
+  "filmy": {
+    "przejscie-portalu": "Through the Portal"
+  }
+}
