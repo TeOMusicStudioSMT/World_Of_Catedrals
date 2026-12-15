@@ -5,9 +5,10 @@
 import * as THREE from 'three';
 import { utworzGracza } from '../silnik/ruch.ts';
 import { nalozSkorke, utworzAure, WYGLAD_SKOREK, type AuraPostaci } from '../silnik/postac.ts';
+import { zalozBohatera, POSTACI, type Bohater } from '../silnik/bohater.ts';
 import {
   SILNIKI, OPIS_SILNIKA, SKORKI, czytajUstawienia, zapiszUstawienia, czytajKlucz, zapiszKlucz, zapomnijWszystkieKlucze,
-  sprawdzPolaczenie, parujZKatedra, wybierzModelGry, type Silnik, type Skorka, type Ustawienia,
+  POSTACIE, sprawdzPolaczenie, parujZKatedra, wybierzModelGry, type Silnik, type Skorka, type Ustawienia, type IdPostaci,
 } from './ustawienia.ts';
 import { adresGry, KLUCZ_OSTATNIEGO } from '../start/ekranStartowy.ts';
 import { zapomnijBieg } from './ogladanie.ts';
@@ -22,7 +23,7 @@ const nowy = <K extends keyof HTMLElementTagNameMap>(tag: K, klasa?: string, tek
 };
 
 /** Mały podgląd postaci: obraca się, nosi skórkę i aurę. Zwraca funkcje do odświeżenia i sprzątnięcia. */
-function podglad(plotno: HTMLCanvasElement) {
+function podglad(plotno: HTMLCanvasElement, postac: IdPostaci) {
   const renderer = new THREE.WebGLRenderer({ canvas: plotno, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -40,6 +41,15 @@ function podglad(plotno: HTMLCanvasElement) {
   kamera.lookAt(0, 0.75, 0);
   let a: AuraPostaci | null = null;
   let ramka = 0;
+  let bohater: Bohater | null = null, machal = false, poprzedni = 0, wersja = 0;
+  /** Zmiana postaci: stara schodzi od razu, nowa siada po wczytaniu (szybkie klikanie — wygrywa ostatnia). */
+  const ustawPostac = (p: IdPostaci) => {
+    const w = ++wersja;
+    bohater?.usun(); bohater = null; machal = false;
+    if (p === 'pionek') return;
+    void zalozBohatera(gracz.grupa, p).then((b) => { if (w === wersja) bohater = b; else b?.usun(); });
+  };
+  ustawPostac(postac);
   const zegar = new THREE.Clock();
   const rozmiar = () => { const w = plotno.clientWidth || 220; renderer.setSize(w, w, false); };
   rozmiar();
@@ -47,6 +57,9 @@ function podglad(plotno: HTMLCanvasElement) {
     ramka = requestAnimationFrame(petla);
     const t = zegar.getElapsedTime();
     gracz.grupa.rotation.y = t * 0.6;
+    const dt = Math.min(0.1, t - poprzedni); poprzedni = t;
+    bohater?.krok(dt, 0);
+    if (bohater && !machal) { machal = true; bohater.akcja('macha'); }   // powitanie w podglądzie
     a?.aktualizuj(t);
     renderer.render(scena, kamera);
   };
@@ -58,7 +71,8 @@ function podglad(plotno: HTMLCanvasElement) {
       a = utworzAure(gracz.grupa, aura(s.ksiega.length, s.kierunek, s.rozdane));
     },
     rozmiar,
-    zakoncz() { cancelAnimationFrame(ramka); a?.usun(); renderer.dispose(); },
+    ustawPostac,
+    zakoncz() { cancelAnimationFrame(ramka); a?.usun(); bohater?.usun(); renderer.dispose(); },
   };
 }
 
@@ -167,7 +181,28 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
   wyglad.append(nowy('h3', undefined, '🎨 Postać'));
   const plotno = nowy('canvas', 'podglad-postaci');
   const skorki = nowy('div', 'skorki');
-  const pg = podglad(plotno);
+  const postacie = nowy('div', 'skorki postacie');
+  const pg = podglad(plotno, u.postac);
+  const opisPostaci = nowy('p', 'podp');
+  const pokazPostac = () => {
+    skorki.hidden = u.postac !== 'pionek';
+    opisPostaci.textContent = u.postac === 'pionek'
+      ? 'Pionek z prostych brył — kolory skórek poniżej. Aurę nosi każda postać.'
+      : `${POSTACI[u.postac].nazwa}: stoi, chodzi, biega, rozmawia, macha i podnosi skarby. Aurę z Drzewka nosi w grze. Plik ~5,5 MB wczytuje się dopiero po wyborze.`;
+  };
+  for (const x of POSTACIE) {
+    const b = nowy('button', `skorka${x === u.postac ? ' wybrana' : ''}`, x === 'pionek' ? '🧩 Pionek' : `${POSTACI[x].emoji} ${POSTACI[x].nazwa.split(' ')[0] === 'Flash' ? 'Flash BoB' : POSTACI[x].nazwa.split(' ')[0]}`);
+    b.type = 'button';
+    b.dataset.postac = x;
+    b.addEventListener('click', () => {
+      u = { ...u, postac: x };
+      zapiszU();
+      for (const c of postacie.children) c.classList.toggle('wybrana', (c as HTMLElement).dataset.postac === x);
+      pg.ustawPostac(x);
+      pokazPostac();
+    });
+    postacie.append(b);
+  }
   for (const x of SKORKI) {
     const b = nowy('button', `skorka${x === u.skorka ? ' wybrana' : ''}`, WYGLAD_SKOREK[x].nazwa);
     b.type = 'button';
@@ -180,7 +215,8 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
     });
     skorki.append(b);
   }
-  wyglad.append(plotno, skorki, nowy('p', 'podp', 'Skórkę i aurę nosi też postać w zwykłej grze.'));
+  wyglad.append(plotno, postacie, skorki, opisPostaci);
+  pokazPostac();
 
   // ── drzewko ──
   const drzewo = nowy('section', 'karta-panelu karta-drzewka');
