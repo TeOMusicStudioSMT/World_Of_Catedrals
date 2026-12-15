@@ -122,7 +122,29 @@ function tynk(p: Plotna, k: THREE.Color, r: () => number) {
   }
 }
 
-const RYSUJ: Record<Exclude<Material, 'gladka'>, (p: Plotna, k: THREE.Color, r: () => number) => void> = { deski, kamien, tynk };
+/** Szachownica 50 cm: jasny marmur (kolor z `wyglad`) i złoto, żyłki, złote fugi. */
+function marmur(p: Plotna, k: THREE.Color, r: () => number) {
+  const n = 4, a = R / n, zloto = new THREE.Color('#c9a04a').convertLinearToSRGB();
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const z = (i + j) % 2 === 1, kol = z ? zloto : k, x = i * a, y = j * a;
+    p.barwa.fillStyle = odcien(kol, z ? 0.95 + r() * 0.1 : 0.92 + r() * 0.1); p.barwa.fillRect(x, y, a, a);
+    p.szor.fillStyle = szary(z ? 0.22 : 0.3); p.szor.fillRect(x, y, a, a);
+    p.wys.fillStyle = szary(0.6); p.wys.fillRect(x, y, a, a);
+    // żyłki: cienkie, łamane linie przez płytę
+    for (let s = 0; s < 3; s++) {
+      p.barwa.strokeStyle = odcien(kol, z ? 0.7 : 0.62 + r() * 0.15); p.barwa.lineWidth = 0.5 + r() * 1.2;
+      p.barwa.beginPath(); let px = x + r() * a, py = y; p.barwa.moveTo(px, py);
+      while (py < y + a) { px += (r() - 0.5) * 18; py += 6 + r() * 12; p.barwa.lineTo(Math.min(x + a, Math.max(x, px)), Math.min(y + a, py)); }
+      p.barwa.stroke();
+    }
+  }
+  // złote fugi
+  p.barwa.strokeStyle = odcien(zloto, 1.15); p.barwa.lineWidth = 2;
+  p.wys.strokeStyle = szary(0.45); p.wys.lineWidth = 2;
+  for (const ctx of [p.barwa, p.wys]) for (let i = 0; i <= n; i++) { ctx.beginPath(); ctx.moveTo(i * a, 0); ctx.lineTo(i * a, R); ctx.moveTo(0, i * a); ctx.lineTo(R, i * a); ctx.stroke(); }
+}
+
+const RYSUJ: Record<Exclude<Material, 'gladka'>, (p: Plotna, k: THREE.Color, r: () => number) => void> = { deski, kamien, tynk, marmur };
 const pamiec = new Map<string, THREE.MeshStandardMaterial>();
 
 /** Materiał PBR dla powierzchni z motywu. `gladka` = dawny jednolity kolor. UV geometrii mają być w metrach. */
@@ -145,7 +167,7 @@ export function materialPowierzchni(rodzaj: Material, kolor: string, ziarno = 1)
     };
     mat = new THREE.MeshStandardMaterial({
       map: tex(p.barwa, true), roughnessMap: tex(p.szor, false), bumpMap: tex(p.wys, false),
-      bumpScale: rodzaj === 'kamien' ? 4 : 2, roughness: 1, metalness: 0,
+      bumpScale: rodzaj === 'kamien' ? 4 : rodzaj === 'marmur' ? 0.8 : 2, roughness: 1, metalness: 0,
     });
   }
   pamiec.set(klucz, mat);

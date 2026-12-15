@@ -13,6 +13,8 @@ import { utworzMuzyke } from './silnik/muzyka.ts';
 import { adresDanych, adresMuzyki } from './silnik/adresy.ts';
 import { utworzFlagi, zacznijOdNowa } from './silnik/flagi.ts';
 import { utworzPokretla } from './silnik/pokretla.ts';
+import { utworzZnicze } from './silnik/znicze.ts';
+import { utworzWiazki } from './silnik/wiazki.ts';
 import { utworzKarte } from './silnik/karta.ts';
 
 interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[] }
@@ -121,6 +123,8 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const flagi = PROBA === null ? utworzFlagi(m.swiat) : { ma: () => false, spelnia: (w?: string[]) => !(w ?? []).length, daj: () => false, zabierz: () => false, lista: () => [] };
   // 🔁 pokrętła: położenia z przeglądarki, flaga zgodna z położeniem (próba Stada patrzy od startu i nic nie zapisuje)
   const pokretla = utworzPokretla(m.swiat, m.id, pokoj.elementy, flagi, PROBA === null);
+  const wiazki = utworzWiazki(scena, m.wiazki ?? [], flagi);
+  const znicze = utworzZnicze(pokoj.elementy, flagi);
   const karta = utworzKarte($('karta'));
   const zagadkowy = m.obiekty.some((o) => o.akcja?.wymaga || o.akcja?.daje) || m.skarby.some((s) => s.daje);
   $('odnowa').hidden = !zagadkowy && !flagi.lista().length;
@@ -164,6 +168,13 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     }
     else if (a.rodzaj === 'zagadka') karta.zagadka(el.id, a, !!a.daje && flagi.ma(a.daje), () => flagi.daj(a.daje));
     else if (a.rodzaj === 'kurs') karta.kurs(el.id, a, !!a.daje && flagi.ma(a.daje), () => flagi.daj(a.daje));
+    else if (a.rodzaj === 'znicz') {
+      const w = znicze.zapal(el.id);
+      komunikat(w === 'zgasly' ? '💨 Wszystkie kule gasną — nie ta kolejność. Zacznij od nowa.'
+        : w === 'juz' ? `${el.def.nazwa || 'Kula'} już płonie.`
+        : a.po || `✨ ${el.def.nazwa || 'Kula'} rozbłyska.`, 5000);
+    }
+    else if (a.rodzaj === 'receptura') karta.receptura(el.id, a, !!a.daje && flagi.ma(a.daje), () => flagi.daj(a.daje));
     else if (a.rodzaj === 'pokretlo') {
       const p = pokretla.obroc(el.id);
       komunikat(p === a.dobra && a.po ? a.po : `🔁 ${el.def.nazwa || el.id} patrzy teraz: ${a.pozycje[p]}`, 4000);
@@ -273,8 +284,20 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     // `znikaPo`: rzecz znika, gdy świat ma flagę (runy topnieją po zagadce) — bez kolizji i bez akcji
     for (const e of pokoj.elementy.values()) { const f = (e.def as Obiekt).znikaPo; if (f) e.grupa.visible = !flagi.ma(f); }
     pokretla.krok(dt);
+    wiazki.krok(dt);
+    znicze.krok(dt, czas);
     // 🧭 wyznaczony kurs: astrolabium powoli się obraca (pierścienie „ruszyły”)
     for (const e of pokoj.elementy.values()) { const a = (e.def as Obiekt).akcja; if (a?.rodzaj === 'kurs' && a.daje && flagi.ma(a.daje)) e.grupa.rotation.y += dt * 0.5; }
+    // ⚗️ uwarzony eliksir: nad kociołkiem pulsuje zielony blask
+    for (const e of pokoj.elementy.values()) {
+      const a = (e.def as Obiekt).akcja;
+      if (a?.rodzaj !== 'receptura' || !a.daje) continue;
+      let blask = e.grupa.getObjectByName('blask-eliksiru') as THREE.PointLight | undefined;
+      if (flagi.ma(a.daje)) {
+        if (!blask) { blask = new THREE.PointLight('#5dff8a', 0, 5, 1.6); blask.name = 'blask-eliksiru'; blask.position.y = (e.def as Obiekt).wysokosc + 0.4; e.grupa.add(blask); }
+        blask.intensity = 2.2 + Math.sin(czas * 3) * 0.8;
+      } else if (blask) blask.intensity = 0;
+    }
     const kolizje = [...pokoj.elementy.values()].filter((e) => e.rodzaj === 'obiekt' && e.grupa.visible && (e.def as Obiekt).kolizja && e.stan !== 'laduje').map((e) => e.aabb);
     const v = wolny ? krokRuchu(gracz, dt, { przod, bok, bieg: klawisze.has('ShiftLeft') || klawisze.has('ShiftRight') }, kam.yaw, kolizje, m.wymiary.x / 2, m.wymiary.z / 2) : 0;
 
@@ -318,6 +341,9 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     window.__gra.podejdz = (id: string) => { const el = pokoj.elementy.get(id); if (!el || zajete()) return false; podejdz(el); return true; };
     window.__gra.zamknijKarte = () => karta.zamknij();
     window.__gra.kurs = (u?: number[]) => karta.wyznaczKurs(u);
+    window.__gra.warz = (u?: number[]) => karta.warz(u);
+    window.__gra.znicze = () => znicze.stan();
+    window.__gra.wiazki = () => wiazki.swieca();
     window.__gra.idzNa = (x: number, z: number) => { oczekujaca = null; gracz.cel = new THREE.Vector3(x, 0, z); };
   }
   if (parametry.has('test')) window.__klatki = (n: number, dt = 1 / 30) => { for (let i = 0; i < n; i++) klatka(dt); return { x: window.__gra.x, z: window.__gra.z }; };
