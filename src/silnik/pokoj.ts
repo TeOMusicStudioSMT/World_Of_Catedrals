@@ -44,6 +44,8 @@ export interface Pokoj {
   gotowe: Promise<void>;
   /** Co klatkę: migotanie latarni i chowanie ścian, które kamera widzi od zewnątrz. */
   aktualizuj(czas: number, kamera: THREE.Camera): void;
+  /** NPC ze szkieletem: macha i gestykuluje, póki trwa rozmowa (`trwa = false` — wraca do stania). */
+  rozmowa(id: string, trwa: boolean): void;
   usun(): void;
 }
 
@@ -115,35 +117,65 @@ function wczytajBryle(bryla: string): Promise<{ model: THREE.Group; klipy: THREE
 }
 
 /**
- * 🧍 Wspólny klip stania dla NPC ze szkieletem Mixamo bez własnych klipów (Mistrz Pauzy, Fungibulba): „stoi” Kapitana
- * z lekkiego katalogu, same obroty kości — przesunięcia niosą proporcje Kapitana, więc zostają w modelu NPC.
+ * 🧍 Wspólne klipy dla NPC ze szkieletem Mixamo bez własnych klipów (Mistrz Pauzy, Fungibulba): „stoi”, „macha”, „mowi”
+ * Kapitana z lekkiego katalogu, same obroty kości — przesunięcia niosą proporcje Kapitana, więc zostają w modelu NPC.
  * Brak katalogu = NPC stoi nieruchomo, jak dawniej.
  */
-let wspolneStanie: Promise<THREE.AnimationClip | null> | null = null;
-function klipStania(): Promise<THREE.AnimationClip | null> {
-  wspolneStanie ??= loader.loadAsync('katalog/postaci/kapitan.glb').then((g) => {
-    const c = g.animations.find((a) => a.name === 'stoi');
-    return c ? new THREE.AnimationClip('stoi', c.duration, c.tracks.filter((t) => t.name.endsWith('.quaternion'))) : null;
-  }, () => null);
-  return wspolneStanie;
+let wspolneKlipy: Promise<THREE.AnimationClip[]> | null = null;
+function klipyWspolne(): Promise<THREE.AnimationClip[]> {
+  wspolneKlipy ??= loader.loadAsync('katalog/postaci/kapitan.glb').then(
+    (g) => g.animations.filter((a) => ['stoi', 'macha', 'mowi'].includes(a.name))
+      .map((c) => new THREE.AnimationClip(c.name, c.duration, c.tracks.filter((t) => t.name.endsWith('.quaternion')))),
+    () => [],
+  );
+  return wspolneKlipy;
 }
-/** NPC ożywa klipem stania: własnym („stoi” z katalogu postaci) albo wspólnym. Każdy w innej fazie, żeby nie oddychali razem. */
-async function ozyw(model: THREE.Object3D, klipy: THREE.AnimationClip[], miksery: THREE.AnimationMixer[]) {
+
+/** Ożywiony NPC: stoi w pętli; przy rozmowie macha raz i gestykuluje, aż okno dialogu się zamknie. */
+interface Ozywiony { mikser: THREE.AnimationMixer; stoi: THREE.AnimationAction; macha: THREE.AnimationAction | null; mowi: THREE.AnimationAction | null; rozmawia: boolean }
+
+/** NPC ożywa klipem stania: własnym (z katalogu postaci) albo wspólnym. Każdy w innej fazie, żeby nie oddychali razem. */
+async function ozyw(model: THREE.Object3D, klipy: THREE.AnimationClip[]): Promise<Ozywiony | null> {
   let skora = false, mixamo = false;
   model.traverse((o) => {
     if ((o as THREE.SkinnedMesh).isSkinnedMesh) skora = true;
     if ((o as THREE.Bone).isBone && o.name.startsWith('mixamorig')) mixamo = true;
   });
-  if (!skora) return;
-  const klip = klipy.find((k) => k.name === 'stoi') ?? (mixamo ? await klipStania() : null);
-  if (!klip) return;
+  if (!skora) return null;
+  const wlasne = klipy.some((k) => k.name === 'stoi') ? klipy : mixamo ? await klipyWspolne() : [];
+  const klip = (n: string) => wlasne.find((k) => k.name === n) ?? null;
+  const stoiK = klip('stoi');
+  if (!stoiK) return null;
   const mikser = new THREE.AnimationMixer(model);
-  const a = mikser.clipAction(klip);
-  a.time = Math.random() * klip.duration;
-  a.timeScale = 0.9 + Math.random() * 0.2;
-  a.play();
-  model.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.frustumCulled = false; });   // poza z klipu wychodzi poza obrys spoczynkowy
-  miksery.push(mikser);
+  const stoi = mikser.clipAction(stoiK);
+  stoi.time = Math.random() * stoiK.duration;
+  stoi.timeScale = 0.9 + Math.random() * 0.2;
+  stoi.play();
+  const raz = (k: THREE.AnimationClip | null) => {
+    if (!k) return null;
+    const a = mikser.clipAction(k);
+    a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true;
+    return a;
+  };
+  const macha = raz(klip('macha'));
+  const mowiK = klip('mowi');
+  const mowi = mowiK ? mikser.clipAction(mowiK) : null;
+  const o: Ozywiony = { mikser, stoi, macha, mowi, rozmawia: false };
+  // po machnięciu: dalej gest rozmowy (póki trwa), inaczej z powrotem stanie
+  mikser.addEventListener('finished', (e) => {
+    if (e.action !== macha) return;
+    const dalej = o.rozmawia && mowi ? mowi : stoi;
+    dalej.reset().play(); macha.crossFadeTo(dalej, 0.35, false);
+  });
+  model.traverse((x) => { if ((x as THREE.Mesh).isMesh) x.frustumCulled = false; });   // poza z klipu wychodzi poza obrys spoczynkowy
+  return o;
+}
+
+/** Przejście płynne: z tego, co gra, do `na`. */
+function przejdz(o: Ozywiony, na: THREE.AnimationAction) {
+  const teraz = [o.stoi, o.macha, o.mowi].find((a) => a && a !== na && a.isRunning() && a.getEffectiveWeight() > 0.5);
+  na.reset().play();
+  if (teraz) teraz.crossFadeTo(na, 0.3, false);
 }
 
 /** Sprowadza model do wysokości `h`: podstawa na y = 0, środek w x/z na 0. */
@@ -294,7 +326,7 @@ export function zbudujPokoj(scena: THREE.Scene, m: ManifestPokoju): Pokoj {
   // ── obiekty i skarby ──
   const elementy = new Map<string, ElementPokoju>();
   const ladowania: Promise<void>[] = [];
-  const miksery: THREE.AnimationMixer[] = [];
+  const ozywieni = new Map<string, Ozywiony>();
   const postaw = (def: Obiekt | Skarb, rodzaj: 'obiekt' | 'skarb') => {
     const grupa = new THREE.Group();
     grupa.name = `${rodzaj}:${def.id}`;
@@ -316,7 +348,7 @@ export function zbudujPokoj(scena: THREE.Scene, m: ManifestPokoju): Pokoj {
       el.stan = 'gotowa';
     } else if (def.bryla) {
       ladowania.push(wczytajBryle(def.bryla).then(
-        ({ model, klipy }) => { const w = doWysokosci(model, def.wysokosc); zCieniem(w); gotowa(w); el.stan = 'gotowa'; void ozyw(model, klipy, miksery); },
+        ({ model, klipy }) => { const w = doWysokosci(model, def.wysokosc); zCieniem(w); gotowa(w); el.stan = 'gotowa'; void ozyw(model, klipy).then((oz) => { if (oz) ozywieni.set(def.id, oz); }); },
         (e: unknown) => { gotowa(ramkaBledu(def.wysokosc)); el.stan = 'blad'; el.blad = e instanceof Error ? e.message : String(e); },
       ));
     }
@@ -330,7 +362,7 @@ export function zbudujPokoj(scena: THREE.Scene, m: ManifestPokoju): Pokoj {
     gotowe: Promise.all(ladowania).then(() => undefined),
     aktualizuj(czas, kamera) {
       const dt = Math.min(0.1, Math.max(0, czas - poprzedni)); poprzedni = czas;
-      for (const mk of miksery) mk.update(dt);
+      for (const o of ozywieni.values()) o.mikser.update(dt);
       for (const l of latarnie) {
         const f = 1 + 0.07 * Math.sin(czas * 7.3 + l.faza) + 0.045 * Math.sin(czas * 13.7 + l.faza * 2.3) + 0.03 * Math.sin(czas * 23.1 + l.faza);
         l.swiatlo.intensity = l.moc * f;
@@ -338,6 +370,13 @@ export function zbudujPokoj(scena: THREE.Scene, m: ManifestPokoju): Pokoj {
       }
       for (const s of sciany) s.grupa.visible = kamera.position.clone().sub(s.punkt).dot(s.normalna) > 0;
     },
-    usun() { for (const mk of miksery) mk.stopAllAction(); scena.remove(korzen); },
+    rozmowa(id, trwa) {
+      const o = ozywieni.get(id);
+      if (!o || o.rozmawia === trwa) return;
+      o.rozmawia = trwa;
+      if (trwa) przejdz(o, o.macha ?? o.mowi ?? o.stoi);
+      else if (!o.macha?.isRunning()) przejdz(o, o.stoi);
+    },
+    usun() { for (const o of ozywieni.values()) o.mikser.stopAllAction(); scena.remove(korzen); },
   };
 }

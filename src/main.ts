@@ -200,6 +200,8 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     zacznijOdNowa(kluczSwiata);
     location.reload();
   });
+  /** NPC, z którym trwa rozmowa: gestykuluje, póki okno dialogu otwarte. */
+  let rozmowca: string | null = null;
   const zajete = () => !!okno.otwarty() || !!karta.otwarta() || !!filmy.otwarty();
   // 🎲 pokój gracza: Zagraj = ten sam adres gry z pokojem w części #p= (bez serwera); 📤 Udostępnij w rogu
   const grajPokoj = async (p: ManifestPokoju) => {
@@ -241,7 +243,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     if (!flagi.spelnia(a.wymaga)) { komunikat(opisZamkniecia(a), 6000); return; }
     // 🎬 scena przed akcją (Ołtarz Słowa, Portal): raz na świat; akcja rusza po filmie albo po „Pomiń”
     if (filmy.przed(el.id, () => dzialaj(el))) return;
-    if (a.rodzaj === 'dialog') { okno.otworz(a.dialog); flagi.daj(a.daje); bohater?.akcja('mowi'); }
+    if (a.rodzaj === 'dialog') { okno.otworz(a.dialog); flagi.daj(a.daje); bohater?.akcja('mowi'); pokoj.rozmowa(el.id, true); rozmowca = el.id; }
     else if (a.rodzaj === 'opis') { komunikat(a.tekst, 7000); flagi.daj(a.daje); }
     else if (a.rodzaj === 'wskazowka') {
       // tablica bez własnego obrazu: karta pokazuje tę samą planszę, którą widać na ścianie (ostry tekst z manifestu)
@@ -437,6 +439,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
 
     ustawWidok(dt);
     pokoj.aktualizuj(czas, kamera);
+    if (rozmowca && !okno.otwarty()) { pokoj.rozmowa(rozmowca, false); rozmowca = null; }
     renderer.render(scena, kamera);
     // 💭 dymek Towarzysza nad głową postaci
     const mysl = agent?.dymek() ?? null;
