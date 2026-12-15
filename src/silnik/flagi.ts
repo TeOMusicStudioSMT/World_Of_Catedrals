@@ -5,6 +5,7 @@
  */
 import { kluczSkarbow } from './skarby.ts';
 import { kluczPokretel } from './pokretla.ts';
+import { kluczFilmow } from './media.ts';
 
 const klucz = (swiat: string) => `swiaty-katedry:flagi:${swiat}`;
 
@@ -43,9 +44,10 @@ export function utworzFlagi(swiat: string): Flagi {
   };
 }
 
-/** Świat od początku: bez flag, zebranych skarbów i ustawionych pokręteł. */
+/** Świat od początku: bez flag, zebranych skarbów, ustawionych pokręteł i obejrzanych scen. */
 export function zacznijOdNowa(swiat: string) {
   localStorage.removeItem(klucz(swiat));
   localStorage.removeItem(kluczSkarbow(swiat));
   localStorage.removeItem(kluczPokretel(swiat));
+  localStorage.removeItem(kluczFilmow(swiat));   // 🎬 obejrzane sceny też od nowa
 }

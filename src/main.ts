@@ -21,6 +21,7 @@ import { utworzKarte } from './silnik/karta.ts';
 import { SWIAT_GRACZA } from './silnik/generator.ts';
 import { wczytajPokoj, znajdzMojPokoj, spakuj } from './silnik/udostepnianie.ts';
 import { kartaKreatora, kartaUdostepnij } from './silnik/kreator.ts';
+import { utworzSpotify, utworzFilmy } from './silnik/media.ts';
 
 interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[] }
 
@@ -138,7 +139,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const pokoj = zbudujPokoj(scena, m);
   if (KADR) {
     scena.fog = null;   // Zimowa Nawa ma mgłę — z kamery nad pokojem zostałaby szara plama
-    for (const id of ['hud', 'szept', 'komunikat', 'podpowiedz', 'dialog', 'pomoc', 'odnowa']) $(id).style.display = 'none';
+    for (const id of ['hud', 'szept', 'komunikat', 'podpowiedz', 'dialog', 'pomoc', 'odnowa', 'spotify', 'odtwarzacz', 'film']) $(id).style.display = 'none';
   }
   const gracz = utworzGracza(scena, m.start.x, m.start.z, m.start.obrot);
   if (m.motyw?.cienie) gracz.grupa.traverse((o) => { o.castShadow = true; });
@@ -152,6 +153,12 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   // 🗝️ escape room: odkrycia świata (próba Stada zaczyna bez nich i nic nie zapisuje — patrzy na pokój „od wejścia”)
   const flagi = PROBA === null ? utworzFlagi(kluczSwiata) : { ma: () => false, spelnia: (w?: string[]) => !(w ?? []).length, daj: () => false, zabierz: () => false, lista: () => [] };
   // 🔁 pokrętła: położenia z przeglądarki, flaga zgodna z położeniem (próba Stada patrzy od startu i nic nie zapisuje)
+  // 🎬 sceny z YouTube słuchają flag: każda NOWA flaga sprawdza, czy jakaś scena nie czeka (mechanika zagadek bez zmian)
+  const media = PROBA === null && !KADR;
+  const filmy = utworzFilmy($('film'), m.filmy ?? [], kluczSwiata, (f) => flagi.ma(f), muzyka, media);
+  const dajFlage = flagi.daj;
+  flagi.daj = (f) => { const nowa = dajFlage(f); if (nowa) filmy.sprawdz(); return nowa; };
+  const spotify = utworzSpotify($('spotify'), $('odtwarzacz'), media ? m.spotify : undefined, muzyka);
   const pokretla = utworzPokretla(kluczSwiata, m.id, pokoj.elementy, flagi, PROBA === null);
   const wiazki = utworzWiazki(scena, m.wiazki ?? [], flagi);
   const znicze = utworzZnicze(pokoj.elementy, flagi);
@@ -165,7 +172,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     zacznijOdNowa(kluczSwiata);
     location.reload();
   });
-  const zajete = () => !!okno.otwarty() || !!karta.otwarta();
+  const zajete = () => !!okno.otwarty() || !!karta.otwarta() || !!filmy.otwarty();
   // 🎲 pokój gracza: Zagraj = ten sam adres gry z pokojem w części #p= (bez serwera); 📤 Udostępnij w rogu
   const grajPokoj = async (p: ManifestPokoju) => {
     const q = new URLSearchParams();
@@ -398,9 +405,11 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       x: +gracz.grupa.position.x.toFixed(3), z: +gracz.grupa.position.z.toFixed(3), predkosc: +v.toFixed(2),
       blisko: blisko?.id ?? null, dialog: okno.otwarty(), skarby: { zebrane, wszystkie: wszystkieSkarby },
       bryly: b, muzyka: muzyka.stan(), zasieg: ZASIEG, flagi: flagi.lista(), karta: karta.otwarta(), pokretla: pokretla.stan(),
+      film: filmy.otwarty(), spotify: spotify.stan(),
     });
   };
   renderer.setAnimationLoop(() => klatka());
+  filmy.sprawdz();   // scena na wejście (albo na flagę zdobytą wcześniej, a jeszcze nieobejrzaną)
   // ?test: testy (i ukryty panel przeglądarki, w którym pętla animacji stoi) kręcą grą klatka po klatce
   if (parametry.has('test')) {
     window.__gra.odpowiedz = (t: string) => karta.odpowiedz(t);
