@@ -16,12 +16,15 @@ export const OPIS_SILNIKA: Record<Silnik, string> = {
 
 export const SKORKI = ['pierwotna', 'mosiadz', 'lod', 'obsydian', 'witraz'] as const;
 export type Skorka = typeof SKORKI[number];
+/** 🧍 Postać gracza (katalog/postaci/<id>.glb, scripts/zbierz-postaci.mjs); `pionek` = dawna postać z brył i skórek. */
+export const POSTACIE = ['kapitan', 'wiesio', 'bella', 'flashbob', 'jadziunia', 'pionek'] as const;
+export type IdPostaci = typeof POSTACIE[number];
 
-export interface Ustawienia { silnik: Silnik; model: string; adres: string; skorka: Skorka; zapamietajKlucz: boolean; /** 🔗 kiedy sparowano z własną Katedrą (ISO) */ sparowano?: string }
+export interface Ustawienia { silnik: Silnik; model: string; adres: string; skorka: Skorka; postac: IdPostaci; zapamietajKlucz: boolean; /** 🔗 kiedy sparowano z własną Katedrą (ISO) */ sparowano?: string }
 
 const KLUCZ = 'room-companion:ustawienia';
 const kluczApi = (s: Silnik) => `room-companion:klucz:${s}`;
-const DOMYSLNE: Ustawienia = { silnik: 'lokalny', model: '', adres: '', skorka: 'pierwotna', zapamietajKlucz: false };
+const DOMYSLNE: Ustawienia = { silnik: 'lokalny', model: '', adres: '', skorka: 'pierwotna', postac: 'kapitan', zapamietajKlucz: false };
 
 export function czytajUstawienia(): Ustawienia {
   let u: Partial<Ustawienia> = {};
@@ -31,6 +34,7 @@ export function czytajUstawienia(): Ustawienia {
     model: typeof u.model === 'string' ? u.model.slice(0, 200) : '',
     adres: typeof u.adres === 'string' ? u.adres.slice(0, 300) : '',
     skorka: SKORKI.includes(u.skorka as Skorka) ? u.skorka as Skorka : DOMYSLNE.skorka,
+    postac: POSTACIE.includes(u.postac as IdPostaci) ? u.postac as IdPostaci : DOMYSLNE.postac,
     zapamietajKlucz: u.zapamietajKlucz === true,
     ...(typeof u.sparowano === 'string' && !Number.isNaN(Date.parse(u.sparowano)) ? { sparowano: u.sparowano } : {}),
   };

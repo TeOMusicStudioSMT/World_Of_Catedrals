@@ -25,6 +25,7 @@ import { wczytajPokoj, znajdzMojPokoj, spakuj } from './silnik/udostepnianie.ts'
 import { kartaKreatora, kartaUdostepnij } from './silnik/kreator.ts';
 import { utworzSpotify, utworzFilmy } from './silnik/media.ts';
 import { nalozSkorke, utworzAure } from './silnik/postac.ts';
+import { zalozBohatera, type Bohater } from './silnik/bohater.ts';
 import { czytajUstawienia } from './towarzysz/ustawienia.ts';
 import { zasil, zbierzOdkrycia } from './towarzysz/punkty.ts';
 import { aura as auraNasiona } from './towarzysz/drzewko.ts';
@@ -162,6 +163,10 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     return utworzAure(gracz.grupa, auraNasiona(s.ksiega.length, s.kierunek, s.rozdane));
   })() : null;
   if (m.motyw?.cienie) gracz.grupa.traverse((o) => { o.castShadow = true; });
+  // 🧍 postać z Panelu (domyślnie Kapitan Arkadiusz; lekki katalog, bez pliku zostaje pionek). Próba Stada i kadry — pionek.
+  let bohater: Bohater | null = null;
+  const postac = czytajUstawienia().postac;
+  if (PROBA === null && !KADR && postac !== 'pionek') void zalozBohatera(gracz.grupa, postac).then((b) => { bohater = b; });
   const kam: Kamera = { yaw: THREE.MathUtils.degToRad(m.start.obrot), pitch: 0.62, dystans: 6.5 };
   // 🎲 pokój gracza ma własne odkrycia, skarby i pokrętła (każdy pokój osobno, „Od nowa” czyści tylko jego)
   const MOJ = m.swiat === SWIAT_GRACZA;
@@ -227,6 +232,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     dzialan++;
     if (el.rodzaj === 'skarb') {
       skarbiec.zbierz(el);
+      bohater?.akcja('podnosi');
       flagi.daj((el.def as { daje?: string }).daje);
       komunikat(`💎 Zebrano: ${el.def.nazwa}`);
       return;
@@ -235,7 +241,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     if (!flagi.spelnia(a.wymaga)) { komunikat(opisZamkniecia(a), 6000); return; }
     // 🎬 scena przed akcją (Ołtarz Słowa, Portal): raz na świat; akcja rusza po filmie albo po „Pomiń”
     if (filmy.przed(el.id, () => dzialaj(el))) return;
-    if (a.rodzaj === 'dialog') { okno.otworz(a.dialog); flagi.daj(a.daje); }
+    if (a.rodzaj === 'dialog') { okno.otworz(a.dialog); flagi.daj(a.daje); bohater?.akcja('mowi'); }
     else if (a.rodzaj === 'opis') { komunikat(a.tekst, 7000); flagi.daj(a.daje); }
     else if (a.rodzaj === 'wskazowka') {
       // tablica bez własnego obrazu: karta pokazuje tę samą planszę, którą widać na ścianie (ostry tekst z manifestu)
@@ -420,6 +426,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     }
     const kolizje = kolizjeTeraz();
     const v = wolny ? krokRuchu(gracz, dt, { przod, bok, bieg: klawisze.has('ShiftLeft') || klawisze.has('ShiftRight') }, kam.yaw, kolizje, m.wymiary.x / 2, m.wymiary.z / 2) : 0;
+    bohater?.krok(dt, v);
 
     const szept = skarbiec.krok(gracz.grupa.position, czas);
     ostatniSzept = szept;

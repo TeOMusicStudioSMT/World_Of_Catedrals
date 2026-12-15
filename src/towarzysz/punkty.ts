@@ -15,11 +15,15 @@ export interface StanNasiona { ksiega: string[]; kierunek: IdGalezi | null; rozd
 
 const pusty = (): StanNasiona => ({ ksiega: [], kierunek: null, rozdane: { swiatlo: 0, mechanizm: 0, slowo: 0 } });
 
+/** Przedrostek zapisu biegu Towarzysza (tryb oglądania). */
+const AGENTA = 'towarzysz.';
+
 export function czytajNasiono(): StanNasiona {
   const s = pusty();
   try {
     const v = JSON.parse(localStorage.getItem(KLUCZ) ?? '{}') as Partial<StanNasiona>;
-    if (Array.isArray(v.ksiega)) s.ksiega = v.ksiega.filter((x): x is string => typeof x === 'string').slice(0, MAX_KSIEGI);
+    // odkrycia biegu Towarzysza (zapis `towarzysz.<świat>`) nie rosną w Nasiono gracza — sprząta też wpis, który wszedł przed poprawką
+    if (Array.isArray(v.ksiega)) s.ksiega = v.ksiega.filter((x): x is string => typeof x === 'string' && !x.startsWith(AGENTA)).slice(0, MAX_KSIEGI);
     if (v.kierunek && v.kierunek in s.rozdane) s.kierunek = v.kierunek;
     for (const g of Object.keys(s.rozdane) as IdGalezi[]) {
       const n = v.rozdane?.[g];
@@ -57,7 +61,7 @@ export function zbierzOdkrycia(): StanNasiona {
   let s = czytajNasiono();
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (!k?.startsWith(FLAGI)) continue;
+    if (!k?.startsWith(FLAGI) || k.startsWith(FLAGI + AGENTA)) continue;   // świat agenta: osobny zapis, nie Twoje odkrycia
     try { const l: unknown = JSON.parse(localStorage.getItem(k) ?? '[]'); if (Array.isArray(l)) s = zasil(k.slice(FLAGI.length), l.filter((x): x is string => typeof x === 'string')); } catch { /* pomiń */ }
   }
   return s;
