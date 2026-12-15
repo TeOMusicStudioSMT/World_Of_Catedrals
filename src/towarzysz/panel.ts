@@ -1,14 +1,16 @@
 /**
  * 🤖 Panel Katedry AI (RooM Companion, Faza 1): silnik Towarzysza, skórka z podglądem 3D, Drzewko Umiejętności.
- * Autonomiczny agent przyjdzie w Fazie 2 — tu tylko ustawienia i podgląd, gotowe pod niego.
+ * Faza 2: „🔗 Paruj z własną Katedrą” (jedno kliknięcie: Most + Ollama + model do gry) i start trybu oglądania.
  */
 import * as THREE from 'three';
 import { utworzGracza } from '../silnik/ruch.ts';
 import { nalozSkorke, utworzAure, WYGLAD_SKOREK, type AuraPostaci } from '../silnik/postac.ts';
 import {
   SILNIKI, OPIS_SILNIKA, SKORKI, czytajUstawienia, zapiszUstawienia, czytajKlucz, zapiszKlucz, zapomnijWszystkieKlucze,
-  sprawdzPolaczenie, type Silnik, type Skorka,
+  sprawdzPolaczenie, parujZKatedra, wybierzModelGry, type Silnik, type Skorka, type Ustawienia,
 } from './ustawienia.ts';
+import { adresGry, KLUCZ_OSTATNIEGO } from '../start/ekranStartowy.ts';
+import { zapomnijBieg } from './ogladanie.ts';
 import { zbierzOdkrycia, wybierzKierunek, wolne, type StanNasiona } from './punkty.ts';
 import { GALEZIE, PIEN, aura, etapPnia, poziomGalezi, rysujDrzewko } from './drzewko.ts';
 
@@ -75,6 +77,16 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
   // ── silnik ──
   const silnik = nowy('section', 'karta-panelu');
   silnik.append(nowy('h3', undefined, '🧠 Silnik'));
+  const paruj = nowy('button', 'paruj', '🔗 Paruj z własną Katedrą');
+  paruj.type = 'button';
+  paruj.title = 'Most Wiesia + Ollama na tym komputerze: sprawdzę połączenie i sam wybiorę model do gry';
+  const sparowano = nowy('p', 'podp');
+  const pokazParowanie = () => {
+    sparowano.textContent = u.silnik === 'lokalny' && u.sparowano
+      ? `🔗 Sparowano ${new Date(u.sparowano).toLocaleDateString('pl-PL')} · model do gry: ${u.model || '—'}`
+      : 'Jedno kliknięcie: silnik lokalny, sprawdzenie mostu i Ollamy, model do gry wybrany i zapamiętany. Nic nie wychodzi z komputera.';
+  };
+  silnik.append(paruj, sparowano);
   const wybor = nowy('select');
   for (const x of SILNIKI) wybor.append(new Option(OPIS_SILNIKA[x], x));
   wybor.value = u.silnik;
@@ -112,7 +124,19 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
     klucz.placeholder = u.silnik === 'custom' ? 'Klucz API (jeśli serwer go wymaga)' : 'Klucz API';
   };
   const zapiszU = () => { zapiszUstawienia(u); };
-  wybor.addEventListener('change', () => { u = { ...u, silnik: wybor.value as Silnik }; zapiszU(); pokazPola(); wynik.textContent = ''; lista.innerHTML = ''; });
+  wybor.addEventListener('change', () => { u = { ...u, silnik: wybor.value as Silnik }; zapiszU(); pokazPola(); pokazParowanie(); wynik.textContent = ''; lista.innerHTML = ''; });
+  paruj.addEventListener('click', async () => {
+    paruj.disabled = true;
+    wynik.className = 'wynik'; wynik.textContent = '🔗 Paruję…';
+    const w = await parujZKatedra();
+    paruj.disabled = false;
+    u = w.ustawienia;
+    wybor.value = u.silnik; model.value = u.model; pokazPola(); pokazParowanie();
+    wynik.className = w.ok ? 'wynik dobrze' : 'wynik zle';
+    wynik.textContent = w.tekst;
+    lista.innerHTML = '';
+    for (const m of w.modele ?? []) lista.append(new Option(m, m));
+  });
   adres.addEventListener('change', () => { u = { ...u, adres: adres.value.trim() }; zapiszU(); });
   model.addEventListener('change', () => { u = { ...u, model: model.value.trim() }; zapiszU(); });
   klucz.addEventListener('change', () => zapiszKlucz(u.silnik, klucz.value.trim(), u.zapamietajKlucz));
@@ -128,12 +152,15 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
     wynik.textContent = w.tekst;
     lista.innerHTML = '';
     for (const m of w.modele ?? []) lista.append(new Option(m, m));
+    // lokalny bez modelu: wybierz sam (ten sam wybór co przy parowaniu)
+    if (w.ok && u.silnik === 'lokalny' && !u.model) { u = { ...u, model: wybierzModelGry(w.modele ?? []) }; model.value = u.model; zapiszU(); }
   });
   zapomnij.addEventListener('click', () => { zapomnijWszystkieKlucze(); klucz.value = ''; wynik.className = 'wynik'; wynik.textContent = 'Klucze zapomniane.'; });
   const rzad = nowy('div', 'rzad');
   rzad.append(sprawdz, zapomnij);
   silnik.append(wybor, adres, klucz, zapamietaj, ostrzezenie, model, lista, rzad, wynik);
   pokazPola();
+  pokazParowanie();
 
   // ── skórka + podgląd ──
   const wyglad = nowy('section', 'karta-panelu');
@@ -179,8 +206,36 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
   const agent = nowy('section', 'karta-panelu');
   const start = nowy('button', undefined, '▶ Towarzysz wchodzi do pokoju');
   start.type = 'button';
-  start.disabled = true;
-  agent.append(nowy('h3', undefined, '🚪 Gra Towarzysza'), start, nowy('p', 'podp', 'Faza 2: autonomiczny agent przejdzie pokoje sam, a Ty będziesz patrzeć. Na razie Towarzysz rośnie z Twoich odkryć.'));
+  const gdzie = nowy('select');
+  gdzie.append(new Option('🍺 Karczma Latarników — początek Prologu', 'one-jo-puso/karczma'), new Option('⛪ Mini Katedra', 'one-jo-puso/mini-katedra'));
+  try {
+    const o = JSON.parse(localStorage.getItem(KLUCZ_OSTATNIEGO) ?? 'null') as { swiat?: string; pokoj?: string; nazwa?: string } | null;
+    if (o?.swiat && o.pokoj && ![...gdzie.options].some((x) => x.value === `${o.swiat}/${o.pokoj}`)) gdzie.append(new Option(`▶ ${o.nazwa ?? o.pokoj} — Twój ostatni pokój`, `${o.swiat}/${o.pokoj}`));
+  } catch { /* bez ostatniego */ }
+  const odNowa = nowy('label', 'zapamietaj');
+  const odNowaCb = nowy('input');
+  odNowaCb.type = 'checkbox';
+  odNowaCb.checked = true;
+  odNowa.append(odNowaCb, ' Zacznij od nowa (zapomnij poprzedni bieg Towarzysza)');
+  const wynikStartu = nowy('p', 'wynik');
+  start.addEventListener('click', async () => {
+    start.disabled = true;
+    wynikStartu.className = 'wynik'; wynikStartu.textContent = '🔌 Sprawdzam silnik…';
+    let teraz: Ustawienia = czytajUstawienia();
+    let ok = true, powod = '';
+    if (teraz.silnik === 'lokalny') {
+      const w = await parujZKatedra();   // to samo co 🔗 — bez klikania „Sprawdź” przed każdą grą
+      ok = w.ok; powod = w.tekst; teraz = w.ustawienia;
+    } else if (!teraz.model) { ok = false; powod = 'Wpisz model chmury (po „Sprawdź połączenie”).'; }
+    else if (!czytajKlucz(teraz.silnik) && teraz.silnik !== 'custom') { ok = false; powod = 'Wpisz klucz API.'; }
+    if (!ok) { start.disabled = false; wynikStartu.className = 'wynik zle'; wynikStartu.textContent = powod; return; }
+    zapomnijBieg();
+    if (odNowaCb.checked) for (const k of Object.keys(localStorage)) if (/^swiaty-katedry:[a-z]+:towarzysz\./.test(k)) localStorage.removeItem(k);
+    const [sw, pk] = gdzie.value.split('/');
+    location.href = adresGry({ swiat: sw, pokoj: pk, towarzysz: '1' });
+  });
+  agent.append(nowy('h3', undefined, '🚪 Gra Towarzysza'), gdzie, odNowa, start, wynikStartu,
+    nowy('p', 'podp', 'Towarzysz gra sam na własnym zapisie — Twoje odkrycia, skarby i Paszport zostają nietknięte. Widzi tylko to, co widać na ekranie (bez odpowiedzi). Pauza oddaje Ci sterowanie. Limit: 60 kroków na pokój, 250 na bieg.'));
 
   const siatka = nowy('div', 'siatka-panelu');
   const lewa = nowy('div'), prawa = nowy('div');

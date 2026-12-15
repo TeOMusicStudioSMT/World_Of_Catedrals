@@ -1,5 +1,6 @@
 /**
  * 🚶 Gracz, ruch i kamera. WASD/strzałki idą względem kamery, Shift biegnie, klik na podłodze wyznacza cel.
+ * Klik idzie trasą (`trasa` = kolejne punkty po `cel`, liczone w dojscie.ts), więc gracz obchodzi stoły zamiast w nie wpadać.
  * Kolizja: gracz to koło (promień PROMIEN) przepychane poza prostokąty brył z `kolizja: true` i trzymane w pokoju.
  * Kamera krąży wokół gracza: przeciągnięcie myszą obraca, kółko przybliża.
  */
@@ -14,7 +15,12 @@ export interface Gracz {
   /** Kąt patrzenia w radianach (0 = w stronę -z). */
   kierunek: number;
   cel: THREE.Vector3 | null;
+  /** Punkty po `cel` (trasa dookoła przeszkód); pusta = `cel` jest ostatni. */
+  trasa: THREE.Vector3[];
 }
+
+/** Stój: bez celu i bez reszty trasy. */
+export function zatrzymaj(g: Gracz) { g.cel = null; g.trasa.length = 0; }
 
 export function utworzGracza(scena: THREE.Scene, x: number, z: number, obrotStopnie: number): Gracz {
   const grupa = new THREE.Group();
@@ -30,7 +36,7 @@ export function utworzGracza(scena: THREE.Scene, x: number, z: number, obrotStop
   const kierunek = THREE.MathUtils.degToRad(obrotStopnie);
   grupa.rotation.y = kierunek;
   scena.add(grupa);
-  return { grupa, kierunek, cel: null };
+  return { grupa, kierunek, cel: null, trasa: [] };
 }
 
 /** Wypycha koło (x, z) poza prostokąt XZ bryły powiększony o promień. */
@@ -49,14 +55,18 @@ export function krokRuchu(g: Gracz, dt: number, w: Wejscie, kamYaw: number, koli
   const p = g.grupa.position;
   let dx = 0, dz = 0;
   if (w.przod || w.bok) {
-    g.cel = null;
+    zatrzymaj(g);
     // przód = od kamery do gracza, prawo = przód obrócony o 90°
     const fx = -Math.sin(kamYaw), fz = -Math.cos(kamYaw);
     dx = fx * w.przod - fz * w.bok;
     dz = fz * w.przod + fx * w.bok;
   } else if (g.cel) {
     dx = g.cel.x - p.x; dz = g.cel.z - p.z;
-    if (Math.hypot(dx, dz) < 0.12) { g.cel = null; dx = dz = 0; }
+    // punkt pośredni trasy: wystarczy być blisko (płynny zakręt); ostatni: dojść
+    if (Math.hypot(dx, dz) < (g.trasa.length ? 0.2 : 0.12)) {
+      g.cel = g.trasa.shift() ?? null;
+      dx = g.cel ? g.cel.x - p.x : 0; dz = g.cel ? g.cel.z - p.z : 0;
+    }
   }
   const dl = Math.hypot(dx, dz);
   if (dl < 1e-6) return 0;
@@ -75,7 +85,7 @@ export function krokRuchu(g: Gracz, dt: number, w: Wejscie, kamYaw: number, koli
   g.kierunek += roz * Math.min(1, dt * 12);
   g.grupa.rotation.y = g.kierunek;
   // utknięcie na celu (np. cel w środku stołu) = odpuść cel
-  if (g.cel && przed.distanceTo(p) < krok * 0.2) g.cel = null;
+  if (g.cel && przed.distanceTo(p) < krok * 0.2) zatrzymaj(g);
   return przed.distanceTo(p) / Math.max(dt, 1e-6);
 }
 

@@ -7,9 +7,10 @@
 import * as THREE from 'three';
 import type { Obiekt } from './manifest.ts';
 import type { ElementPokoju } from './pokoj.ts';
+import { zapalKule, type WynikZnicza } from './zasady.ts';
 
 type Znicz = Extract<NonNullable<Obiekt['akcja']>, { rodzaj: 'znicz' }>;
-export type WynikZnicza = 'zapalony' | 'gotowe' | 'juz' | 'zgasly' | 'brak';
+export type { WynikZnicza };
 
 export interface Znicze {
   zapal(id: string): WynikZnicza;
@@ -42,12 +43,10 @@ export function utworzZnicze(elementy: Map<string, ElementPokoju>, flagi: { ma(f
       const z = znicze.get(id);
       if (!z) return 'brak';
       const g = grupy.get(z.a.grupa)!;
-      if (g.zapalone >= g.n) return 'juz';
-      if (z.a.kolejnosc <= g.zapalone) return 'juz';
-      if (z.a.kolejnosc !== g.zapalone + 1) { g.zapalone = 0; return 'zgasly'; }
-      g.zapalone++;
-      if (g.zapalone === g.n) { flagi.daj(g.daje); return 'gotowe'; }
-      return 'zapalony';
+      const w = zapalKule(g.zapalone, g.n, z.a.kolejnosc);
+      g.zapalone = w.zapalone;
+      if (w.wynik === 'gotowe') flagi.daj(g.daje);
+      return w.wynik;
     },
     krok(dt, czas) {
       for (const z of znicze.values()) {

@@ -97,6 +97,8 @@
       .karta-panelu .podp { margin: 4px 0 8px; font-size: 12.5px; line-height: 1.45; opacity: .75; }
       .karta-panelu .wynik { margin: 6px 0 0; font-size: 13.5px; }
       .karta-panelu .wynik:empty { display: none; }
+      .karta-panelu button.paruj { display: block; width: 100%; margin: 0 0 4px; padding: 11px 12px; font-size: 15px; font-weight: 600; background: linear-gradient(180deg, rgba(150, 100, 40, .95), rgba(100, 62, 24, .95)); border-color: rgba(255, 210, 140, .75); }
+      .karta-panelu .zapamietaj + button, .karta-panelu select + .zapamietaj { margin-top: 6px; }
       .karta-panelu .dobrze { color: #9be29b; }
       .karta-panelu .zle { color: #ff8f7a; }
       .podglad-postaci { display: block; width: min(240px, 100%); aspect-ratio: 1; margin: 0 auto 8px; border-radius: 50%; background: radial-gradient(circle at 50% 60%, rgba(255, 194, 120, .14), transparent 70%); }
@@ -140,6 +142,32 @@
       #karta .wczytaj input[type=file] { display: block; margin: 8px 0; font-size: 12.5px; }
       #karta:not([hidden]) ~ #pomoc { display: none; }
       [hidden] { display: none !important; }
+      /* 🤖 tryb oglądania (Faza 2c): panel Towarzysza po prawej, na telefonie pasek u dołu; dymek nad postacią */
+      #towarzysz { position: fixed; top: 12px; right: 12px; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 24px); display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; font-size: 12.5px; z-index: 6; }
+      #towarzysz .naglowek { display: flex; justify-content: space-between; align-items: center; }
+      #towarzysz .naglowek b { color: #ffc27a; font-size: 14px; }
+      #towarzysz .podp { opacity: .7; font-size: 11.5px; }
+      #towarzysz .liczniki { font-variant-numeric: tabular-nums; opacity: .85; }
+      #towarzysz .stan { min-height: 1.3em; color: #ffd27a; }
+      #towarzysz .stan.pauza { color: #ffb36b; }
+      #towarzysz .stan.koniec { color: #8dffb0; font-weight: 600; }
+      #towarzysz .guziki { display: flex; gap: 5px; flex-wrap: wrap; }
+      #towarzysz button { padding: 5px 9px; font-size: 13px; }
+      #towarzysz .dziennik { margin: 0; padding: 0 0 0 4px; list-style: none; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+      #towarzysz .dziennik li { line-height: 1.35; border-left: 2px solid rgba(255,255,255,.15); padding-left: 7px; }
+      #towarzysz .dziennik li.postep { border-color: #8dffb0; }
+      #towarzysz .dziennik li.zle { border-color: #ff8f7a; opacity: .8; }
+      #towarzysz .dziennik .nr { opacity: .5; margin-right: 5px; font-variant-numeric: tabular-nums; }
+      #towarzysz .dziennik code { color: #ffd9a0; }
+      #towarzysz .dziennik i { display: block; opacity: .7; font-size: 11.5px; }
+      #towarzysz.zwiniety .dziennik, #towarzysz.zwiniety .podp { display: none; }
+      #dymek { position: fixed; transform: translate(-50%, -100%); max-width: 260px; padding: 7px 11px; font-size: 13px; line-height: 1.35; pointer-events: none; z-index: 5; border-radius: 12px; }
+      #dymek::after { content: ""; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); border: 7px solid transparent; border-bottom: 0; border-top-color: rgba(12, 8, 6, .78); }
+      body.tryb-towarzysza #pomoc, body.tryb-towarzysza #odnowa { display: none; }   /* Towarzysz ma własne ↺ i ⏹ */
+      @media (max-width: 700px) {
+        #towarzysz { top: auto; bottom: 8px; right: 8px; left: 8px; width: auto; max-height: 42vh; }
+        #dymek { max-width: 200px; font-size: 12px; }
+      }
     </style>
   </head>
   <body>
@@ -147,6 +175,8 @@
     <div id="hud" class="panel">Ładuję świat…</div>
     <div id="szept" class="panel" hidden></div>
     <div id="komunikat" class="panel" hidden></div>
+    <div id="towarzysz" class="panel" hidden></div>
+    <div id="dymek" class="panel" hidden></div>
     <div id="podpowiedz" class="panel" hidden></div>
     <div id="dialog" class="panel" hidden></div>
     <div id="karta" class="panel" hidden></div>

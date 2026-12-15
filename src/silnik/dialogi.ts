@@ -12,11 +12,16 @@ export interface OknoDialogu {
   otworz(id: string): void;
   zamknij(): void;
   otwarty(): string | null;
+  /** 🤖 Towarzysz: wybierz opcję (od 0) jak klik; false = nie ma takiej. */
+  wybierz(i: number): boolean;
+  /** 🤖 Towarzysz: co widać w oknie rozmowy. */
+  stan(): { kto: string; tekst: string; opcje: string[] } | null;
 }
 
 export function utworzOknoDialogu(el: HTMLElement, dialogi: Dialogi, poKoncu: () => void): OknoDialogu {
   let biezacy: string | null = null;
   let opcje: Opcja[] = [];
+  let widac: { kto: string; tekst: string; opcje: string[] } | null = null;
   const pokaz = (id: string, wezel: string) => {
     const d = dialogi[id];
     const w = d?.wezly?.[wezel];
@@ -27,9 +32,11 @@ export function utworzOknoDialogu(el: HTMLElement, dialogi: Dialogi, poKoncu: ()
       p.textContent = `Rozmowa się urwała: brak ${!d ? `dialogu „${id}”` : `węzła „${wezel}” w dialogu „${id}”`} w dialogi.json.`;
       el.append(p, przycisk('Zamknij', () => zamknij()));
       opcje = [];
+      widac = { kto: id, tekst: p.textContent, opcje: [] };
       return;
     }
     opcje = Array.isArray(w.opcje) && w.opcje.length ? w.opcje : [{ tekst: 'Dalej', dalej: null }];
+    widac = { kto: d.kto, tekst: w.tekst, opcje: opcje.map((o) => o.tekst) };
     el.innerHTML = '';
     const kto = document.createElement('b');
     kto.textContent = d.kto;
@@ -46,14 +53,16 @@ export function utworzOknoDialogu(el: HTMLElement, dialogi: Dialogi, poKoncu: ()
     b.addEventListener('click', akcja);
     return b;
   };
-  const wybierz = (i: number) => {
+  const wybierz = (i: number): boolean => {
     const o = opcje[i];
-    if (!o || !biezacy) return;
+    if (!o || !biezacy) return false;
     if (o.dalej) pokaz(biezacy, o.dalej); else zamknij();
+    return true;
   };
   const zamknij = () => {
     if (!biezacy) return;
     biezacy = null;
+    widac = null;
     el.hidden = true;
     poKoncu();
   };
@@ -71,5 +80,7 @@ export function utworzOknoDialogu(el: HTMLElement, dialogi: Dialogi, poKoncu: ()
     },
     zamknij,
     otwarty: () => biezacy,
+    wybierz,
+    stan: () => (biezacy && widac ? { ...widac, opcje: [...widac.opcje] } : null),
   };
 }

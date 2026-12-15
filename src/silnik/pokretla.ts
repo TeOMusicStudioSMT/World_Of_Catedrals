@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import type { Obiekt } from './manifest.ts';
 import type { ElementPokoju } from './pokoj.ts';
+import { obrocPokretlo } from './zasady.ts';
 
 export const kluczPokretel = (swiat: string) => `swiaty-katedry:pokretla:${swiat}`;
 type Pokretlo = Extract<NonNullable<Obiekt['akcja']>, { rodzaj: 'pokretlo' }>;
@@ -51,7 +52,7 @@ export function utworzPokretla(swiat: string, pokoj: string, elementy: Map<strin
     obroc(id) {
       const p = pokretla.get(id);
       if (!p) return -1;
-      p.poz = (p.poz + 1) % p.a.pozycje.length;
+      p.poz = obrocPokretlo(p.poz, p.a);
       p.cel -= (Math.PI * 2) / p.a.pozycje.length;   // zawsze w tę samą stronę, bez cofania przez pełny obrót
       zgodnoscFlagi(p.a, p.poz);
       zapisz();

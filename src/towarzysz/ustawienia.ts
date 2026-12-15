@@ -17,7 +17,7 @@ export const OPIS_SILNIKA: Record<Silnik, string> = {
 export const SKORKI = ['pierwotna', 'mosiadz', 'lod', 'obsydian', 'witraz'] as const;
 export type Skorka = typeof SKORKI[number];
 
-export interface Ustawienia { silnik: Silnik; model: string; adres: string; skorka: Skorka; zapamietajKlucz: boolean }
+export interface Ustawienia { silnik: Silnik; model: string; adres: string; skorka: Skorka; zapamietajKlucz: boolean; /** 🔗 kiedy sparowano z własną Katedrą (ISO) */ sparowano?: string }
 
 const KLUCZ = 'room-companion:ustawienia';
 const kluczApi = (s: Silnik) => `room-companion:klucz:${s}`;
@@ -32,6 +32,7 @@ export function czytajUstawienia(): Ustawienia {
     adres: typeof u.adres === 'string' ? u.adres.slice(0, 300) : '',
     skorka: SKORKI.includes(u.skorka as Skorka) ? u.skorka as Skorka : DOMYSLNE.skorka,
     zapamietajKlucz: u.zapamietajKlucz === true,
+    ...(typeof u.sparowano === 'string' && !Number.isNaN(Date.parse(u.sparowano)) ? { sparowano: u.sparowano } : {}),
   };
 }
 
@@ -97,4 +98,30 @@ export async function sprawdzPolaczenie(u: Ustawienia, klucz: string): Promise<W
     .filter((x: string) => x).map((x: string) => x.replace(/^models\//, '')).slice(0, 200);
   if (u.silnik === 'lokalny' && typeof j.error === 'string') return { ok: false, tekst: `Most działa, ale Ollama nie: ${j.error}` };
   return { ok: true, tekst: `✓ Połączono — ${modele.length} modeli do wyboru.`, modele };
+}
+
+// ── 🔗 Parowanie z własną Katedrą (Most Wiesia) ──
+/** Modele, które nie nadają się do gry: chmura Ollamy (wysyła dane poza maszynę), obrazy, embeddingi. */
+const NIE_DO_GRY = /(:cloud|-cloud|embed|image|diffusion|whisper|tts)/i;
+/** Kolejność wyboru: szybki i rozsądny po polsku najpierw; wolniejsze i mniejsze dalej. */
+const ULUBIONE = ['gemma4:e4b', 'gemma4:12b', 'gemma4:latest', 'bielik', 'qwen3', 'gemma3:12b', 'llama3', 'gemma4:e2b', 'gemma3'];
+
+/** Model do gry z listy Ollamy: obecny, jeśli jest i się nadaje; inaczej pierwszy z ulubionych; inaczej pierwszy, który się nadaje. */
+export function wybierzModelGry(modele: readonly string[], obecny = ''): string {
+  const dobre = modele.filter((m) => !NIE_DO_GRY.test(m));
+  if (obecny && dobre.includes(obecny)) return obecny;
+  for (const u of ULUBIONE) { const m = dobre.find((x) => x.toLowerCase() === u || x.toLowerCase().includes(u)); if (m) return m; }
+  return dobre[0] ?? '';
+}
+
+/** Jedno kliknięcie: silnik lokalny, sprawdzenie mostu i Ollamy, model do gry wybrany i zapamiętany. */
+export async function parujZKatedra(): Promise<WynikPolaczenia & { ustawienia: Ustawienia }> {
+  const u: Ustawienia = { ...czytajUstawienia(), silnik: 'lokalny' };
+  const w = await sprawdzPolaczenie(u, '');
+  if (!w.ok) return { ...w, ustawienia: u };
+  const model = wybierzModelGry(w.modele ?? [], u.model);
+  if (!model) return { ok: false, tekst: 'Most i Ollama działają, ale nie ma modelu do gry (same chmurowe albo obrazowe). Pobierz np. gemma4:e4b.', modele: w.modele, ustawienia: u };
+  const nowe: Ustawienia = { ...u, model, sparowano: new Date().toISOString() };
+  zapiszUstawienia(nowe);
+  return { ok: true, tekst: `✓ Sparowano z Twoją Katedrą: ${w.modele?.length ?? 0} modeli, do gry: ${model}.`, modele: w.modele, ustawienia: nowe };
 }
