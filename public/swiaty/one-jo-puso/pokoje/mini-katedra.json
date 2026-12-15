@@ -3,7 +3,7 @@
   "id": "mini-katedra",
   "swiat": "one-jo-puso",
   "nazwa": "Mini Katedra",
-  "wersja": 3,
+  "wersja": 4,
   "wymiary": {
     "x": 10,
     "z": 10,
@@ -299,5 +299,13 @@
     "belki": true,
     "cienie": true,
     "ekspozycja": 1.25
-  }
+  },
+  "filmy": [
+    {
+      "id": "oltarz-slowa",
+      "plik": "katalog:filmy/oltarz.mp4",
+      "przed": "oltarz-slowa",
+      "tytul": "Ołtarz Słowa"
+    }
+  ]
 }

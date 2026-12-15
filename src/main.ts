@@ -22,6 +22,11 @@ import { SWIAT_GRACZA } from './silnik/generator.ts';
 import { wczytajPokoj, znajdzMojPokoj, spakuj } from './silnik/udostepnianie.ts';
 import { kartaKreatora, kartaUdostepnij } from './silnik/kreator.ts';
 import { utworzSpotify, utworzFilmy } from './silnik/media.ts';
+import { nalozSkorke, utworzAure } from './silnik/postac.ts';
+import { czytajUstawienia } from './towarzysz/ustawienia.ts';
+import { zasil, zbierzOdkrycia } from './towarzysz/punkty.ts';
+import { aura as auraNasiona } from './towarzysz/drzewko.ts';
+import { pokazStart, adresGry, KLUCZ_OSTATNIEGO } from './start/ekranStartowy.ts';
 
 interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[] }
 
@@ -93,6 +98,8 @@ async function startGracza(pokojId: string) {
 async function start() {
   await wczytajKatalog();
   if (PROBA !== null) return startProby(PROBA);
+  // 🌌 RooM Companion: goły adres gry = ekran startowy (linki z ?swiat= idą prosto do pokoju, jak dotąd)
+  if (!parametry.has('swiat') && !parametry.has('pokoj') && !KADR) return pokazStart($('start'));
   const swiatId = parametry.get('swiat') ?? 'one-jo-puso';
   if (!ID.test(swiatId)) return pokazBlad('Zły adres świata', [`„${swiatId}” nie jest poprawnym id świata.`]);
   if (swiatId === SWIAT_GRACZA) {
@@ -142,6 +149,12 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     for (const id of ['hud', 'szept', 'komunikat', 'podpowiedz', 'dialog', 'pomoc', 'odnowa', 'spotify', 'odtwarzacz', 'film']) $(id).style.display = 'none';
   }
   const gracz = utworzGracza(scena, m.start.x, m.start.z, m.start.obrot);
+  // 🧍 skórka i aura Towarzysza (z Panelu Katedry AI i Drzewka); próba Stada i kadry zostają w stroju pierwotnym
+  const auraPostaci = PROBA === null && !KADR ? (() => {
+    nalozSkorke(gracz.grupa, czytajUstawienia().skorka);
+    const s = zbierzOdkrycia();
+    return utworzAure(gracz.grupa, auraNasiona(s.ksiega.length, s.kierunek, s.rozdane));
+  })() : null;
   if (m.motyw?.cienie) gracz.grupa.traverse((o) => { o.castShadow = true; });
   const kam: Kamera = { yaw: THREE.MathUtils.degToRad(m.start.obrot), pitch: 0.62, dystans: 6.5 };
   // 🎲 pokój gracza ma własne odkrycia, skarby i pokrętła (każdy pokój osobno, „Od nowa” czyści tylko jego)
@@ -157,13 +170,17 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const media = PROBA === null && !KADR;
   const filmy = utworzFilmy($('film'), m.filmy ?? [], kluczSwiata, (f) => flagi.ma(f), muzyka, media);
   const dajFlage = flagi.daj;
-  flagi.daj = (f) => { const nowa = dajFlage(f); if (nowa) filmy.sprawdz(); return nowa; };
+  flagi.daj = (f) => { const nowa = dajFlage(f); if (nowa) { filmy.sprawdz(); if (PROBA === null && f) zasil(kluczSwiata, [f]); } return nowa; };   // 🌱 każde odkrycie karmi Nasiono
   const spotify = utworzSpotify($('spotify'), $('odtwarzacz'), media ? m.spotify : undefined, muzyka);
   const pokretla = utworzPokretla(kluczSwiata, m.id, pokoj.elementy, flagi, PROBA === null);
   const wiazki = utworzWiazki(scena, m.wiazki ?? [], flagi);
   const znicze = utworzZnicze(pokoj.elementy, flagi);
   const oltarz = utworzOltarzSlowa(scena);
   if (PROBA === null) odwiedz(m.swiat, m.id);   // 🛂 Paszport Gracza: pokój odwiedzony
+  // ▶ „Kontynuuj” na ekranie startowym (pokoje gracza żyją w linku, więc ich nie zapamiętujemy)
+  if (PROBA === null && !MOJ) localStorage.setItem(KLUCZ_OSTATNIEGO, JSON.stringify({ swiat: m.swiat, pokoj: m.id, nazwa: m.nazwa }));
+  $('menu').hidden = PROBA !== null || !!KADR;
+  ($('menu') as HTMLAnchorElement).href = adresGry({});   // ⌂ z zachowaniem ?most i ?test
   const karta = utworzKarte($('karta'));
   const zagadkowy = m.obiekty.some((o) => o.akcja?.wymaga || o.akcja?.daje) || m.skarby.some((s) => s.daje);
   $('odnowa').hidden = !zagadkowy && !flagi.lista().length;
@@ -208,6 +225,8 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     }
     const a = (el.def as Obiekt).akcja!;
     if (!flagi.spelnia(a.wymaga)) { komunikat(`🔒 ${a.zamkniete ?? 'Zamknięte. Czegoś jeszcze brakuje.'}`, 6000); return; }
+    // 🎬 scena przed akcją (Ołtarz Słowa, Portal): raz na świat; akcja rusza po filmie albo po „Pomiń”
+    if (filmy.przed(el.id, () => dzialaj(el))) return;
     if (a.rodzaj === 'dialog') { okno.otworz(a.dialog); flagi.daj(a.daje); }
     else if (a.rodzaj === 'opis') { komunikat(a.tekst, 7000); flagi.daj(a.daje); }
     else if (a.rodzaj === 'wskazowka') {
@@ -350,6 +369,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const klatka = (dtTestu?: number) => {
     const dt = dtTestu ?? Math.min(zegar.getDelta(), 0.05);
     const czas = dtTestu === undefined ? zegar.elapsedTime : (czasTestu += dtTestu);
+    auraPostaci?.aktualizuj(czas);
     const wolny = !zajete() && !KADR;
     const przod = wolny ? (+(klawisze.has('KeyW') || klawisze.has('ArrowUp')) - +(klawisze.has('KeyS') || klawisze.has('ArrowDown'))) : 0;
     const bok = wolny ? (+(klawisze.has('KeyD') || klawisze.has('ArrowRight')) - +(klawisze.has('KeyA') || klawisze.has('ArrowLeft'))) : 0;

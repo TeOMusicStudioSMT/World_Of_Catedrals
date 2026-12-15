@@ -6,6 +6,7 @@
  * z Kreatora korzystają WYŁĄCZNIE z tego katalogu:
  *   · public/katalog/bryly/<id>.glb   — kopie wybranych brył (wszystkie < 1 MB),
  *   · public/katalog/muzyka/<nr>.mp3  — 7 utworów 0.00G Christmas przekodowanych do 96 kb/s,
+ *   · public/katalog/filmy/<nazwa>.mp4 — klipy RooM Companion (Składnica Filmy/Start Room Comp) przekodowane lżej,
  *   · public/katalog/pliki.json       — adres w manifeście → plik w katalogu (gra pyta go na starcie),
  *   · src/silnik/katalogObrysow.ts    — obrys każdej bryły przy wysokości 1 (generator stawia rzeczy bez wczytywania GLB).
  *
@@ -37,6 +38,9 @@ const UTWORY = ['01_The Simple Light', '02_Silent Cathedral', '03_Wiwu-Wiwu in t
   '05_The Lighthouse in December', '06_Seven Sparks Around the Fire', '07_Simply Home'];
 
 const KATALOG = path.join(GRA, 'public', 'katalog');
+/** 🎬 Klipy RooM Companion: plik w Składnicy → nazwa w katalogu. */
+const FILMY = { '1.mp4': 'intro.mp4', '2.mp4': 'oltarz.mp4', '3.mp4': 'portal.mp4' };
+const KLIPY = path.join(SKLADNICA, 'Filmy', 'Start Room Comp');
 await fs.mkdir(path.join(KATALOG, 'bryly'), { recursive: true });
 await fs.mkdir(path.join(KATALOG, 'muzyka'), { recursive: true });
 
@@ -61,6 +65,12 @@ for (const [i, u] of UTWORY.entries()) {
   await uruchom('ffmpeg', ['-y', '-v', 'error', '-i', path.join(MUZYKA, ALBUM, u, 'original.mp3'), '-map_metadata', '-1', '-vn', '-c:a', 'libmp3lame', '-b:a', '96k', wyj]);
   pliki.muzyka[`muzyka:${ALBUM}/${u}/original.mp3`] = `muzyka/${path.basename(wyj)}`;
   bajtow += (await fs.stat(wyj)).size;
+}
+// 720p H.264 (CRF 28, faststart = gra startuje przed końcem pobierania) + AAC 96k: ~1/3 rozmiaru, bez widocznej straty
+await fs.mkdir(path.join(KATALOG, 'filmy'), { recursive: true });
+for (const [zrodlo, nazwa] of Object.entries(FILMY)) {
+  await uruchom('ffmpeg', ['-y', '-v', 'error', '-i', path.join(KLIPY, zrodlo), '-map_metadata', '-1', '-c:v', 'libx264', '-preset', 'slow', '-crf', '28',
+    '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '96k', path.join(KATALOG, 'filmy', nazwa)]);
 }
 await fs.writeFile(path.join(KATALOG, 'pliki.json'), `${JSON.stringify(pliki, null, 2)}\n`);
 const ts = `/**

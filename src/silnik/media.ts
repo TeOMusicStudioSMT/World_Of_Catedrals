@@ -22,6 +22,8 @@ export function osadzenieSpotify(link: string): { adres: string; wysokosc: numbe
   return r ? { adres: `https://open.spotify.com/embed/${r[1]}/${r[2]}?theme=0`, wysokosc: r[1] === 'track' ? 80 : 152 } : null;
 }
 
+/** Klip z lekkiego katalogu: katalog:filmy/<nazwa>.mp4 → katalog/filmy/<nazwa>.mp4 (obok gry). */
+export const adresKlipu = (plik: string) => /^katalog:filmy\/[a-z0-9][a-z0-9-]{0,40}\.mp4$/.test(plik) ? plik.replace(/^katalog:/, 'katalog/') : null;
 export const osadzenieFilmu = (yt: string) => YT.test(yt) ? `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0&playsinline=1` : null;
 
 export interface Spotify { otwarty(): boolean; stan(): 'brak' | 'zwiniety' | 'otwarty' }
@@ -56,29 +58,51 @@ export function utworzSpotify(przycisk: HTMLElement, ramka: HTMLElement, link: s
 export interface Filmy {
   /** Puszcza pierwszą nieobejrzaną scenę, której warunek jest spełniony. */
   sprawdz(): void;
+  /** Puszcza scenę od razu, także obejrzaną („▶ Film” w menu). */
+  odtworz(id: string): void;
+  /** Scena przed akcją obiektu: true = gra (a `akcja` ruszy po niej); false = rób akcję od razu. */
+  przed(obiekt: string, akcja: () => void): boolean;
   otwarty(): string | null;
   zamknij(): void;
 }
 
-/** 🎬 Okno sceny: film na całą szerokość, „Pomiń / Wróć do gry” i Esc. Zamknięcie usuwa iframe (film przestaje grać). */
+/**
+ * 🎬 Jedna nakładka na wszystkie sceny: duża ramka 16:9, „⏭ Pomiń / Wróć do gry” i Esc. Źródło to film z YouTube
+ * (iframe youtube-nocookie) albo klip z lekkiego katalogu gry (natywne <video>, kończy się sam). Zamknięcie usuwa
+ * odtwarzacz i odpala `po` — np. okno Ołtarza Słowa albo Bramę Wymiarów, przed którymi scena stała.
+ * Przeglądarka nie puści dźwięku bez gestu gracza: wtedy klip gra wyciszony z przyciskiem „🔊 Włącz dźwięk”.
+ */
 export function utworzFilmy(el: HTMLElement, filmy: Film[], swiat: string, ma: (flaga: string) => boolean, muzyka: Muzyka, wlaczone: boolean): Filmy {
   const klucz = kluczFilmow(swiat);
   const obejrzane = new Set<string>();
   try { const l: unknown = JSON.parse(localStorage.getItem(klucz) ?? '[]'); if (Array.isArray(l)) for (const x of l) if (typeof x === 'string') obejrzane.add(x); } catch { /* od zera */ }
   let biezacy: string | null = null;
+  let po: (() => void) | null = null;
 
   const zamknij = () => {
     if (!biezacy) return;
     biezacy = null;
+    el.querySelector('video')?.pause();
     el.hidden = true;
     el.innerHTML = '';
     muzyka.ustap(false);
-    sprawdz();   // następna scena, jeśli czeka
+    const dalej = po;
+    po = null;
+    if (dalej) dalej(); else sprawdz();   // akcja, przed którą stała scena — albo następna scena, jeśli czeka
   };
-  const pokaz = (f: Film) => {
-    const adres = osadzenieFilmu(f.yt);
-    if (!adres) return;
+  const przycisk = (napis: string, klasa: string, akcja: () => void) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = klasa;
+    b.textContent = napis;
+    b.addEventListener('click', akcja);
+    return b;
+  };
+  const pokaz = (f: Film, potem: (() => void) | null = null): boolean => {
+    const adres = f.yt ? osadzenieFilmu(f.yt) : f.plik ? adresKlipu(f.plik) : null;
+    if (!adres) return false;
     biezacy = f.id;
+    po = potem;
     obejrzane.add(f.id);
     localStorage.setItem(klucz, JSON.stringify([...obejrzane]));
     muzyka.ustap(true);
@@ -86,26 +110,52 @@ export function utworzFilmy(el: HTMLElement, filmy: Film[], swiat: string, ma: (
     if (f.tytul) { const t = document.createElement('b'); t.textContent = `🎬 ${f.tytul}`; el.append(t); }
     const kadr = document.createElement('div');
     kadr.className = 'kadr';
-    const i = document.createElement('iframe');
-    i.src = adres;
-    i.title = f.tytul || 'Scena';
-    i.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-    i.allowFullscreen = true;
-    i.referrerPolicy = 'strict-origin-when-cross-origin';
-    kadr.append(i);
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = '⏭ Pomiń / Wróć do gry';
-    b.addEventListener('click', zamknij);
-    el.append(kadr, b);
+    const dol = document.createElement('div');
+    dol.className = 'dol-filmu';
+    if (f.yt) {
+      const i = document.createElement('iframe');
+      i.src = adres;
+      i.title = f.tytul || 'Scena';
+      i.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      i.allowFullscreen = true;
+      i.referrerPolicy = 'strict-origin-when-cross-origin';
+      kadr.append(i);
+    } else {
+      const v = document.createElement('video');
+      v.src = adres;
+      v.playsInline = true;
+      v.preload = 'auto';
+      v.addEventListener('ended', zamknij);
+      v.addEventListener('error', zamknij);   // brak klipu (świeży klon bez katalogu) = scena po cichu znika
+      kadr.append(v);
+      const dzwiek = przycisk('🔊 Włącz dźwięk', 'drugi', () => { v.muted = false; dzwiek.remove(); void v.play(); });
+      v.play().catch(() => {
+        // bez gestu gracza (np. intro na starcie) dźwięk jest zablokowany — gramy wyciszeni
+        v.muted = true;
+        dol.prepend(dzwiek);
+        void v.play().catch(() => { /* zostaje przycisk Pomiń */ });
+      });
+    }
+    const pomin = przycisk('⏭ Pomiń / Wróć do gry', '', zamknij);
+    dol.append(pomin);
+    el.append(kadr, dol);
     el.hidden = false;
-    b.focus();
+    pomin.focus();
+    return true;
   };
   function sprawdz() {
     if (!wlaczone || biezacy) return;
-    const f = filmy.find((x) => !obejrzane.has(x.id) && (x.gdy === 'wejscie' || ma(x.gdy)));
+    const f = filmy.find((x) => !obejrzane.has(x.id) && !!x.gdy && (x.gdy === 'wejscie' || ma(x.gdy)));
     if (f) pokaz(f);
   }
   addEventListener('keydown', (e) => { if (biezacy && e.key === 'Escape') { zamknij(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-  return { sprawdz, otwarty: () => biezacy, zamknij };
+  return {
+    sprawdz, zamknij, otwarty: () => biezacy,
+    odtworz(id) { const f = filmy.find((x) => x.id === id); if (f && !biezacy) pokaz(f); },
+    przed(obiekt, akcja) {
+      if (!wlaczone || biezacy) return false;
+      const f = filmy.find((x) => x.przed === obiekt && !obejrzane.has(x.id));
+      return !!f && pokaz(f, akcja);
+    },
+  };
 }

@@ -58,7 +58,7 @@ export function sprawdzLancuch({ start, pokoje, wejscia = [] }: { start: string;
   }
   // 🎬 scena na flagę, której nie da się zdobyć, nigdy nie ruszy
   for (const [id, m] of pokoje) for (const f of m.filmy ?? []) {
-    if (f.gdy !== 'wejscie' && !flagi.has(f.gdy)) problemy.push(`${id}/film ${f.id}: rusza po „${f.gdy}”, a tego nie da się zdobyć — nigdy nie ruszy`);
+    if (f.gdy && f.gdy !== 'wejscie' && !flagi.has(f.gdy)) problemy.push(`${id}/film ${f.id}: rusza po „${f.gdy}”, a tego nie da się zdobyć — nigdy nie ruszy`);
   }
   return { flagi: [...flagi].sort(), osiagalne: [...osiagalne].sort(), nieosiagalne: [...pokoje.keys()].filter((id) => !osiagalne.has(id)).sort(), problemy };
 }
