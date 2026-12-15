@@ -59,7 +59,7 @@ export const LIMITY = {
   swiatel: 12, obiektow: 60, skarbow: 20, mocMax: 20, zasiegMax: 100,
   nazwa: 60, tekst: 400, bledow: 20, wersjaMax: 1_000_000, pozycjiMax: 8, tarczMax: 4, wiazek: 12, skladnikowMax: 8, kolejnoscMax: 6, zniczyMax: 8, celowBramyMin: 2, celowBramyMax: 6,
   wymaga: 6, odpowiedzi: 5, odpowiedz: 60,
-  ekspozycjaMin: 0.3, ekspozycjaMax: 3,
+  ekspozycjaMin: 0.3, ekspozycjaMax: 3, filmow: 6,
 } as const;
 export const KSZTALTY = ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'kolumna', 'kula', 'plyta', 'tablica', 'witraz', 'runy', 'pulpit', 'swiecznik'] as const;
 export const MATERIALY = ['gladka', 'deski', 'kamien', 'tynk', 'marmur'] as const;
@@ -101,6 +101,8 @@ export type Akcja = Warunki & (
 export type CelBramy = { nazwa: string; opis: string } & ({ pokoj: string; swiat: string | null } | { apka: string } | { zalazek: string });
 export interface Tarcza { nazwa: string; pozycje: string[]; dobra: number }
 /** 🔆 Odcinek wiązki światła: świeci, gdy gracz ma wszystkie flagi `wymaga`. */
+/** 🎬 Scena z YouTube: `gdy` = 'wejscie' albo flaga; rusza raz na świat. */
+export interface Film { id: string; yt: string; gdy: string; tytul: string }
 export interface Wiazka { id: string; od: Wektor3; do: Wektor3; kolor: string; wymaga?: string[] }
 export interface Obiekt {
   id: string; nazwa: string; bryla: string | null; ksztalt: Ksztalt | null; kolor: string | null;
@@ -120,6 +122,9 @@ export interface ManifestPokoju {
   autor_zmiany: string | null;
   motyw?: Motyw;
   wiazki?: Wiazka[];
+  /** 🎧 https://open.spotify.com/<track|album|playlist>/<id> */
+  spotify?: string;
+  filmy?: Film[];
 }
 export type WynikManifestu = { ok: true; manifest: ManifestPokoju; bledy: [] } | { ok: false; manifest: null; bledy: string[] };
 
@@ -134,8 +139,30 @@ export const OBRAZ = /^obrazy\/[a-z0-9][a-z0-9-]{0,47}\.(png|jpg|jpeg|webp)$/;
 /** Odpowiedź porównywana bez wielkich liter, polskich znaków i odstępów na brzegach (gra i most liczą tak samo). */
 export const naOdpowiedz = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'l').toLowerCase().replace(/\s+/g, ' ').trim();
 
+/**
+ * 🎧 Spotify i 🎬 sceny z YouTube (dodatki multimedialne): `spotify` = link do utworu, albumu albo playlisty
+ * (zapisany kanonicznie jako https://open.spotify.com/<rodzaj>/<id>), `filmy` = [{id, yt, gdy, tytul}], gdzie `yt` to
+ * 11-znakowe ID filmu (link też przejdzie), a `gdy` = "wejscie" albo flaga, po której scena rusza. Adresy osadzeń składa
+ * gra z tych kanonicznych postaci — obcy adres nie trafi do iframe. Mechaniki zagadek to nie rusza.
+ */
+const SPOTIFY = /^(?:https:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(track|album|playlist)\/([A-Za-z0-9]{22})(?:[?#].*)?|spotify:(track|album|playlist):([A-Za-z0-9]{22}))$/;
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+const YT_URL = /^https:\/\/(?:(?:www\.|m\.)?youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[?&#/].*)?$/;
+/** Link/URI Spotify → https://open.spotify.com/<rodzaj>/<id>; cokolwiek innego → null. */
+export function naSpotify(v: unknown): string | null {
+    const t = typeof v === 'string' ? v.trim() : '';
+    const r = t.length <= 300 ? t.match(SPOTIFY) : null;
+    return r ? `https://open.spotify.com/${r[1] ?? r[3]}/${r[2] ?? r[4]}` : null;
+}
+/** ID filmu albo link YouTube → 11-znakowe ID; cokolwiek innego → null. */
+export function naYoutube(v: unknown): string | null {
+    const t = typeof v === 'string' ? v.trim() : '';
+    if (YT_ID.test(t)) return t;
+    const r = t.length <= 300 ? t.match(YT_URL) : null;
+    return r ? r[1] : null;
+}
 const POLA = {
-  manifest: ['format', 'id', 'swiat', 'nazwa', 'wersja', 'wymiary', 'wyglad', 'start', 'swiatla', 'obiekty', 'skarby', 'muzyka', 'autor_zmiany', 'motyw', 'wiazki'],
+  manifest: ['format', 'id', 'swiat', 'nazwa', 'wersja', 'wymiary', 'wyglad', 'start', 'swiatla', 'obiekty', 'skarby', 'muzyka', 'autor_zmiany', 'motyw', 'wiazki', 'spotify', 'filmy'],
   motyw: ['podloga', 'sciany', 'cokol', 'cokolWys', 'belki', 'cienie', 'ekspozycja', 'snieg'],
   wymiary: ['x', 'z', 'wys'],
   wyglad: ['podloga', 'sciany', 'sufit', 'tlo', 'mgla'],
@@ -160,6 +187,7 @@ const POLA = {
   tarcza: ['nazwa', 'pozycje', 'dobra'],
   cel: ['nazwa', 'opis', 'pokoj', 'swiat', 'apka', 'zalazek'],
   wiazka: ['id', 'od', 'do', 'kolor', 'wymaga'],
+  film: ['id', 'yt', 'gdy', 'tytul'],
 } as const;
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -472,6 +500,23 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
     return { id: id(v.id, `${g}.id`), od, do: d, kolor: kolor(v.kolor, `${g}.kolor`, true) ?? '#ffd27a', ...(w.wymaga ? { wymaga: w.wymaga } : {}) };
   }).filter((w): w is Wiazka => w !== null);
 
+  // 🎬 sceny z YouTube: rusza raz na świat, gdy gracz wejdzie do pokoju albo dostanie flagę `gdy`
+  const filmy: Film[] = lista(m.filmy, 'filmy', LIMITY.filmow).map((v, i) => {
+    const g = `filmy[${i}]`;
+    if (!jestObiektem(v)) { blad(g, 'ma być obiektem {id, yt, gdy, tytul}'); return null; }
+    pola(v, POLA.film, g);
+    const yt = naYoutube(v.yt);
+    if (!yt) blad(`${g}.yt`, 'ma być 11-znakowym ID filmu YouTube albo linkiem do filmu');
+    const gdy = v.gdy === 'wejscie' ? 'wejscie' : id(v.gdy, `${g}.gdy`);
+    return { id: id(v.id, `${g}.id`), yt: yt ?? '', gdy, tytul: tekst(v.tytul, `${g}.tytul`, LIMITY.nazwa, '') };
+  }).filter((f): f is Film => f !== null);
+  let spotify: string | null = null;
+  if (m.spotify !== undefined && m.spotify !== null) {
+    spotify = naSpotify(m.spotify);
+    if (!spotify) blad('spotify', 'ma być linkiem https://open.spotify.com/(track|album|playlist)/<id> albo null');
+  }
+
+
   // 🕯️ znicze (Sala Portalu, pokój 7): w grupie numery 1..n bez dziur (2 ≤ n ≤ 8); flagę daje TYLKO ostatni
   const grupyZniczy: Map<string, Extract<Akcja, { rodzaj: 'znicz' }>[]> = new Map();
   for (const o of obiekty) if (o.akcja?.rodzaj === 'znicz') { const l = grupyZniczy.get(o.akcja.grupa) ?? []; l.push(o.akcja); grupyZniczy.set(o.akcja.grupa, l); }
@@ -492,6 +537,7 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
   };
   powtorzone(swiatla.map((s) => s.id), 'swiatla');
   powtorzone(wiazki.map((w) => w.id), 'wiazki');
+  powtorzone(filmy.map((f) => f.id), 'filmy');
   powtorzone([...obiekty.map((o) => o.id), ...skarby.map((s) => s.id)], 'obiekty+skarby');
 
   let muzyka: ManifestPokoju['muzyka'] = null;
@@ -536,6 +582,8 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
     autor_zmiany: m.autor_zmiany === undefined || m.autor_zmiany === null ? null : tekst(m.autor_zmiany, 'autor_zmiany', LIMITY.nazwa),
     ...(motyw ? { motyw } : {}),
     ...(wiazki.length ? { wiazki } : {}),
+    ...(spotify ? { spotify } : {}),
+    ...(filmy.length ? { filmy } : {}),
   };
   if (!manifest.nazwa && !bledy.some((b) => b.startsWith('nazwa'))) blad('nazwa', 'pokój musi mieć nazwę');
   return bledy.length ? { ok: false, manifest: null, bledy } : { ok: true, manifest, bledy: [] };

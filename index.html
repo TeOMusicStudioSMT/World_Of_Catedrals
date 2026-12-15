@@ -54,6 +54,17 @@
       #odnowa { position: fixed; right: 12px; bottom: 12px; padding: 6px 10px; font: inherit; font-size: 11px; cursor: pointer; color: #f1e8da; opacity: .7; }
       #odnowa:hover { opacity: 1; }
       #udostepnij { position: fixed; right: 12px; bottom: 44px; padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer; color: #f1e8da; }
+      /* 🎧 Spotify i 🎬 sceny z YouTube (src/silnik/media.ts) */
+      #spotify { position: fixed; right: 12px; bottom: 76px; width: 38px; height: 32px; padding: 0; font-size: 16px; cursor: pointer; opacity: .8; }
+      #spotify.wlaczony, #spotify:hover { opacity: 1; border-color: #1db954; }
+      #odtwarzacz { position: fixed; right: 12px; bottom: 114px; width: min(330px, calc(100vw - 24px)); padding: 6px; box-sizing: border-box; }
+      #odtwarzacz[hidden], #film[hidden] { display: none; }
+      #odtwarzacz iframe { display: block; width: 100%; border: 0; border-radius: 10px; }
+      #film { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; box-sizing: border-box; background: rgba(0, 0, 0, .92); border: 0; border-radius: 0; }
+      #film b { color: #ffc27a; font-size: 16px; }
+      #film .kadr { width: min(960px, 100%, calc((100vh - 120px) * 16 / 9)); aspect-ratio: 16 / 9; }
+      #film iframe { width: 100%; height: 100%; border: 0; border-radius: 8px; background: #000; }
+      #film button { padding: 10px 18px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 15px; color: #f1e8da; background: rgba(90, 56, 24, .9); border: 1px solid rgba(255, 194, 120, .5); }
       /* 🎲 Kreator Pokojów i Udostępnij (src/silnik/kreator.ts) */
       #karta select, #karta textarea { width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 14px; color: #f1e8da; background: rgba(0, 0, 0, .45); border: 1px solid rgba(255, 194, 120, .4); }
       #karta > input { display: block; width: 100%; box-sizing: border-box; margin: 0 0 6px; }
@@ -82,6 +93,9 @@
     <div id="pomoc" class="panel">WASD / klik: ruch · Shift: bieg · przeciągnij: obrót · kółko: przybliż · E: akcja · M: muzyka</div>
     <button id="odnowa" class="panel" type="button" title="Zapomnij odkrycia i skarby tego świata">↺ Od nowa</button>
     <button id="udostepnij" class="panel" type="button" title="Link, kod albo plik tego pokoju" hidden>📤 Udostępnij</button>
+    <button id="spotify" class="panel" type="button" title="Muzyka na Spotify" hidden>🎧</button>
+    <div id="odtwarzacz" class="panel" hidden></div>
+    <div id="film" class="panel" role="dialog" aria-label="Scena" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

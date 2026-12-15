@@ -296,6 +296,9 @@ export function sprawdzPokojGracza(surowy: unknown): { ok: true; manifest: Manif
     if (a?.rodzaj === 'przejscie' && !(a.swiat === POWROT.swiat && a.pokoj === POWROT.pokoj)) bledy.push(`${o.id}: drzwi pokoju gracza prowadzą tylko do Mini Katedry`);
   }
   if (m.muzyka && !Object.values(MOTYWY).some((t) => t.muzyka === m.muzyka!.plik)) bledy.push('muzyka: tylko utwory lekkiego katalogu');
+  // 🎧🎬 Spotify i sceny tylko w pokojach Katedry: link do pokoju gracza nie może pokazać dowolnego albumu ani filmu
+  if (m.spotify) bledy.push('spotify: odtwarzacz Spotify nie działa w pokoju gracza');
+  if (m.filmy?.length) bledy.push('filmy: sceny z YouTube nie działają w pokoju gracza');
   const l = sprawdzLancuch({ start: m.id, pokoje: new Map([[m.id, m]]) });
   bledy.push(...l.problemy);
   const d = sprawdzDojscie(m);

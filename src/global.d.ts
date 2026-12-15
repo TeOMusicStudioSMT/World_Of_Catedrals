@@ -25,6 +25,9 @@ declare global {
       /** 🗝️ Odkrycia gracza w tym świecie (flagi escape roomu) i otwarta karta wskazówki/zagadki (id obiektu). */
       flagi?: string[];
       karta?: string | null;
+      /** 🎬 grająca scena (id filmu) i 🎧 stan odtwarzacza Spotify. */
+      film?: string | null;
+      spotify?: 'brak' | 'zwiniety' | 'otwarty';
       /** Tylko z ?test: odpowiedź w otwartej zagadce (true/false; null = żadna zagadka nie czeka). */
       odpowiedz?: (tekst: string) => boolean | null;
       /** Tylko z ?test: ustaw tarcze i wyznacz kurs w otwartej karcie astrolabium (null = żadna karta kursu). */
