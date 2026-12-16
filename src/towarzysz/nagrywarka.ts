@@ -1,0 +1,93 @@
+/**
+ * 🔴 Nagrywarka Eskapady — Studio Eskapad AI, Etap R1 (Suweren 2026-12-16).
+ *
+ * Jeden pokój = jeden odcinek. Gdy bieg Towarzysza ma włączone nagrywanie (`stan.nagrywaj`, przycisk 🔴 w pasku
+ * Trybu Obserwatora), każda strona pokoju sama:
+ *   1. zakłada paczkę na Moście Wiesia (`POST /api/eskapady`),
+ *   2. nagrywa canvas gry (`captureStream` + `MediaRecorder`, .webm, bez dźwięku — komentarz dokłada Zebra Studio w R2),
+ *   3. zbiera `events.json`: znaczniki czasu (ms od startu) myśli, ruchów, wyników, pauz i końca,
+ *   4. na końcu pokoju (drzwi, koniec biegu, limit albo ⏹) wysyła nagranie i scenariusz (`PUT …/nagranie`, `…/zdarzenia`).
+ *
+ * Dostępna TYLKO, gdy gra jest sparowana z lokalną Katedrą (Panel → „Sparuj”: silnik lokalny + `sparowano`) i most
+ * zna trasę eskapad. Nic nie idzie do chmury — paczka leży w `_OtakOs_Wymiar/eskapady/<id>/` na maszynie Suwerena.
+ */
+import { MOST } from '../silnik/adresy.ts';
+import { EN } from '../jezyk.ts';
+import { czytajUstawienia } from './ustawienia.ts';
+
+export type TypZdarzenia = 'start' | 'mysli' | 'ruch' | 'wynik' | 'pauza' | 'wznowienie' | 'odkrycie' | 'koniec' | 'wyjscie' | 'stop' | 'notatka';
+export interface ZdarzenieEskapady { t: number; typ: TypZdarzenia; krok?: number; ruch?: string; mysl?: string; tekst?: string; cel?: string; powod?: string; ok?: boolean; postep?: boolean }
+export type PowodKonca = 'koniec' | 'wyjscie' | 'stop' | 'limit';
+export interface BiegEskapady { swiat: string; pokoj: string; nazwaPokoju: string; silnik: string; model: string; cialo: string }
+
+/** Sparowana z lokalną Katedrą = silnik lokalny i data parowania (Panel → 🔗 Sparuj). */
+export function sparowanaZKatedra(): boolean {
+  const u = czytajUstawienia();
+  return u.silnik === 'lokalny' && !!u.sparowano;
+}
+
+/** Czy most tej Katedry zna eskapady (stary most bez restartu = nie). */
+export async function mostZnaEskapady(): Promise<boolean> {
+  try { const r = await fetch(`${MOST}/api/eskapady/stan`, { signal: AbortSignal.timeout(4000) }); return r.ok && ((await r.json()) as { success?: boolean }).success === true; } catch { return false; }
+}
+
+/** Najlepszy kodek, który ta przeglądarka nagra (czyste — test podaje własne `wspiera`). */
+export function wybierzKodek(wspiera: (t: string) => boolean): string {
+  return ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) => wspiera(t)) ?? '';
+}
+
+/** events.json z zebranych zdarzeń — czyste (test). Czas rośnie, a ostatnie zdarzenie to koniec. */
+export function zlozScenariusz(bieg: BiegEskapady, start: string, zdarzenia: readonly ZdarzenieEskapady[], wynik: { powod: PowodKonca; kroki: number; odkrycia: number; dlugoscMs: number; opis: string }) {
+  let t = 0;
+  const lista = zdarzenia.map((z) => { t = Math.max(t, Math.round(z.t)); return { ...z, t }; });
+  return { wersja: 1 as const, bieg: { ...bieg, jezyk: EN ? 'en' : 'pl', start }, zdarzenia: lista, wynik };
+}
+
+export interface Nagrywarka {
+  id: string;
+  /** Dopisz zdarzenie (czas liczony sam). */
+  zdarzenie(z: Omit<ZdarzenieEskapady, 't'>): void;
+  /** Kończy odcinek: zatrzymuje nagrywanie, wysyła paczkę. Drugie wywołanie czeka na pierwsze. */
+  zakoncz(powod: PowodKonca, o: { kroki: number; odkrycia: number; opis: string }): Promise<{ ok: boolean; tekst: string }>;
+}
+
+const json = async (r: Response) => { const j = await r.json().catch(() => ({})) as { success?: boolean; message?: string; paczka?: { id: string } }; if (!r.ok || !j.success) throw new Error(j.message ?? `HTTP ${r.status}`); return j; };
+
+/** Startuje nagrywanie odcinka. Błąd (brak mostu, brak MediaRecordera) = wyjątek z powodem — gra toczy się dalej. */
+export async function zacznijNagrywanie(canvas: HTMLCanvasElement, bieg: BiegEskapady): Promise<Nagrywarka> {
+  if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) throw new Error(EN ? 'this browser cannot record the canvas' : 'ta przeglądarka nie nagrywa płótna');
+  const typ = wybierzKodek((t) => MediaRecorder.isTypeSupported(t));
+  if (!typ) throw new Error(EN ? 'no WebM codec in this browser' : 'brak kodeka WebM w tej przeglądarce');
+  const { paczka } = await json(await fetch(`${MOST}/api/eskapady`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bieg) }));
+  const id = paczka!.id;
+  const strumien = canvas.captureStream(30);
+  const rec = new MediaRecorder(strumien, { mimeType: typ, videoBitsPerSecond: 4_000_000 });
+  const kawalki: Blob[] = [];
+  rec.ondataavailable = (e) => { if (e.data.size) kawalki.push(e.data); };
+  const t0 = performance.now(), start = new Date().toISOString();
+  const zdarzenia: ZdarzenieEskapady[] = [{ t: 0, typ: 'start' }];
+  rec.start(1000);   // kawałek co sekundę — urwana karta nie gubi całości w pamięci jednego bloba
+  let konczy: Promise<{ ok: boolean; tekst: string }> | null = null;
+  return {
+    id,
+    zdarzenie(z) { if (!konczy) zdarzenia.push({ ...z, t: performance.now() - t0 }); },
+    zakoncz(powod, o) {
+      konczy ??= (async () => {
+        const dlugoscMs = Math.round(performance.now() - t0);
+        zdarzenia.push({ t: dlugoscMs, typ: powod === 'wyjscie' ? 'wyjscie' : powod === 'stop' ? 'stop' : 'koniec', tekst: o.opis.slice(0, 300) });
+        await new Promise<void>((ok) => { if (rec.state === 'inactive') return ok(); rec.onstop = () => ok(); rec.stop(); });
+        strumien.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(kawalki, { type: typ });
+        try {
+          await json(await fetch(`${MOST}/api/eskapady/${id}/nagranie`, { method: 'PUT', headers: { 'Content-Type': typ }, body: blob }));
+          await json(await fetch(`${MOST}/api/eskapady/${id}/zdarzenia`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(zlozScenariusz(bieg, start, zdarzenia, { powod, kroki: o.kroki, odkrycia: o.odkrycia, dlugoscMs, opis: o.opis })) }));
+          const mb = (blob.size / 1e6).toFixed(1);
+          return { ok: true, tekst: EN ? `🎬 Episode saved on the Bridge (${mb} MB, ${Math.round(dlugoscMs / 1000)} s) — queued for Zebra Studio.` : `🎬 Odcinek zapisany w Moście (${mb} MB, ${Math.round(dlugoscMs / 1000)} s) — w kolejce Zebra Studio.` };
+        } catch (e) {
+          return { ok: false, tekst: EN ? `⚠️ The episode did not reach the Bridge: ${(e as Error).message}` : `⚠️ Odcinek nie dotarł do Mostu: ${(e as Error).message}` };
+        }
+      })();
+      return konczy;
+    },
+  };
+}

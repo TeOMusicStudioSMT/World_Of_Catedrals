@@ -15,6 +15,7 @@ import { opiszRuch, type Ruch } from './agent/ruchy.ts';
 import type { WpisBiegu } from './agent/wyrocznia.ts';
 import type { SwiatAgenta } from './agent/widok.ts';
 import { czytajKlucz, czytajUstawienia, OPIS_SILNIKA } from './ustawienia.ts';
+import { sparowanaZKatedra, mostZnaEskapady, zacznijNagrywanie, type Nagrywarka, type PowodKonca } from './nagrywarka.ts';
 
 export const LIMIT_POKOJU = 60, LIMIT_BIEGU = 250, BEZ_POSTEPU = 10;
 const KLUCZ = 'room-companion:bieg';
@@ -35,6 +36,8 @@ export interface StanBiegu {
   koniec: string;
   /** Ruch zapisany przed wykonaniem (drzwi przeładowują stronę). */
   oczekuje: Omit<WpisBiegu, 'wynik'> | null;
+  /** 🔴 Studio Eskapad: każdy pokój tego biegu nagrywa się jako odcinek. */
+  nagrywaj?: boolean;
 }
 
 export function czytajBieg(): StanBiegu | null {
@@ -55,6 +58,8 @@ export interface Ogladanie {
   steruje(): boolean;
   /** Tekst dymka nad postacią (null = schowany). */
   dymek(): string | null;
+  /** 🔴 Przed opuszczeniem strony (drzwi, Brama do apki): pętla staje, a odcinek pokoju dociera do Mostu. */
+  przedWyjsciem(opis: string): Promise<void>;
 }
 
 const czekaj = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -62,6 +67,7 @@ const czekaj = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export function uruchomOgladanie(o: {
   el: HTMLElement; stan: StanBiegu; swiat: SwiatAgenta; pokoj: string; nazwaPokoju: string;
   /** Wyjście z trybu (do menu). */ wyjdz: () => void; /** Zapis Towarzysza od nowa (świat agenta). */ odNowa: () => void;
+  /** 🔴 Płótno gry (nagranie odcinka) i świat pokoju; `cialo` = id postaci Towarzysza. */ plotno?: HTMLCanvasElement; swiatId?: string; cialo?: () => string;
 }): Ogladanie {
   const { el, stan, swiat } = o;
   let dymek: string | null = null, status = '', krokTeraz = false, dziala = true;
@@ -93,13 +99,17 @@ export function uruchomOgladanie(o: {
   const krok = przycisk('⏭', t('Jeden krok (w pauzie)', 'One step (while paused)'), () => { krokTeraz = true; });
   const tempo = przycisk('1×', t('Tempo', 'Speed'), () => { stan.tempo = stan.tempo === 1 ? 2 : stan.tempo === 2 ? 4 : 1; zapiszBieg(stan); rysuj(); });
   const przejmij = przycisk(t('🎮 Przejmij', '🎮 Take over'), t('Przejmij sterowanie (pauza; klawisze i klik działają)', 'Take control (pause; keys and clicks work)'), () => { stan.pauza = true; stan.powod = t('🎮 Sterujesz Ty. ▶ oddaje grę Towarzyszowi.', '🎮 You are in control. ▶ hands the game back to the Companion.'); zapiszBieg(stan); rysuj(); });
-  const stop = przycisk('⏹', t('Zakończ bieg i wróć do menu', 'End the run and return to the menu'), () => { dziala = false; kontroler.abort(); zapomnijBieg(); o.wyjdz(); });
+  const stop = przycisk('⏹', t('Zakończ bieg i wróć do menu', 'End the run and return to the menu'), () => { dziala = false; kontroler.abort(); void zakonczOdcinek('stop', t('⏹ Bieg zakończony ręcznie.', '⏹ Run ended by hand.')).then(() => { zapomnijBieg(); o.wyjdz(); }); });
   const odnowa = przycisk('↺', t('Zapis Towarzysza od nowa', 'Reset the Companion’s save'), () => {
     if (!confirm(t('Zacząć bieg Towarzysza od nowa? Zapomnę jego odkrycia, skarby i dziennik (Twoje zostają).', 'Restart the Companion’s run? I will forget its discoveries, treasures and log (yours stay).'))) return;
     dziala = false; kontroler.abort(); o.odNowa();
   });
+  // 🔴 Studio Eskapad AI (R1): tylko z Katedrą sparowaną w Panelu (silnik lokalny = Most Wiesia na tej maszynie)
+  const nagraj = przycisk(t('🔴 Nagraj eskapadę', '🔴 Record escapade'), t('Każdy pokój tego biegu = odcinek: nagranie płótna i events.json lecą do Mostu Wiesia (kolejka Zebra Studio)', 'Each room of this run = an episode: canvas recording and events.json go to the Wiesio Bridge (Zebra Studio queue)'), () => void przelaczNagrywanie());
+  nagraj.className = 'nagraj';
   const guziki = nowy('div', 'guziki');
   guziki.append(pauza, krok, tempo, przejmij, odnowa, stop);
+  if (sparowanaZKatedra()) guziki.append(nagraj);
   const dziennik = nowy('ol', 'dziennik');
   el.append(naglowek, silnik, liczniki, stanEl, guziki, dziennik);
   if (matchMedia('(max-width: 700px)').matches) { el.classList.add('zwiniety'); zwin.textContent = '▸'; }
@@ -113,6 +123,9 @@ export function uruchomOgladanie(o: {
     krok.disabled = !stan.pauza || !!stan.koniec;
     pauza.disabled = !!stan.koniec;
     tempo.textContent = `${stan.tempo}×`;
+    nagraj.textContent = nagr ? t('⏺ Nagrywa — zatrzymaj', '⏺ Recording — stop') : stan.nagrywaj ? t('⏳ Nagrywarka…', '⏳ Recorder…') : t('🔴 Nagraj eskapadę', '🔴 Record escapade');
+    nagraj.classList.toggle('wlaczone', !!nagr);
+    nagraj.disabled = !!stan.koniec && !nagr;
     dziennik.innerHTML = '';
     for (const w of stan.dziennik.slice(-14).reverse()) {
       const li = nowy('li', w.wynik.ok ? (w.wynik.postep ? 'postep' : '') : 'zle');
@@ -125,18 +138,48 @@ export function uruchomOgladanie(o: {
   const u = czytajUstawienia();
   const mozg = utworzMozg((s, p) => zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, s, p, kontroler.signal), { limit: LIMIT_BIEGU });
 
+  // ── 🔴 nagrywarka odcinka (jeden pokój = jeden odcinek) ──
+  let nagr: Nagrywarka | null = null;
+  const odkrycia = () => swiat.widok().odkrycia;
+  const zapisz = (z: Parameters<Nagrywarka['zdarzenie']>[0]) => nagr?.zdarzenie(z);
+  async function wlaczNagrywanie() {
+    if (!o.plotno) return;
+    if (!(await mostZnaEskapady())) { stan.nagrywaj = false; status = t('⚠️ Most nie zna eskapad (stary most? zrestartuj go) — nagrywanie wyłączone.', '⚠️ The Bridge does not know escapades (old bridge? restart it) — recording off.'); zapiszBieg(stan); rysuj(); return; }
+    try {
+      nagr = await zacznijNagrywanie(o.plotno, { swiat: o.swiatId ?? '', pokoj: o.pokoj, nazwaPokoju: o.nazwaPokoju, silnik: u.silnik, model: u.model || stan.opis, cialo: o.cialo?.() ?? '' });
+      status = t('⏺ Nagrywam odcinek tego pokoju.', '⏺ Recording this room’s episode.');
+    } catch (e) { stan.nagrywaj = false; status = t(`⚠️ Nagrywarka: ${(e as Error).message}`, `⚠️ Recorder: ${(e as Error).message}`); zapiszBieg(stan); }
+    rysuj();
+  }
+  /** Kończy odcinek (raz); wynik wysyłki widać w stanie paska. */
+  async function zakonczOdcinek(powod: PowodKonca, opis: string) {
+    const n = nagr;
+    if (!n) return;
+    status = t('📤 Wysyłam odcinek do Mostu…', '📤 Sending the episode to the Bridge…'); rysuj();
+    const w = await n.zakoncz(powod, { kroki: stan.krokiPokoju[o.pokoj] ?? 0, odkrycia: odkrycia(), opis });
+    nagr = null;
+    status = w.tekst; rysuj();
+  }
+  async function przelaczNagrywanie() {
+    if (nagr) { stan.nagrywaj = false; zapiszBieg(stan); await zakonczOdcinek('stop', t('⏺ Nagrywanie zatrzymane.', '⏺ Recording stopped.')); return; }
+    stan.nagrywaj = true; zapiszBieg(stan); rysuj();
+    await wlaczNagrywanie();
+  }
+
   async function petla() {
     await czekaj(1200);   // pokój się dorysowuje (bryły), widz łapie oddech
     while (dziala) {
       rysuj();
-      if (stan.koniec) { dymek = null; return; }
+      if (stan.koniec) { dymek = null; await zakonczOdcinek(stan.kroki >= LIMIT_BIEGU ? 'limit' : 'koniec', stan.koniec); rysuj(); return; }
       if (stan.kroki >= LIMIT_BIEGU) { stan.koniec = t(`⏹ Limit biegu: ${LIMIT_BIEGU} kroków.`, `⏹ Run limit: ${LIMIT_BIEGU} steps.`); zapiszBieg(stan); continue; }
       if (!stan.pauza && (stan.krokiPokoju[o.pokoj] ?? 0) >= LIMIT_POKOJU) { stan.pauza = true; stan.powod = t(`⏸ ${LIMIT_POKOJU} kroków w tym pokoju. ▶ daje następne ${LIMIT_POKOJU}.`, `⏸ ${LIMIT_POKOJU} steps in this room. ▶ gives another ${LIMIT_POKOJU}.`); stan.krokiPokoju[o.pokoj] = 0; zapiszBieg(stan); continue; }
       if (!stan.pauza && stan.cisza >= BEZ_POSTEPU) { stan.pauza = true; stan.powod = t(`🤔 ${BEZ_POSTEPU} kroków bez odkrycia. Pomożesz? (🎮 Przejmij albo ▶ dalej)`, `🤔 ${BEZ_POSTEPU} steps without a discovery. Will you help? (🎮 Take over or ▶ go on)`); zapiszBieg(stan); continue; }
-      if (stan.pauza && !krokTeraz) { dymek = stan.powod ? null : dymek; await czekaj(250); continue; }
+      if (stan.pauza && !krokTeraz) { if (!pauzaZapisana && nagr) { zapisz({ typ: 'pauza', powod: stan.powod }); pauzaZapisana = true; } dymek = stan.powod ? null : dymek; await czekaj(250); continue; }
+      if (pauzaZapisana) { zapisz({ typ: 'wznowienie' }); pauzaZapisana = false; }
       krokTeraz = false;
       const w = swiat.widok();
       status = t('🧠 myśli…', '🧠 thinking…'); dymek = '…'; rysuj();
+      zapisz({ typ: 'mysli', krok: stan.kroki + 1 });
       let d;
       try { d = await mozg(w, stan.dziennik); }
       catch (e) {
@@ -152,19 +195,21 @@ export function uruchomOgladanie(o: {
       } else {
         const ruch = d.ruch as Ruch;
         dymek = d.mysl || opiszRuch(ruch);
+        zapisz({ typ: 'ruch', krok: nr, ruch: opiszRuch(ruch), ...(d.mysl ? { mysl: d.mysl } : {}), ...('cel' in ruch && typeof ruch.cel === 'string' ? { cel: ruch.cel } : {}) });
         status = `▶ ${opiszRuch(ruch)}`; rysuj();
         await czekaj(1400 / stan.tempo);
         stan.oczekuje = { krok: nr, pokoj: `${w.swiat}/${w.pokoj}`, ruch: opiszRuch(ruch), ...(d.mysl ? { mysl: d.mysl } : {}) };
         stan.kroki = nr; stan.krokiPokoju[o.pokoj] = (stan.krokiPokoju[o.pokoj] ?? 0) + 1;
         zapiszBieg(stan);
         const wynik = await swiat.wykonaj(ruch);
-        if (!dziala) return;
+        if (!dziala) return;   // drzwi: strona odchodzi — `oczekuje` zostaje dla następnego pokoju
         wpis = { ...stan.oczekuje, wynik };
         stan.oczekuje = null;
       }
       stan.kroki = nr;
       if ('blad' in d) stan.krokiPokoju[o.pokoj] = (stan.krokiPokoju[o.pokoj] ?? 0) + 1;
       stan.dziennik.push(wpis);
+      zapisz({ typ: 'wynik', krok: nr, ok: wpis.wynik.ok, postep: wpis.wynik.postep, tekst: wpis.wynik.tekst });
       stan.cisza = wpis.wynik.postep ? 0 : stan.cisza + 1;
       if (wpis.wynik.koniec) stan.koniec = wpis.wynik.koniec === 'ukonczenie' ? t('🏁 Towarzysz przeszedł Bramę — bieg ukończony!', '🏁 The Companion passed the Gate — run complete!') : t('🏁 Towarzysz wyszedł z pokoju — bieg ukończony!', '🏁 The Companion left the room — run complete!');
       status = '';
@@ -172,8 +217,20 @@ export function uruchomOgladanie(o: {
       await czekaj(700 / stan.tempo);
     }
   }
+  let pauzaZapisana = false;
   rysuj();
-  void petla();
+  void (async () => {
+    // 🔴 nagrywanie włączone w poprzednim pokoju tego biegu → nowy odcinek startuje razem z pokojem
+    if (stan.nagrywaj && !stan.koniec && sparowanaZKatedra()) await wlaczNagrywanie();
+    await petla();
+  })();
 
-  return { steruje: () => dziala && !stan.pauza && !stan.koniec, dymek: () => dymek };
+  return {
+    steruje: () => dziala && !stan.pauza && !stan.koniec,
+    dymek: () => dymek,
+    async przedWyjsciem(opis) {
+      dziala = false;   // pętla nie robi kroku w trakcie wysyłki (i nie czyści `oczekuje`)
+      await zakonczOdcinek('wyjscie', opis);
+    },
+  };
 }

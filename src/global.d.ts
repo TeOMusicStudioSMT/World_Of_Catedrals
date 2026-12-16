@@ -7,7 +7,7 @@ declare global {
     __gra: {
       /** `?znak=` z adresu (próba Stada Światów): most sprawdza, że zdjęcie robi ta gra z tym manifestem. */
       znak: string | null;
-      stan: 'laduje' | 'gra' | 'blad' | 'start' | 'panel-ai';
+      stan: 'laduje' | 'gra' | 'blad' | 'start' | 'panel-ai' | 'wychodzi';
       swiat: string | null;
       pokoj: string | null;
       wersja: number | null;

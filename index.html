@@ -170,6 +170,9 @@
       #towarzysz .stan.pauza { color: #ffb36b; }
       #towarzysz .stan.koniec { color: #8dffb0; font-weight: 600; }
       #towarzysz .guziki { display: flex; gap: 5px; flex-wrap: wrap; }
+      #towarzysz .guziki .nagraj { flex-basis: 100%; color: #ffb4a8; border-color: rgba(255, 110, 90, .45); }
+      #towarzysz .guziki .nagraj.wlaczone { background: rgba(200, 30, 20, .35); color: #fff; animation: nagrywa 1.4s ease-in-out infinite; }
+      @keyframes nagrywa { 50% { box-shadow: 0 0 0 3px rgba(255, 60, 40, .35); } }
       #towarzysz button { padding: 5px 9px; font-size: 13px; }
       #towarzysz .dziennik { margin: 0; padding: 0 0 0 4px; list-style: none; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
       #towarzysz .dziennik li { line-height: 1.35; border-left: 2px solid rgba(255,255,255,.15); padding-left: 7px; }

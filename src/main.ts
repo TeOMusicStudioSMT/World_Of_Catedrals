@@ -336,7 +336,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
         : t(`🛂 Paszport: wpisów ${wpisy.length}`, `🛂 Passport: ${wpisy.length} entries`);
       karta.brama(el.id, a, opis, (c) => {
         if ('pokoj' in c) przejdz(c.swiat ?? m.swiat, c.pokoj);
-        else if ('apka' in c) location.href = new URL(`../${c.apka}/`, location.href).href;   // ta sama gałąź /apki/ mostu
+        else if ('apka' in c) void wyjdzZPokoju(t(`🚪 Brama: ${c.apka}`, `🚪 Gate: ${c.apka}`)).then(() => { location.href = new URL(`../${c.apka}/`, location.href).href; });   // ta sama gałąź /apki/ mostu
       }, zapomnijPaszport);
     }
     else przejdz(a.swiat ?? m.swiat, a.pokoj);
@@ -345,7 +345,13 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     const q = new URLSearchParams(location.search);
     q.set('swiat', swiatCelu);
     q.set('pokoj', pokojCelu);
-    location.href = `${location.pathname}?${q}`;   // bez #p= pokoju gracza
+    void wyjdzZPokoju(t(`🚪 Wyjście do: ${pokojCelu}`, `🚪 Exit to: ${pokojCelu}`)).then(() => { location.href = `${location.pathname}?${q}`; });   // bez #p= pokoju gracza
+  }
+  /** 🔴 Studio Eskapad: zanim strona odejdzie, odcinek tego pokoju dociera do Mostu (bez nagrywania — od razu). */
+  async function wyjdzZPokoju(opis: string) {
+    if (!agent) return;
+    window.__gra.stan = 'wychodzi';
+    await agent.przedWyjsciem(opis);
   }
 
   // ── wejście ──
@@ -548,6 +554,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     (window as unknown as { __agent: unknown }).__agent = { swiat: swiatAgenta, gracz: () => ({ x: gracz.grupa.position.x, z: gracz.grupa.position.z, cel: !!gracz.cel, trasa: gracz.trasa.length, czeka: oczekujaca?.id ?? null, zajete: zajete() }) };   // 🧪 testy trybu oglądania
     agent = uruchomOgladanie({
       el: $('towarzysz'), stan, swiat: swiatAgenta, pokoj: m.id, nazwaPokoju: m.nazwa,
+      plotno: renderer.domElement, swiatId: m.swiat, cialo: () => window.__gra.cialo ?? '',
       wyjdz: () => { location.href = adresGry({}); },
       odNowa: () => {
         for (const k of Object.keys(localStorage)) if (/^swiaty-katedry:[a-z]+:towarzysz\./.test(k)) localStorage.removeItem(k);
