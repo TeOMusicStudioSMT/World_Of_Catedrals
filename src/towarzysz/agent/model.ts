@@ -4,8 +4,9 @@
  * Silniki (te z Panelu Katedry AI):
  *   - lokalny: most `POST /api/ollama/pisz` (bez strumienia, `json: true` = Ollama format JSON) — klucz nie istnieje,
  *     nic nie wychodzi z maszyny;
- *   - gemini / groq / gpt / własny adres: prosto z przeglądarki kluczem z Panelu (nagłówkiem, nigdy w adresie).
- *     Klucz nie przechodzi przez most.
+ *   - gemini / groq / gpt / własny adres z kluczem wpisanym w Panelu: prosto z przeglądarki (nagłówkiem, nigdy w adresie);
+ *   - gemini / groq / gpt BEZ klucza w Panelu: most `POST /api/towarzysz/pisz` z kluczem ze Skarbca 0.00G — klucz
+ *     zostaje w moście, zły albo pusty model most zamienia na domyślny dostawcy (i gra go zapamiętuje).
  *
  * Model widzi tylko `opiszWidok` (bez odpowiedzi) i 8 ostatnich kroków. Zła odpowiedź = jedna poprawka z powodem;
  * dwie odmowy z rzędu = przypomnienie listy ruchów. Licznik kroków i stopy trzyma pętla (wyrocznia.ts `bieg`
@@ -13,7 +14,7 @@
  */
 import { MOST } from '../../silnik/adresy.ts';
 import { EN, t } from '../../jezyk.ts';
-import { poprawnyAdres, type Ustawienia } from '../ustawienia.ts';
+import { czytajUstawienia, poprawnyAdres, przezKatedre, zapiszUstawienia, type Ustawienia } from '../ustawienia.ts';
 import { czytajRuch, nazwaRuchu, type Ruch } from './ruchy.ts';
 import { opiszWidok, type Widok } from './widok.ts';
 import type { WpisBiegu, Decyzja } from './wyrocznia.ts';
@@ -96,6 +97,18 @@ export async function zapytajModel(p: Polaczenie, system: string, prompt: string
     });
     const j = await r.json().catch(() => ({})) as { success?: boolean; tekst?: string; message?: string };
     if (!r.ok || !j.success) throw new Error(`most: ${j.message ?? r.status}`);
+    return j.tekst ?? '';
+  }
+  if (przezKatedre(u.silnik, klucz)) {
+    const r = await fetch(`${MOST}/api/towarzysz/pisz`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+      body: JSON.stringify({ silnik: u.silnik, model: u.model, system, prompt, json: true }),
+    });
+    const j = await r.json().catch(() => ({})) as { success?: boolean; tekst?: string; model?: string; message?: string };
+    if (r.status === 404 && !j.message) throw new Error(t('most nie zna jeszcze Skarbca — zrestartuj most albo wpisz klucz w Panelu', 'the bridge does not know the Vault yet — restart it or enter a key in the Panel'));
+    if (!r.ok || !j.success) throw new Error(`most: ${j.message ?? r.status}`);
+    // most wybrał inny model (pusty albo z Ollamy) → zapamiętaj, żeby pasek i nagranie mówiły prawdę
+    if (j.model && j.model !== u.model) { u.model = j.model; zapiszUstawienia({ ...czytajUstawienia(), model: j.model }); }
     return j.tekst ?? '';
   }
   if (!u.model) throw new Error(t('wybierz model w Panelu Katedry AI', 'choose a model in the Cathedral AI Panel'));

@@ -9,7 +9,7 @@ import { nalozSkorke, utworzAure, WYGLAD_SKOREK, type AuraPostaci } from '../sil
 import { zalozBohatera, POSTACI, type Bohater } from '../silnik/bohater.ts';
 import {
   SILNIKI, OPIS_SILNIKA, SKORKI, czytajUstawienia, zapiszUstawienia, czytajKlucz, zapiszKlucz, zapomnijWszystkieKlucze,
-  POSTACIE, STWORKI, sprawdzPolaczenie, parujZKatedra, wybierzModelGry, type Silnik, type Skorka, type Ustawienia, type IdPostaci, type IdStworka, type CialoAI,
+  POSTACIE, STWORKI, sprawdzPolaczenie, parujZKatedra, wybierzModelGry, ZE_SKARBCA, type Silnik, type Skorka, type Ustawienia, type IdPostaci, type IdStworka, type CialoAI,
 } from './ustawienia.ts';
 import { adresGry, KLUCZ_OSTATNIEGO } from '../start/ekranStartowy.ts';
 import { zapomnijBieg } from './ogladanie.ts';
@@ -119,7 +119,7 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
   zapCb.type = 'checkbox';
   zapCb.checked = u.zapamietajKlucz;
   zapamietaj.append(zapCb, t(' Zapamiętaj klucz na tym urządzeniu', ' Remember the key on this device'));
-  const ostrzezenie = nowy('p', 'podp', t('Bez zaznaczenia klucz znika po zamknięciu karty. Zapamiętany leży w przeglądarce i może go przeczytać każda apka Huba (ten sam adres mostu). Klucz wysyłamy tylko do wybranego dostawcy — przy „Sprawdź połączenie”.', 'Unticked, the key is gone when you close the tab. Remembered, it stays in the browser and any Hub app can read it (same bridge address). The key is sent only to the chosen provider — on “Test connection”.'));
+  const ostrzezenie = nowy('p', 'podp', t('🏛️ Pole puste = gra bierze klucz ze Skarbca Katedry (Hub → Skarbiec 0.00G: Gemini, Groq, GPT) przez most i nigdy go nie widzi. Własny klucz wpisany tutaj: bez zaznaczenia klucz znika po zamknięciu karty. Zapamiętany leży w przeglądarce i może go przeczytać każda apka Huba (ten sam adres mostu). Klucz wysyłamy tylko do wybranego dostawcy — przy „Sprawdź połączenie”.', '🏛️ Empty field = the game takes the key from the Cathedral Vault (Hub → Vault 0.00G: Gemini, Groq, GPT) through the bridge and never sees it. Your own key typed here: unticked, the key is gone when you close the tab. Remembered, it stays in the browser and any Hub app can read it (same bridge address). The key is sent only to the chosen provider — on “Test connection”.'));
   const model = nowy('input');
   model.placeholder = t('Model (opcjonalnie — wybierz po sprawdzeniu)', 'Model (optional — pick after testing)');
   model.value = u.model;
@@ -136,10 +136,11 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
     adres.hidden = u.silnik !== 'custom';
     klucz.hidden = zapamietaj.hidden = ostrzezenie.hidden = !chmura;
     klucz.value = czytajKlucz(u.silnik);
-    klucz.placeholder = u.silnik === 'custom' ? t('Klucz API (jeśli serwer go wymaga)', 'API key (if the server needs one)') : t('Klucz API', 'API key');
+    klucz.placeholder = u.silnik === 'custom' ? t('Klucz API (jeśli serwer go wymaga)', 'API key (if the server needs one)') : t('Klucz API — puste = klucz ze Skarbca Katedry', 'API key — empty = key from the Cathedral Vault');
   };
   const zapiszU = () => { zapiszUstawienia(u); };
-  wybor.addEventListener('change', () => { u = { ...u, silnik: wybor.value as Silnik }; zapiszU(); pokazPola(); pokazParowanie(); wynik.textContent = ''; lista.innerHTML = ''; });
+  // model jednego dostawcy nie pasuje do drugiego (gemma4 z Ollamy u Google = 404) — po zmianie silnika model od nowa
+  wybor.addEventListener('change', () => { u = { ...u, silnik: wybor.value as Silnik, model: '' }; model.value = ''; zapiszU(); pokazPola(); pokazParowanie(); wynik.textContent = ''; lista.innerHTML = ''; });
   paruj.addEventListener('click', async () => {
     paruj.disabled = true;
     wynik.className = 'wynik'; wynik.textContent = t('🔗 Paruję…', '🔗 Pairing…');
@@ -169,6 +170,8 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
     for (const m of w.modele ?? []) lista.append(new Option(m, m));
     // lokalny bez modelu: wybierz sam (ten sam wybór co przy parowaniu)
     if (w.ok && u.silnik === 'lokalny' && !u.model) { u = { ...u, model: wybierzModelGry(w.modele ?? []) }; model.value = u.model; zapiszU(); }
+    // Skarbiec: most podał model do gry — bierz go, gdy nie ma wybranego albo wybrany nie jest na liście dostawcy
+    if (w.ok && w.domyslny && (!u.model || !(w.modele ?? []).includes(u.model))) { u = { ...u, model: w.domyslny }; model.value = u.model; zapiszU(); }
   });
   zapomnij.addEventListener('click', () => { zapomnijWszystkieKlucze(); klucz.value = ''; wynik.className = 'wynik'; wynik.textContent = t('Klucze zapomniane.', 'Keys forgotten.'); });
   const rzad = nowy('div', 'rzad');
@@ -294,6 +297,11 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
     if (teraz.silnik === 'lokalny') {
       const w = await parujZKatedra();   // to samo co 🔗 — bez klikania „Sprawdź” przed każdą grą
       ok = w.ok; powod = w.tekst; teraz = w.ustawienia;
+    } else if (!czytajKlucz(teraz.silnik) && ZE_SKARBCA.includes(teraz.silnik)) {
+      // 🏛️ klucz ze Skarbca: most sprawdza dostawcę i sam dobiera model, gdy pusty albo z innego silnika
+      const w = await sprawdzPolaczenie(teraz, '');
+      ok = w.ok; powod = w.tekst;
+      if (w.ok && w.domyslny && (!teraz.model || !(w.modele ?? []).includes(teraz.model))) { teraz = { ...teraz, model: w.domyslny }; zapiszUstawienia(teraz); }
     } else if (!teraz.model) { ok = false; powod = t('Wpisz model chmury (po „Sprawdź połączenie”).', 'Enter a cloud model (after “Test connection”).'); }
     else if (!czytajKlucz(teraz.silnik) && teraz.silnik !== 'custom') { ok = false; powod = t('Wpisz klucz API.', 'Enter an API key.'); }
     if (!ok) { start.disabled = false; wynikStartu.className = 'wynik zle'; wynikStartu.textContent = powod; return; }
