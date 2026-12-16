@@ -41,7 +41,7 @@ export function utworzSpotify(przycisk: HTMLElement, ramka: HTMLElement, link: s
       const f = document.createElement('iframe');
       f.src = o.adres;
       f.height = String(o.wysokosc);
-      f.title = 'Muzyka pokoju na Spotify';
+      f.title = t('Muzyka pokoju na Spotify', 'Room music on Spotify');
       f.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
       f.referrerPolicy = 'strict-origin-when-cross-origin';
       ramka.append(f);

@@ -26,6 +26,7 @@ import { SWIAT_GRACZA } from './silnik/generator.ts';
 import { wczytajPokoj, znajdzMojPokoj, spakuj } from './silnik/udostepnianie.ts';
 import { kartaKreatora, kartaUdostepnij } from './silnik/kreator.ts';
 import { utworzSpotify, utworzFilmy } from './silnik/media.ts';
+import { spotifyPokoju } from './silnik/albumy.ts';
 import { nalozSkorke, utworzAure } from './silnik/postac.ts';
 import { zalozBohatera, type Bohater } from './silnik/bohater.ts';
 import { czytajUstawienia } from './towarzysz/ustawienia.ts';
@@ -35,7 +36,7 @@ import { pokazStart, adresGry, KLUCZ_OSTATNIEGO } from './start/ekranStartowy.ts
 import { utworzSwiatGry } from './towarzysz/agent/wGrze.ts';
 import { uruchomOgladanie, czytajBieg, nowyBieg, zapomnijBieg, type Ogladanie } from './towarzysz/ogladanie.ts';
 
-interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[] }
+interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[]; /** 🎧 domyślny album świata (pokój może nadpisać) */ spotify?: string }
 
 const ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
 const $ = (id: string) => document.getElementById(id)!;
@@ -207,7 +208,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const filmy = utworzFilmy($('film'), m.filmy ?? [], kluczSwiata, (f) => flagi.ma(f), muzyka, media);
   const dajFlage = flagi.daj;
   flagi.daj = (f) => { const nowa = dajFlage(f); if (nowa) { filmy.sprawdz(); if (PROBA === null && !AGENT && f) zasil(kluczSwiata, [f]); } return nowa; };   // 🌱 każde odkrycie karmi Nasiono
-  const spotify = utworzSpotify($('spotify'), $('odtwarzacz'), media ? m.spotify : undefined, muzyka);
+  const spotify = utworzSpotify($('spotify'), $('odtwarzacz'), media ? spotifyPokoju(m.spotify, swiat.spotify, m.muzyka?.plik) : undefined, muzyka);
   const pokretla = utworzPokretla(kluczSwiata, m.id, pokoj.elementy, flagi, PROBA === null);
   const wiazki = utworzWiazki(scena, m.wiazki ?? [], flagi);
   const znicze = utworzZnicze(pokoj.elementy, flagi);
