@@ -10,14 +10,16 @@ const imp = (p) => import(pathToFileURL(path.join(GRA, p)).href);
 globalThis.location ??= { search: '', hash: '', pathname: '/' };
 const pamiec = new Map();
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => pamiec.get(k) ?? null, setItem: (k, v) => pamiec.set(k, String(v)), removeItem: (k) => pamiec.delete(k) } });
-const { sparowanaZKatedra, wybierzKodek, zlozScenariusz } = await imp('src/towarzysz/nagrywarka.ts');
+const { nagrywarkaDostepna, wybierzKodek, zlozScenariusz } = await imp('src/towarzysz/nagrywarka.ts');
 
-test('🔴 tylko z Katedrą sparowaną lokalnie', () => {
-  assert.equal(sparowanaZKatedra(), false, 'bez parowania');
-  localStorage.setItem('room-companion:ustawienia', JSON.stringify({ silnik: 'gemini', sparowano: '2026-12-16T10:00:00.000Z' }));
-  assert.equal(sparowanaZKatedra(), false, 'chmura to nie własna Katedra');
+test('🔴 lokalny po parowaniu albo silnik chmury', () => {
+  assert.equal(nagrywarkaDostepna(), false, 'lokalny bez parowania');
+  localStorage.setItem('room-companion:ustawienia', JSON.stringify({ silnik: 'gemini' }));
+  assert.equal(nagrywarkaDostepna(), true, 'chmura (Skarbiec) też nagrywa — paczka i tak w moście');
+  localStorage.setItem('room-companion:ustawienia', JSON.stringify({ silnik: 'groq' }));
+  assert.equal(nagrywarkaDostepna(), true);
   localStorage.setItem('room-companion:ustawienia', JSON.stringify({ silnik: 'lokalny', sparowano: '2026-12-16T10:00:00.000Z' }));
-  assert.equal(sparowanaZKatedra(), true);
+  assert.equal(nagrywarkaDostepna(), true);
   localStorage.removeItem('room-companion:ustawienia');
 });
 

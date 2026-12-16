@@ -9,8 +9,9 @@
  *   3. zbiera `events.json`: znaczniki czasu (ms od startu) myśli, ruchów, wyników, pauz i końca,
  *   4. na końcu pokoju (drzwi, koniec biegu, limit albo ⏹) wysyła nagranie i scenariusz (`PUT …/nagranie`, `…/zdarzenia`).
  *
- * Dostępna TYLKO, gdy gra jest sparowana z lokalną Katedrą (Panel → „Sparuj”: silnik lokalny + `sparowano`) i most
- * zna trasę eskapad. Nic nie idzie do chmury — paczka leży w `_OtakOs_Wymiar/eskapady/<id>/` na maszynie Suwerena.
+ * Dostępna, gdy most zna trasę eskapad i silnik jest gotowy: lokalny po „Sparuj” albo chmura (Gemini / Groq / GPT —
+ * Suweren 2026-12-17: „w modelach z api nie ma guzika nagrywania”). Nagranie zawsze idzie do mostu tej maszyny —
+ * paczka leży w `_OtakOs_Wymiar/eskapady/<id>/`; do chmury leci tylko to, co i tak dostaje model (opis pokoju).
  */
 import { MOST } from '../silnik/adresy.ts';
 import { EN } from '../jezyk.ts';
@@ -22,10 +23,10 @@ export interface ZdarzenieEskapady { t: number; typ: TypZdarzenia; krok?: number
 export type PowodKonca = 'koniec' | 'wyjscie' | 'stop' | 'limit';
 export interface BiegEskapady { swiat: string; pokoj: string; nazwaPokoju: string; silnik: string; model: string; cialo: string }
 
-/** Sparowana z lokalną Katedrą = silnik lokalny i data parowania (Panel → 🔗 Sparuj). */
-export function sparowanaZKatedra(): boolean {
+/** 🔴 Nagrywarka dostępna: silnik lokalny po parowaniu (Panel → 🔗 Sparuj) albo dowolny silnik chmury. */
+export function nagrywarkaDostepna(): boolean {
   const u = czytajUstawienia();
-  return u.silnik === 'lokalny' && !!u.sparowano;
+  return u.silnik !== 'lokalny' || !!u.sparowano;
 }
 
 /** Czy most tej Katedry zna eskapady (stary most bez restartu = nie). */

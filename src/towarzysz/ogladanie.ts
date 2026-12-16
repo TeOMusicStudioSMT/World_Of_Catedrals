@@ -15,7 +15,7 @@ import { opiszRuch, type Ruch } from './agent/ruchy.ts';
 import type { WpisBiegu } from './agent/wyrocznia.ts';
 import type { SwiatAgenta } from './agent/widok.ts';
 import { czytajKlucz, czytajUstawienia, OPIS_SILNIKA } from './ustawienia.ts';
-import { sparowanaZKatedra, mostZnaEskapady, zacznijNagrywanie, type Nagrywarka, type PowodKonca } from './nagrywarka.ts';
+import { nagrywarkaDostepna, mostZnaEskapady, zacznijNagrywanie, type Nagrywarka, type PowodKonca } from './nagrywarka.ts';
 
 export const LIMIT_POKOJU = 60, LIMIT_BIEGU = 250, BEZ_POSTEPU = 10;
 const KLUCZ = 'room-companion:bieg';
@@ -104,12 +104,12 @@ export function uruchomOgladanie(o: {
     if (!confirm(t('Zacząć bieg Towarzysza od nowa? Zapomnę jego odkrycia, skarby i dziennik (Twoje zostają).', 'Restart the Companion’s run? I will forget its discoveries, treasures and log (yours stay).'))) return;
     dziala = false; kontroler.abort(); o.odNowa();
   });
-  // 🔴 Studio Eskapad AI (R1): tylko z Katedrą sparowaną w Panelu (silnik lokalny = Most Wiesia na tej maszynie)
+  // 🔴 Studio Eskapad AI: lokalny po parowaniu albo silnik chmury; nagranie i tak ląduje w moście tej maszyny
   const nagraj = przycisk(t('🔴 Nagraj eskapadę', '🔴 Record escapade'), t('Każdy pokój tego biegu = odcinek: nagranie płótna i events.json lecą do Mostu Wiesia (kolejka Zebra Studio)', 'Each room of this run = an episode: canvas recording and events.json go to the Wiesio Bridge (Zebra Studio queue)'), () => void przelaczNagrywanie());
   nagraj.className = 'nagraj';
   const guziki = nowy('div', 'guziki');
   guziki.append(pauza, krok, tempo, przejmij, odnowa, stop);
-  if (sparowanaZKatedra()) guziki.append(nagraj);
+  if (nagrywarkaDostepna()) guziki.append(nagraj);
   const dziennik = nowy('ol', 'dziennik');
   el.append(naglowek, silnik, liczniki, stanEl, guziki, dziennik);
   if (matchMedia('(max-width: 700px)').matches) { el.classList.add('zwiniety'); zwin.textContent = '▸'; }
@@ -221,7 +221,7 @@ export function uruchomOgladanie(o: {
   rysuj();
   void (async () => {
     // 🔴 nagrywanie włączone w poprzednim pokoju tego biegu → nowy odcinek startuje razem z pokojem
-    if (stan.nagrywaj && !stan.koniec && sparowanaZKatedra()) await wlaczNagrywanie();
+    if (stan.nagrywaj && !stan.koniec && nagrywarkaDostepna()) await wlaczNagrywanie();
     await petla();
   })();
 
