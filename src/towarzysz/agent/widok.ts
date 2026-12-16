@@ -10,10 +10,10 @@ import type { Akcja } from '../../silnik/manifest.ts';
 /** Co zrobi „użyj” — jak podpowiedź [E] w grze. */
 export const CZASOWNIK: Record<Akcja['rodzaj'], string> = EN ? {
   dialog: 'Talk', opis: 'Examine', wskazowka: 'Read', zagadka: 'Solve', pokretlo: 'Turn', kurs: 'Plot course',
-  receptura: 'Brew', znicz: 'Light', brama: 'Enter', stworz_ze_slowa: 'Speak a word', kreator: 'Create room', przejscie: 'Go through',
+  receptura: 'Brew', znicz: 'Light', brama: 'Enter', stworz_ze_slowa: 'Speak a word', kreator: 'Create room', sklep_pokojow: 'Browse rooms', przejscie: 'Go through',
 } : {
   dialog: 'Porozmawiaj', opis: 'Obejrzyj', wskazowka: 'Przeczytaj', zagadka: 'Rozwiąż', pokretlo: 'Obróć', kurs: 'Wyznacz kurs',
-  receptura: 'Warz', znicz: 'Zapal', brama: 'Wejdź', stworz_ze_slowa: 'Wypowiedz słowo', kreator: 'Stwórz pokój', przejscie: 'Przejdź',
+  receptura: 'Warz', znicz: 'Zapal', brama: 'Wejdź', stworz_ze_slowa: 'Wypowiedz słowo', kreator: 'Stwórz pokój', sklep_pokojow: 'Przejrzyj pokoje', przejscie: 'Przejdź',
 };
 
 /** Czasownik skarbu i stany rzeczy — te same napisy czyta Wyrocznia. */

@@ -19,7 +19,7 @@ const przycisk = (napis: string, akcja: () => void, klasa?: string) => {
   b.addEventListener('click', akcja);
   return b;
 };
-const opisMechanik = (m: ManifestPokoju) => {
+export const opisMechanik = (m: ManifestPokoju) => {
   const kod = kodZPokoju(m);
   const mech = kod?.split('.')[2]?.split('+') ?? [];
   return mech.map((x) => OPIS_MECHANIK[x as Mechanika] ? `${OPIS_MECHANIK[x as Mechanika].emoji} ${OPIS_MECHANIK[x as Mechanika].nazwa}` : x).join(' · ');
@@ -80,9 +80,9 @@ export function kartaKreatora(el: HTMLElement, zamknij: () => void, o: OpcjeKrea
     const l = mojePokoje();
     lista.append(nowy('b', undefined, t(`🗂️ Moje pokoje (${l.length})`, `🗂️ My rooms (${l.length})`)));
     if (!l.length) lista.append(nowy('p', 'podp', t('Jeszcze żadnego — stwórz i zapisz pierwszy.', 'None yet — create and save your first.')));
-    for (const { manifest: m } of l) {
+    for (const { manifest: m, od } of l) {
       const r = nowy('div', 'pokoj-gracza');
-      r.append(nowy('span', undefined, m.nazwa), przycisk('▶', () => o.graj(m), 'drugi'), przycisk('📤', () => o.udostepnij(m), 'drugi'),
+      r.append(nowy('span', undefined, od ? t(`${m.nazwa} · 🛒 od ${od}`, `${m.nazwa} · 🛒 by ${od}`) : m.nazwa), przycisk('▶', () => o.graj(m), 'drugi'), przycisk('📤', () => o.udostepnij(m), 'drugi'),
         przycisk('🗑️', () => { if (confirm(t(`Usunąć „${m.nazwa}” z Twoich pokojów?`, `Remove “${m.nazwa}” from your rooms?`))) { usunMojPokoj(m.id); odswiezListe(); } }, 'drugi'));
       lista.append(r);
     }

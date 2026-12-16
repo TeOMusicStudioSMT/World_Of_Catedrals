@@ -148,9 +148,10 @@ export function utworzSwiatGry(d: ZaleznosciGry, pamiec: PamiecBiegu): SwiatAgen
 
   async function uzyj(el: ElementPokoju): Promise<WynikRuchu> {
     const a = akcja(el);
-    if (a?.rodzaj === 'stworz_ze_slowa' || a?.rodzaj === 'kreator') {
+    if (a?.rodzaj === 'stworz_ze_slowa' || a?.rodzaj === 'kreator' || a?.rodzaj === 'sklep_pokojow') {
       const blad = await idz(prostokatEl(el), el.def.nazwa);
       if (blad) return odmowa(blad);
+      if (a.rodzaj === 'sklep_pokojow') return { ok: true, tekst: t('🛒 Mini-Sklep Pokojów: zakupy GRV robi człowiek.', '🛒 Room Mini-Shop: GRV purchases are for a human.'), postep: false };
       return { ok: true, tekst: a.rodzaj === 'kreator' ? t('🎲 Stół Kreatora czeka na człowieka.', '🎲 The Creator’s table waits for a human.') : t('✨ Ołtarz Słowa nasłuchuje, ale Towarzysz nie zna jeszcze Imienia.', '✨ The Altar of the Word listens, but the Companion does not know the Name yet.'), postep: false };
     }
     const byl = d.dzialania(), kom = d.komunikat().nr, postep = postepOd();

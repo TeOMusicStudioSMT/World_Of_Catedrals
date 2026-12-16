@@ -302,7 +302,7 @@ export function sprawdzPokojGracza(surowy: unknown): { ok: true; manifest: Manif
   if (m.swiat !== SWIAT_GRACZA) bledy.push(`świat: pokój gracza należy do „${SWIAT_GRACZA}” (jest „${m.swiat}”)`);
   for (const o of m.obiekty) {
     const a = o.akcja;
-    if (a?.rodzaj === 'dialog' || a?.rodzaj === 'brama' || a?.rodzaj === 'stworz_ze_slowa') bledy.push(`${o.id}: akcja „${a.rodzaj}” nie działa w pokoju gracza`);
+    if (a?.rodzaj === 'dialog' || a?.rodzaj === 'brama' || a?.rodzaj === 'stworz_ze_slowa' || a?.rodzaj === 'sklep_pokojow') bledy.push(`${o.id}: akcja „${a.rodzaj}” nie działa w pokoju gracza`);
     if (a?.rodzaj === 'wskazowka' && a.obraz) bledy.push(`${o.id}: obraz wskazówki nie działa w pokoju gracza`);
     if (a?.rodzaj === 'przejscie' && !(a.swiat === POWROT.swiat && a.pokoj === POWROT.pokoj)) bledy.push(`${o.id}: drzwi pokoju gracza prowadzą tylko do Mini Katedry`);
   }

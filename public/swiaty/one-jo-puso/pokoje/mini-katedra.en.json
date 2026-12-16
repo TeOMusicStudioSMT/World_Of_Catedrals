@@ -26,6 +26,16 @@
         "tytul": "Room Creator",
         "tekst": "At the table you can create your own puzzle room:\na look, 1–2 puzzles and it’s done.\nSave it or send someone a link."
       }
+    },
+    "lada-sklepu": {
+      "nazwa": "Room Mini-Shop counter"
+    },
+    "tablica-sklepu": {
+      "nazwa": "Room Mini-Shop",
+      "akcja": {
+        "tytul": "Room Mini-Shop",
+        "tekst": "At the counter you can buy rooms by creators from other Cathedrals for GRV\nor list your own room from the Creator.\nYou pay the creator’s price and the publisher’s fee."
+      }
     }
   },
   "filmy": {

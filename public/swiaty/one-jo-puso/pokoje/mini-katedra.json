@@ -283,6 +283,45 @@
         "tekst": "Przy stole stworzysz własny pokój zagadek:\nwygląd, 1–2 zagadki i gotowe.\nZapisz go albo wyślij komuś link.",
         "obraz": null
       }
+    },
+    {
+      "id": "lada-sklepu",
+      "nazwa": "Lada Mini-Sklepu Pokojów",
+      "bryla": null,
+      "ksztalt": "lada",
+      "kolor": "#7a5a2e",
+      "poz": [
+        0.8,
+        0,
+        4.1
+      ],
+      "obrot": 0,
+      "wysokosc": 0.95,
+      "kolizja": true,
+      "akcja": {
+        "rodzaj": "sklep_pokojow"
+      }
+    },
+    {
+      "id": "tablica-sklepu",
+      "nazwa": "Mini-Sklep Pokojów",
+      "bryla": null,
+      "ksztalt": "tablica",
+      "kolor": "#e8d4a8",
+      "poz": [
+        0.8,
+        1.35,
+        4.94
+      ],
+      "obrot": 180,
+      "wysokosc": 0.9,
+      "kolizja": false,
+      "akcja": {
+        "rodzaj": "wskazowka",
+        "tytul": "Mini-Sklep Pokojów",
+        "tekst": "Przy ladzie kupisz pokoje twórców z innych Katedr za GRV\nalbo wystawisz własny pokój z Kreatora.\nPłacisz cenę twórcy i prowizję wydawcy.",
+        "obraz": null
+      }
     }
   ],
   "skarby": [],

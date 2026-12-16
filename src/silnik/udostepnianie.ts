@@ -87,7 +87,9 @@ export async function wczytajPokoj(wejscie: string): Promise<WynikWczytania> {
 }
 
 // ── zapis w przeglądarce ──
-export interface MojPokoj { manifest: ManifestPokoju; zapisano: string }
+/** `od` = 🛒 metka twórcy (nick jego Katedry), gdy pokój jest kupiony w Mini-Sklepie Pokojów. */
+export interface MojPokoj { manifest: ManifestPokoju; zapisano: string; od?: string }
+const NICK_TWORCY = /^[a-z0-9][a-z0-9-]{2,31}$/;
 
 export function mojePokoje(): MojPokoj[] {
   try {
@@ -96,14 +98,17 @@ export function mojePokoje(): MojPokoj[] {
     // każdy wpis znów przez sprawdziany — localStorage da się zmienić ręcznie
     return l.flatMap((x) => {
       const w = sprawdzPokojGracza((x as MojPokoj)?.manifest);
-      return w.ok ? [{ manifest: w.manifest, zapisano: String((x as MojPokoj).zapisano ?? '') }] : [];
+      const od = String((x as MojPokoj).od ?? '');
+      return w.ok ? [{ manifest: w.manifest, zapisano: String((x as MojPokoj).zapisano ?? ''), ...(NICK_TWORCY.test(od) ? { od } : {}) }] : [];
     });
   } catch { return []; }
 }
-export function zapiszMojPokoj(m: ManifestPokoju): { ok: boolean; komunikat: string } {
-  const l = mojePokoje().filter((x) => x.manifest.id !== m.id);
+export function zapiszMojPokoj(m: ManifestPokoju, od?: string): { ok: boolean; komunikat: string } {
+  const wszystkie = mojePokoje();
+  od ??= wszystkie.find((x) => x.manifest.id === m.id)?.od;   // poprawiony kupiony pokój zostaje z metką twórcy
+  const l = wszystkie.filter((x) => x.manifest.id !== m.id);
   if (l.length >= LIMIT_MOICH) return { ok: false, komunikat: tr(`Masz już ${LIMIT_MOICH} pokojów — usuń któryś, żeby zapisać nowy.`, `You already have ${LIMIT_MOICH} rooms — remove one to save a new one.`) };
-  l.unshift({ manifest: m, zapisano: new Date().toISOString() });
+  l.unshift({ manifest: m, zapisano: new Date().toISOString(), ...(od && NICK_TWORCY.test(od) ? { od } : {}) });
   try { localStorage.setItem(KLUCZ_MOICH, JSON.stringify(l)); }
   catch { return { ok: false, komunikat: tr('Przeglądarka nie ma miejsca na zapis.', 'The browser has no room left to save.') }; }
   return { ok: true, komunikat: `💾 Zapisano „${m.nazwa}” w Twoich pokojach.` };

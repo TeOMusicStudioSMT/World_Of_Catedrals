@@ -25,6 +25,7 @@ import { utworzKarte } from './silnik/karta.ts';
 import { SWIAT_GRACZA } from './silnik/generator.ts';
 import { wczytajPokoj, znajdzMojPokoj, spakuj } from './silnik/udostepnianie.ts';
 import { kartaKreatora, kartaUdostepnij } from './silnik/kreator.ts';
+import { kartaSklepu } from './silnik/sklepPokojow.ts';
 import { utworzSpotify, utworzFilmy } from './silnik/media.ts';
 import { spotifyPokoju } from './silnik/albumy.ts';
 import { nalozSkorke, utworzAure } from './silnik/postac.ts';
@@ -302,6 +303,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       });
     }
     else if (a.rodzaj === 'kreator') karta.wlasna(el.id, (k, z) => kartaKreatora(k, z, { graj: (p) => void grajPokoj(p), udostepnij }));
+    else if (a.rodzaj === 'sklep_pokojow') karta.wlasna(el.id, (k, z) => kartaSklepu(k, z, { graj: (p) => void grajPokoj(p) }));
     else if (a.rodzaj === 'brama') {
       // 🛂 otwarta brama = wpis ukończenia (raz; próba Stada niczego nie zapisuje)
       const nowe = PROBA === null && !AGENT && !!a.ukonczenie && ukoncz(a.ukonczenie, m.swiat, m.id);

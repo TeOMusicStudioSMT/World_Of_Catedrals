@@ -51,6 +51,9 @@
  *
  * 🎲 Kreator Pokojów (Mini Katedra v3): akcja `kreator` (bez pól, tylko `wymaga`/`zamkniete`) = karta generatora pokojów
  * gracza (src/silnik/generator.ts), jego zapisanych pokojów i otwierania pokoju z linku, kodu albo pliku .json.
+ *
+ * 🛒 Mini-Sklep Pokojów (Mini Katedra, Opcja B): akcja `sklep_pokojow` (bez pól) = karta sklepu (src/silnik/sklepPokojow.ts):
+ * katalog pokojów Katedr za GRV, wystawienie własnego pokoju, kupione pokoje do „Moich pokojów”. Rozlicza most.
  */
 
 export const FORMAT = 'pokoj-1';
@@ -64,7 +67,7 @@ export const LIMITY = {
 export const KSZTALTY = ['skrzynia', 'beczka', 'stol', 'lawa', 'lada', 'kolumna', 'kula', 'plyta', 'tablica', 'witraz', 'runy', 'pulpit', 'swiecznik'] as const;
 export const MATERIALY = ['gladka', 'deski', 'kamien', 'tynk', 'marmur'] as const;
 export const RODZAJE_SWIATLA = ['otoczenie', 'polkula', 'punkt', 'kierunkowe'] as const;
-export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka', 'pokretlo', 'kurs', 'receptura', 'znicz', 'brama', 'stworz_ze_slowa', 'kreator'] as const;
+export const RODZAJE_AKCJI = ['dialog', 'opis', 'przejscie', 'wskazowka', 'zagadka', 'pokretlo', 'kurs', 'receptura', 'znicz', 'brama', 'stworz_ze_slowa', 'kreator', 'sklep_pokojow'] as const;
 
 export type Ksztalt = (typeof KSZTALTY)[number];
 export type RodzajSwiatla = (typeof RODZAJE_SWIATLA)[number];
@@ -96,6 +99,8 @@ export type Akcja = Warunki & (
   | { rodzaj: 'stworz_ze_slowa'; miejsce: Wektor3; wysokosc: number; po: string }
   /** 🎲 Kreator Pokojów: karta generatora, pokojów gracza i otwierania pokoju z linku (src/silnik/kreator.ts) */
   | { rodzaj: 'kreator' }
+  /** 🛒 Mini-Sklep Pokojów: karta sklepu za GRV (src/silnik/sklepPokojow.ts, most: /api/sklep-pokojow) */
+  | { rodzaj: 'sklep_pokojow' }
 );
 /** Cel bramy: dokładnie jedno z pokoj (+ swiat), apka (`/apki/<id>/` pod tym samym mostem), zalazek (tekst). */
 export type CelBramy = { nazwa: string; opis: string } & ({ pokoj: string; swiat: string | null } | { apka: string } | { zalazek: string });
@@ -185,6 +190,7 @@ const POLA = {
     brama: ['rodzaj', 'tytul', 'cele', 'ukonczenie', 'wymaga', 'zamkniete'],
     stworz_ze_slowa: ['rodzaj', 'miejsce', 'wysokosc', 'po', 'wymaga', 'zamkniete'],
     kreator: ['rodzaj', 'wymaga', 'zamkniete'],
+    sklep_pokojow: ['rodzaj', 'wymaga', 'zamkniete'],
   },
   tarcza: ['nazwa', 'pozycje', 'dobra'],
   cel: ['nazwa', 'opis', 'pokoj', 'swiat', 'apka', 'zalazek'],
@@ -459,6 +465,7 @@ export function oczyscManifest(surowy: unknown): WynikManifestu {
       return { rodzaj, miejsce: pozycja(v.miejsce, `${g}.miejsce`), wysokosc: liczba(v.wysokosc, `${g}.wysokosc`, 0.2, 3, 0.9), po: tekst(v.po, `${g}.po`, LIMITY.tekst, ''), ...warunki(v, g) };
     }
     if (rodzaj === 'kreator') { pola(v, POLA.akcja.kreator, g); return { rodzaj, ...warunki(v, g) }; }
+    if (rodzaj === 'sklep_pokojow') { pola(v, POLA.akcja.sklep_pokojow, g); return { rodzaj, ...warunki(v, g) }; }
     blad(`${g}.rodzaj`, `jeden z: ${RODZAJE_AKCJI.join(', ')}`);
     return null;
   };

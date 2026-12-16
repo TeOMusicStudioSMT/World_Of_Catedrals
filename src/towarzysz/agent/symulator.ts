@@ -253,6 +253,7 @@ export function utworzSymulator(zrodlo: ZrodloPokoi, swiat: string, pokoj: strin
       }
       case 'stworz_ze_slowa': return { ok: true, tekst: t('✨ Ołtarz Słowa nasłuchuje, ale Towarzysz nie zna jeszcze Imienia.', '✨ The Altar of the Word listens, but the Companion does not know the Name yet.'), postep: false };
       case 'kreator': return { ok: true, tekst: t('🎲 Stół Kreatora czeka na człowieka.', '🎲 The Creator’s table waits for a human.'), postep: false };
+      case 'sklep_pokojow': return { ok: true, tekst: t('🛒 Mini-Sklep Pokojów: zakupy GRV robi człowiek.', '🛒 Room Mini-Shop: GRV purchases are for a human.'), postep: false };
       case 'przejscie': return przejdz(a.swiat ?? m.swiat, a.pokoj);
     }
   }
