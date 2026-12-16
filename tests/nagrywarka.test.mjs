@@ -25,6 +25,10 @@ test('kodek: vp9 → vp8 → webm, a bez WebM pusto', () => {
   assert.equal(wybierzKodek(() => true), 'video/webm;codecs=vp9');
   assert.equal(wybierzKodek((t) => !t.includes('vp9')), 'video/webm;codecs=vp8');
   assert.equal(wybierzKodek(() => false), '');
+  // 🔊 z dźwiękiem gry: obraz + Opus; bez Opusa w przeglądarce zostaje ogólny webm
+  assert.equal(wybierzKodek(() => true, true), 'video/webm;codecs=vp9,opus');
+  assert.equal(wybierzKodek((t) => !t.includes('vp9'), true), 'video/webm;codecs=vp8,opus');
+  assert.equal(wybierzKodek((t) => !t.includes('opus'), true), 'video/webm');
 });
 
 test('scenariusz: wersja 1, czas nigdy się nie cofa, wynik i bieg na miejscu', () => {

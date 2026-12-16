@@ -183,7 +183,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const pokoj = zbudujPokoj(scena, m);
   if (KADR) {
     scena.fog = null;   // Zimowa Nawa ma mgłę — z kamery nad pokojem zostałaby szara plama
-    for (const id of ['hud', 'szept', 'komunikat', 'podpowiedz', 'dialog', 'pomoc', 'odnowa', 'spotify', 'odtwarzacz', 'film']) $(id).style.display = 'none';
+    for (const id of ['hud', 'szept', 'komunikat', 'podpowiedz', 'dialog', 'pomoc', 'odnowa', 'spotify', 'cisza', 'odtwarzacz', 'film']) $(id).style.display = 'none';
   }
   const gracz = utworzGracza(scena, m.start.x, m.start.z, m.start.obrot);
   // 🧍 skórka i aura Towarzysza (z Panelu Katedry AI i Drzewka); próba Stada i kadry zostają w stroju pierwotnym
@@ -213,6 +213,17 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const kluczSwiata = `${AGENT ? 'towarzysz.' : ''}${MOJ ? `${SWIAT_GRACZA}.${m.id}` : m.swiat}`;
   const skarbiec = utworzSkarbiec(kluczSwiata, m.id, pokoj.elementy);
   const muzyka = utworzMuzyke(m.muzyka && PROBA === null ? adresMuzyki(m.muzyka.plik) : null, m.muzyka?.glosnosc ?? 0);
+  // 🔈 klikalne wyciszenie (zakładka Chrome nie wycisza kliknięciem; M nie działa, gdy fokus jest w polu)
+  const ciszaEl = $('cisza') as HTMLButtonElement;
+  const odswiezCisze = () => {
+    const st = muzyka.stan();
+    ciszaEl.hidden = st === 'brak' || !!KADR;
+    ciszaEl.textContent = st === 'cisza' ? '🔇' : '🔈';
+    ciszaEl.title = st === 'cisza' ? t('Włącz muzykę (M)', 'Music on (M)') : t('Wycisz muzykę (M)', 'Mute music (M)');
+    ciszaEl.setAttribute('aria-pressed', String(st === 'cisza'));
+  };
+  ciszaEl.addEventListener('click', (e) => { e.stopPropagation(); muzyka.przelaczCisze(); odswiezCisze(); ciszaEl.blur(); });
+  odswiezCisze();
   const okno = utworzOknoDialogu($('dialog'), dialogi, () => {});
   // 🗝️ escape room: odkrycia świata (próba Stada zaczyna bez nich i nic nie zapisuje — patrzy na pokój „od wejścia”)
   const flagi = PROBA === null ? utworzFlagi(kluczSwiata) : { ma: () => false, spelnia: (w?: string[]) => !(w ?? []).length, daj: () => false, zabierz: () => false, lista: () => [] };
@@ -359,6 +370,8 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   let oczekujaca: ElementPokoju | null = null;
   let agent: Ogladanie | null = null;   // 🤖 tryb oglądania (niżej, po scenie)
   addEventListener('keydown', (e) => {
+    // 🔇 M działa zawsze (też gdy gra Towarzysz), tylko nie w polu do pisania
+    if (e.code === 'KeyM' && !KADR && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) { muzyka.przelaczCisze(); odswiezCisze(); return; }
     if (zajete() || KADR || agent?.steruje()) return;
     klawisze.add(e.code);
     if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') {
@@ -366,7 +379,6 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       if (el) dzialaj(el);
       e.preventDefault();
     }
-    if (e.code === 'KeyM') muzyka.przelaczCisze();
     if (e.code === 'KeyO') {
       const el = najblizszyDoOgledzin(gracz.grupa.position, pokoj.elementy.values(), skarbiec.zebrane) ?? ostatniSkarb;
       e.preventDefault();   // „o” nie wpada do pola rozmowy

@@ -2,6 +2,8 @@
  * 🎵 Muzyka pokoju: jeden utwór z biblioteki Katedry w pętli. Przeglądarka nie pozwala grać przed pierwszym
  * gestem gracza, więc stan „czeka” jest prawdziwy, a nie usterką. M wycisza (zapamiętane w przeglądarce).
  */
+import { zarejestruj } from './szynaDzwieku.ts';
+
 const KLUCZ_CISZY = 'swiaty-katedry:cisza';
 
 export type StanMuzyki = 'brak' | 'czeka' | 'gra' | 'cisza' | 'blad';
@@ -20,6 +22,7 @@ export function utworzMuzyke(adres: string | null, glosnosc: number): Muzyka {
   audio.preload = 'none';
   audio.src = adres;
   audio.volume = 0;
+  zarejestruj(audio);   // 🔊 muzyka pokoju trafia też do nagrania eskapady
   let stan: StanMuzyki = localStorage.getItem(KLUCZ_CISZY) === '1' ? 'cisza' : 'czeka';
   let wejscie: number | null = null;
   audio.addEventListener('error', () => { stan = 'blad'; });

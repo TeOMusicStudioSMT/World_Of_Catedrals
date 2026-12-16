@@ -134,6 +134,8 @@
       /* 🎧 Spotify i 🎬 sceny z YouTube (src/silnik/media.ts) */
       #spotify { position: fixed; right: 12px; bottom: 76px; width: 38px; height: 32px; padding: 0; font-size: 16px; cursor: pointer; opacity: .8; }
       #spotify.wlaczony, #spotify:hover { opacity: 1; border-color: #1db954; }
+      #cisza { position: fixed; right: 12px; bottom: 108px; width: 38px; height: 32px; padding: 0; font-size: 16px; cursor: pointer; opacity: .8; z-index: 7; }
+      #cisza:hover, #cisza[aria-pressed="true"] { opacity: 1; }
       #odtwarzacz { position: fixed; right: 12px; bottom: 114px; width: min(330px, calc(100vw - 24px)); padding: 6px; box-sizing: border-box; }
       #odtwarzacz[hidden], #film[hidden] { display: none; }
       #odtwarzacz iframe { display: block; width: 100%; border: 0; border-radius: 10px; }
@@ -208,6 +210,7 @@
     <button id="odnowa" class="panel" type="button" title="Zapomnij odkrycia i skarby tego świata">↺ Od nowa</button>
     <button id="udostepnij" class="panel" type="button" title="Link, kod albo plik tego pokoju" hidden>📤 Udostępnij</button>
     <button id="spotify" class="panel" type="button" title="Muzyka na Spotify" hidden>🎧</button>
+    <button id="cisza" class="panel" type="button" title="Wycisz muzykę (M)" hidden>🔈</button>
     <div id="odtwarzacz" class="panel" hidden></div>
     <div id="film" class="panel" role="dialog" aria-label="Scena" hidden></div>
     <script type="module" src="/src/main.ts"></script>

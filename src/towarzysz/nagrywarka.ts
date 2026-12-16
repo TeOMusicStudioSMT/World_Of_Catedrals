@@ -4,7 +4,8 @@
  * Jeden pokój = jeden odcinek. Gdy bieg Towarzysza ma włączone nagrywanie (`stan.nagrywaj`, przycisk 🔴 w pasku
  * Trybu Obserwatora), każda strona pokoju sama:
  *   1. zakłada paczkę na Moście Wiesia (`POST /api/eskapady`),
- *   2. nagrywa canvas gry (`captureStream` + `MediaRecorder`, .webm, bez dźwięku — komentarz dokłada Zebra Studio w R2),
+ *   2. nagrywa canvas gry (`captureStream` + `MediaRecorder`, .webm) RAZEM z dźwiękiem gry (muzyka pokoju, klipy scen —
+ *      `silnik/szynaDzwieku.ts`; Spotify/YouTube w ramce poza zasięgiem); komentarz dokłada Zebra Studio w R2,
  *   3. zbiera `events.json`: znaczniki czasu (ms od startu) myśli, ruchów, wyników, pauz i końca,
  *   4. na końcu pokoju (drzwi, koniec biegu, limit albo ⏹) wysyła nagranie i scenariusz (`PUT …/nagranie`, `…/zdarzenia`).
  *
@@ -14,6 +15,7 @@
 import { MOST } from '../silnik/adresy.ts';
 import { EN } from '../jezyk.ts';
 import { czytajUstawienia } from './ustawienia.ts';
+import { sciezkaNagrania } from '../silnik/szynaDzwieku.ts';
 
 export type TypZdarzenia = 'start' | 'mysli' | 'ruch' | 'wynik' | 'pauza' | 'wznowienie' | 'odkrycie' | 'koniec' | 'wyjscie' | 'stop' | 'notatka';
 export interface ZdarzenieEskapady { t: number; typ: TypZdarzenia; krok?: number; ruch?: string; mysl?: string; tekst?: string; cel?: string; powod?: string; ok?: boolean; postep?: boolean }
@@ -31,9 +33,10 @@ export async function mostZnaEskapady(): Promise<boolean> {
   try { const r = await fetch(`${MOST}/api/eskapady/stan`, { signal: AbortSignal.timeout(4000) }); return r.ok && ((await r.json()) as { success?: boolean }).success === true; } catch { return false; }
 }
 
-/** Najlepszy kodek, który ta przeglądarka nagra (czyste — test podaje własne `wspiera`). */
-export function wybierzKodek(wspiera: (t: string) => boolean): string {
-  return ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) => wspiera(t)) ?? '';
+/** Najlepszy kodek, który ta przeglądarka nagra (czyste — test podaje własne `wspiera`). `zDzwiekiem` = obraz + Opus. */
+export function wybierzKodek(wspiera: (t: string) => boolean, zDzwiekiem = false): string {
+  const lista = zDzwiekiem ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'] : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  return lista.find((t) => wspiera(t)) ?? '';
 }
 
 /** events.json z zebranych zdarzeń — czyste (test). Czas rośnie, a ostatnie zdarzenie to koniec. */
@@ -56,12 +59,14 @@ const json = async (r: Response) => { const j = await r.json().catch(() => ({}))
 /** Startuje nagrywanie odcinka. Błąd (brak mostu, brak MediaRecordera) = wyjątek z powodem — gra toczy się dalej. */
 export async function zacznijNagrywanie(canvas: HTMLCanvasElement, bieg: BiegEskapady): Promise<Nagrywarka> {
   if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) throw new Error(EN ? 'this browser cannot record the canvas' : 'ta przeglądarka nie nagrywa płótna');
-  const typ = wybierzKodek((t) => MediaRecorder.isTypeSupported(t));
+  const dzwiek = sciezkaNagrania();   // 🔊 dźwięk gry (cisza, gdy nic nie gra); null = bez Web Audio → sam obraz
+  const typ = wybierzKodek((t) => MediaRecorder.isTypeSupported(t), !!dzwiek);
   if (!typ) throw new Error(EN ? 'no WebM codec in this browser' : 'brak kodeka WebM w tej przeglądarce');
   const { paczka } = await json(await fetch(`${MOST}/api/eskapady`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bieg) }));
   const id = paczka!.id;
-  const strumien = canvas.captureStream(30);
-  const rec = new MediaRecorder(strumien, { mimeType: typ, videoBitsPerSecond: 4_000_000 });
+  const obraz = canvas.captureStream(30);
+  const strumien = new MediaStream([...obraz.getVideoTracks(), ...(dzwiek ? [dzwiek.clone()] : [])]);
+  const rec = new MediaRecorder(strumien, { mimeType: typ, videoBitsPerSecond: 4_000_000, ...(dzwiek ? { audioBitsPerSecond: 160_000 } : {}) });
   const kawalki: Blob[] = [];
   rec.ondataavailable = (e) => { if (e.data.size) kawalki.push(e.data); };
   const t0 = performance.now(), start = new Date().toISOString();

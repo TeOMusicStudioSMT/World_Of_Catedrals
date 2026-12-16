@@ -11,6 +11,7 @@
 import { t } from '../jezyk.ts';
 import type { Film } from './manifest.ts';
 import type { Muzyka } from './muzyka.ts';
+import { zarejestruj } from './szynaDzwieku.ts';
 
 export const kluczFilmow = (swiat: string) => `swiaty-katedry:filmy:${swiat}`;
 
@@ -126,6 +127,7 @@ export function utworzFilmy(el: HTMLElement, filmy: Film[], swiat: string, ma: (
       v.src = adres;
       v.playsInline = true;
       v.preload = 'auto';
+      zarejestruj(v);   // 🔊 dźwięk sceny trafia też do nagrania eskapady
       v.addEventListener('ended', zamknij);
       v.addEventListener('error', zamknij);   // brak klipu (świeży klon bez katalogu) = scena po cichu znika
       kadr.append(v);

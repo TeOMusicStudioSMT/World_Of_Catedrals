@@ -48,6 +48,18 @@ export function pokazStart(el: HTMLElement) {
   for (let i = 0; i < 7; i++) { const k = nowy('span', 'kula-startu'); k.style.setProperty('--i', String(i)); tlo.append(k); }
   const scena = nowy('div', 'scena-startu');
   el.append(tlo, scena);
+  // 🔈 wyciszenie żyje POZA sceną: menu i panel Towarzysza podmieniają jej zawartość, a przycisk ma zostać na każdym ekranie
+  const cisza = nowy('button', 'cisza-startu', '🔈');
+  cisza.type = 'button';
+  const odswiezCisze = () => {
+    const cicho = muzyka.stan() === 'cisza';
+    cisza.textContent = cicho ? '🔇' : '🔈';
+    cisza.title = cicho ? t('Włącz muzykę (M)', 'Music on (M)') : t('Wycisz muzykę (M)', 'Mute music (M)');
+    cisza.setAttribute('aria-pressed', String(cicho));
+  };
+  cisza.addEventListener('click', (e) => { e.stopPropagation(); muzyka.przelaczCisze(); odswiezCisze(); });
+  odswiezCisze();
+  el.append(cisza);
 
   const menu = () => {
     scena.innerHTML = '';
@@ -87,12 +99,6 @@ export function pokazStart(el: HTMLElement) {
     void fetch(INTRO.replace(/^katalog:/, 'katalog/'), { method: 'HEAD' }).then((r) => { intro.hidden = !r.ok; }, () => {});
     const etap = PIEN[etapPnia(pkt)];
     const nasiono = nowy('p', 'nasiono-startu', `🌱 ${etap.nazwa} · ${liczba(pkt, ['odkrycie', 'odkrycia', 'odkryć'], ['discovery', 'discoveries'])}${wolne(s) ? t(` · ${wolne(s)} pkt czeka na kierunek`, ` · ${wolne(s)} pts await a path`) : ''}`);
-    const cisza = nowy('button', 'cisza-startu', '🔈');
-    cisza.type = 'button';
-    cisza.title = t('Muzyka (M)', 'Music (M)');
-    const odswiezCisze = () => { cisza.textContent = muzyka.stan() === 'cisza' ? '🔇' : '🔈'; };
-    cisza.addEventListener('click', (e) => { e.stopPropagation(); muzyka.przelaczCisze(); odswiezCisze(); });
-    odswiezCisze();
     // 🌐 PL | EN — zapamiętane, zmiana przeładowuje
     const jezyki = nowy('div', 'jezyk-startu');
     jezyki.setAttribute('role', 'group');
@@ -104,9 +110,9 @@ export function pokazStart(el: HTMLElement) {
       b.addEventListener('click', () => { if (j !== JEZYK) ustawJezyk(j); });
       jezyki.append(b);
     }
-    scena.append(jezyki, naglowek, przyciski, nasiono, intro, cisza);
+    scena.append(jezyki, naglowek, przyciski, nasiono, intro);
   };
-  addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'm' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) muzyka.przelaczCisze(); });
+  addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'm' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) { muzyka.przelaczCisze(); odswiezCisze(); } });
   menu();
   filmy.sprawdz();   // film powitalny raz (potem tylko z przycisku)
 }
