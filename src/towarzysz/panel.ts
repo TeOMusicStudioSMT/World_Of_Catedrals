@@ -9,7 +9,7 @@ import { nalozSkorke, utworzAure, WYGLAD_SKOREK, type AuraPostaci } from '../sil
 import { zalozBohatera, POSTACI, type Bohater } from '../silnik/bohater.ts';
 import {
   SILNIKI, OPIS_SILNIKA, SKORKI, czytajUstawienia, zapiszUstawienia, czytajKlucz, zapiszKlucz, zapomnijWszystkieKlucze,
-  POSTACIE, sprawdzPolaczenie, parujZKatedra, wybierzModelGry, type Silnik, type Skorka, type Ustawienia, type IdPostaci,
+  POSTACIE, STWORKI, sprawdzPolaczenie, parujZKatedra, wybierzModelGry, type Silnik, type Skorka, type Ustawienia, type IdPostaci, type IdStworka, type CialoAI,
 } from './ustawienia.ts';
 import { adresGry, KLUCZ_OSTATNIEGO } from '../start/ekranStartowy.ts';
 import { zapomnijBieg } from './ogladanie.ts';
@@ -24,7 +24,7 @@ const nowy = <K extends keyof HTMLElementTagNameMap>(tag: K, klasa?: string, tek
 };
 
 /** Mały podgląd postaci: obraca się, nosi skórkę i aurę. Zwraca funkcje do odświeżenia i sprzątnięcia. */
-function podglad(plotno: HTMLCanvasElement, postac: IdPostaci) {
+function podglad(plotno: HTMLCanvasElement, postac: IdPostaci | IdStworka) {
   const renderer = new THREE.WebGLRenderer({ canvas: plotno, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -44,7 +44,7 @@ function podglad(plotno: HTMLCanvasElement, postac: IdPostaci) {
   let ramka = 0;
   let bohater: Bohater | null = null, machal = false, poprzedni = 0, wersja = 0;
   /** Zmiana postaci: stara schodzi od razu, nowa siada po wczytaniu (szybkie klikanie — wygrywa ostatnia). */
-  const ustawPostac = (p: IdPostaci) => {
+  const ustawPostac = (p: IdPostaci | IdStworka) => {
     const w = ++wersja;
     bohater?.usun(); bohater = null; machal = false;
     if (p === 'pionek') return;
@@ -179,7 +179,7 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
 
   // ── skórka + podgląd ──
   const wyglad = nowy('section', 'karta-panelu');
-  wyglad.append(nowy('h3', undefined, t('🎨 Postać', '🎨 Character')));
+  wyglad.append(nowy('h3', undefined, t('🎨 Postać — gdy grasz Ty', '🎨 Character — when you play')));
   const plotno = nowy('canvas', 'podglad-postaci');
   const skorki = nowy('div', 'skorki');
   const postacie = nowy('div', 'skorki postacie');
@@ -192,7 +192,7 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
       : t(`${POSTACI[u.postac].nazwa}: stoi, chodzi, biega, rozmawia, macha i podnosi skarby. Aurę z Drzewka nosi w grze. Plik ~1,8 MB wczytuje się dopiero po wyborze.`, `${POSTACI[u.postac].nazwa}: stands, walks, runs, talks, waves and picks up treasures. Wears the Tree's aura in game. The ~1.8 MB file loads only once chosen.`);
   };
   for (const x of POSTACIE) {
-    const b = nowy('button', `skorka${x === u.postac ? ' wybrana' : ''}`, x === 'pionek' ? t('🧩 Pionek', '🧩 Pawn') : `${POSTACI[x].emoji} ${POSTACI[x].nazwa.split(' ')[0] === 'Flash' ? 'Flash BoB' : POSTACI[x].nazwa.split(' ')[0]}`);
+    const b = nowy('button', `skorka${x === u.postac ? ' wybrana' : ''}`, x === 'pionek' ? t('🧩 Pionek', '🧩 Pawn') : `${POSTACI[x].emoji} ${POSTACI[x].krotko}`);
     b.type = 'button';
     b.dataset.postac = x;
     b.addEventListener('click', () => {
@@ -218,6 +218,37 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
   }
   wyglad.append(plotno, postacie, skorki, opisPostaci);
   pokazPostac();
+
+  // ── 🐾 ciało Towarzysza AI: stworki Mini-TeOgochi; wybiera model, los albo Ty (Suweren 2026-12-16) ──
+  const cialo = nowy('section', 'karta-panelu');
+  cialo.append(nowy('h3', undefined, t('🐾 Ciało Towarzysza AI', '🐾 AI Companion’s body')));
+  const plotnoAI = nowy('canvas', 'podglad-postaci');
+  const pgAI = podglad(plotnoAI, 'pionek');
+  const ciala = nowy('div', 'skorki postacie');
+  const opisCiala = nowy('p', 'podp');
+  const pokazCialo = (podglad?: IdStworka) => {
+    const c = u.cialoAI;
+    pgAI.ustawPostac(podglad ?? (c === 'los' || c === 'ai' ? STWORKI[0] : c));
+    opisCiala.textContent = c === 'los' ? t('🎲 Na każdą sesję gry Towarzysz dostaje losowego stworka.', '🎲 Each play session the Companion gets a random creature.')
+      : c === 'ai' ? t('🤖 Na starcie gry Towarzysz sam wybiera stworka modelem z silnika wyżej (bez odpowiedzi — los, z uczciwą notką).', '🤖 At the start the Companion picks its creature with the engine above (no answer — chance, with an honest note).')
+        : t(`${POSTACI[c].emoji} ${POSTACI[c].nazwa} — ${POSTACI[c].opis}.`, `${POSTACI[c].emoji} ${POSTACI[c].nazwa}.`);
+  };
+  const opcje: CialoAI[] = ['los', 'ai', ...STWORKI];
+  for (const x of opcje) {
+    const b = nowy('button', `skorka${x === u.cialoAI ? ' wybrana' : ''}`, x === 'los' ? t('🎲 Losuj', '🎲 Random') : x === 'ai' ? t('🤖 AI wybiera', '🤖 AI picks') : `${POSTACI[x].emoji} ${POSTACI[x].krotko}`);
+    b.type = 'button';
+    b.dataset.cialo = x;
+    b.addEventListener('click', () => {
+      u = { ...u, cialoAI: x };
+      zapiszU();
+      sessionStorage.removeItem('room-companion:cialo-ai');   // nowy wybór od następnej gry
+      for (const c of ciala.children) c.classList.toggle('wybrana', (c as HTMLElement).dataset.cialo === x);
+      pokazCialo(x === 'los' ? STWORKI[Math.floor(Math.random() * STWORKI.length)] : undefined);
+    });
+    ciala.append(b);
+  }
+  cialo.append(plotnoAI, ciala, opisCiala);
+  pokazCialo();
 
   // ── drzewko ──
   const drzewo = nowy('section', 'karta-panelu karta-drzewka');
@@ -276,13 +307,13 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
 
   const siatka = nowy('div', 'siatka-panelu');
   const lewa = nowy('div'), prawa = nowy('div');
-  lewa.append(silnik, wyglad);
+  lewa.append(silnik, wyglad, cialo);
   prawa.append(drzewo, agent);
   siatka.append(lewa, prawa);
   scena.append(gora, siatka);
-  pg.rozmiar();
+  pg.rozmiar(); pgAI.rozmiar();
   pg.ubierz(u.skorka, s);
-  const naRozmiar = () => pg.rozmiar();
+  const naRozmiar = () => { pg.rozmiar(); pgAI.rozmiar(); };
   addEventListener('resize', naRozmiar);
-  powrot.addEventListener('click', () => { removeEventListener('resize', naRozmiar); pg.zakoncz(); window.__gra.stan = 'start'; wroc(); });
+  powrot.addEventListener('click', () => { removeEventListener('resize', naRozmiar); pg.zakoncz(); pgAI.zakoncz(); window.__gra.stan = 'start'; wroc(); });
 }

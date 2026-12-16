@@ -345,6 +345,18 @@
       "plik": "katalog:filmy/oltarz.mp4",
       "przed": "oltarz-slowa",
       "tytul": "Ołtarz Słowa"
+    },
+    {
+      "id": "drzewo-swiatla",
+      "plik": "katalog:filmy/drzewo.mp4",
+      "gdy": "wejscie",
+      "tytul": "Drzewo Światła"
+    },
+    {
+      "id": "kreator-pokojow",
+      "plik": "katalog:filmy/kreator.mp4",
+      "przed": "stol-kreatora",
+      "tytul": "Kreator Pokojów"
     }
   ]
 }

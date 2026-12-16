@@ -12,22 +12,41 @@ import { t } from '../jezyk.ts';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-/** Postacie z lekkiego katalogu (te same id co POSTACIE w ustawienia.ts, bez `pionek`). */
+/**
+ * Postacie z lekkiego katalogu (scripts/zbierz-postaci.mjs, te same id). `czlowiek` = gra człowieka (POSTACIE w
+ * ustawienia.ts), `stworek` = Mini-TeOgochi, ciało Towarzysza AI (STWORKI; wybiera AI albo los — Suweren 2026-12-16).
+ * `opis` czyta model, gdy sam wybiera sobie ciało.
+ */
 export const POSTACI = {
-  kapitan: { nazwa: t('Kapitan Arkadiusz', 'Captain Arkadiusz'), emoji: '⚓', wysokosc: 1.8 },
-  wiesio: { nazwa: t('Wiesio Łącznik', 'Wiesio the Linker'), emoji: '🔗', wysokosc: 1.76 },
-  bella: { nazwa: t('Bella Wizjonerka', 'Bella the Visionary'), emoji: '🔮', wysokosc: 1.7 },
-  flashbob: { nazwa: t('Flash BoB Mechanik', 'Flash BoB the Mechanic'), emoji: '🔧', wysokosc: 1.76 },
-  jadziunia: { nazwa: t('Jadziunia Archiwum', 'Jadziunia of the Archive'), emoji: '📚', wysokosc: 1.66 },
+  kapitan: { nazwa: t('Kapitan Arkadiusz', 'Captain Arkadiusz'), krotko: 'Kapitan', emoji: '⚓', wysokosc: 1.8, rodzaj: 'czlowiek', opis: '' },
+  wiesio: { nazwa: t('Wiesio Łącznik', 'Wiesio the Linker'), krotko: 'Wiesio', emoji: '🔗', wysokosc: 1.76, rodzaj: 'czlowiek', opis: '' },
+  bella: { nazwa: t('Bella Wizjonerka', 'Bella the Visionary'), krotko: 'Bella', emoji: '🔮', wysokosc: 1.7, rodzaj: 'czlowiek', opis: '' },
+  flashbob: { nazwa: t('Flash BoB Mechanik', 'Flash BoB the Mechanic'), krotko: 'Flash BoB', emoji: '🔧', wysokosc: 1.76, rodzaj: 'czlowiek', opis: '' },
+  jadziunia: { nazwa: t('Jadziunia Archiwum', 'Jadziunia of the Archive'), krotko: 'Jadziunia', emoji: '📚', wysokosc: 1.66, rodzaj: 'czlowiek', opis: '' },
+  mira: { nazwa: t('Mira Opiekunka Gaju', 'Mira, Keeper of the Grove'), krotko: 'Mira', emoji: '🌿', wysokosc: 1.68, rodzaj: 'czlowiek', opis: '' },
+  zefir: { nazwa: t('Zefir Wędrowiec Równin', 'Zefir, Wanderer of the Plains'), krotko: 'Zefir', emoji: '🌬️', wysokosc: 1.78, rodzaj: 'czlowiek', opis: '' },
+  oddi: { nazwa: t('Oddi Zwiadowczyni', 'Oddi the Scout'), krotko: 'Oddi', emoji: '🦉', wysokosc: 1.68, rodzaj: 'czlowiek', opis: '' },
+  isted: { nazwa: t('ISTed Nawigator', 'ISTed the Navigator'), krotko: 'ISTed', emoji: '🧭', wysokosc: 1.78, rodzaj: 'czlowiek', opis: '' },
+  czulkowiec: { nazwa: t('Czułkowiec Kozaczek', 'Czułkowiec the Little Cossack'), krotko: 'Czułkowiec', emoji: '👑', wysokosc: 1.4, rodzaj: 'czlowiek', opis: '' },
+  koralpustynia: { nazwa: t('Koral-Pustynia', 'Desert Coral'), krotko: 'Koral-Pustynia', emoji: '🌵', wysokosc: 1.2, rodzaj: 'stworek', opis: 'szmaragdowo-złoty stworek z koralu pustyni, twardy i cierpliwy' },
+  koralburba: { nazwa: t('Koral-Burba', 'Coral-Burba'), krotko: 'Koral-Burba', emoji: '🪸', wysokosc: 1.1, rodzaj: 'stworek', opis: 'okrągły, pływający stworek z koralu i perły, ciekawski' },
+  fungibulba: { nazwa: t('Fungibulba', 'Fungibulba'), krotko: 'Fungibulba', emoji: '🍄', wysokosc: 1.0, rodzaj: 'stworek', opis: 'grzybek na sprężystych nóżkach, wesoły i skoczny' },
+  babelmgla: { nazwa: t('Bąbel-Mgła', 'Bubble-Mist'), krotko: 'Bąbel-Mgła', emoji: '🫧', wysokosc: 1.0, rodzaj: 'stworek', opis: 'przejrzysta, mglista świnka-bąbel w różu i błękicie, marzycielska' },
+  babelswinia: { nazwa: t('Bąbel-Świnia', 'Bubble-Pig'), krotko: 'Bąbel-Świnia', emoji: '🐷', wysokosc: 1.0, rodzaj: 'stworek', opis: 'mała, puchata świnka-bąbel w lawendzie, łagodna' },
+  pecherzik: { nazwa: t('Pęcherzik Purpurowy Puch', 'Purple-Fluff Pęcherzik'), krotko: 'Pęcherzik', emoji: '💜', wysokosc: 1.2, rodzaj: 'stworek', opis: 'purpurowy, puchaty stworek z bąbli, silny i dobroduszny' },
+  miniziarna: { nazwa: t('Mini-Ziarna', 'Mini-Seeds'), krotko: 'Mini-Ziarna', emoji: '🌱', wysokosc: 1.0, rodzaj: 'stworek', opis: 'kulisty stworek z puszystej zieleni z kiełkami na głowie, wytrwały' },
+  ziemiak: { nazwa: t('Ziemiakowate', 'Earthling'), krotko: 'Ziemiak', emoji: '🥔', wysokosc: 1.0, rodzaj: 'stworek', opis: 'mała, kulista bulwa z ziemi, uparta i ciepła' },
+  babelwielka: { nazwa: t('Bąbel-Świnia Wielka', 'Great Bubble-Pig'), krotko: 'Bąbel Wielki', emoji: '🐽', wysokosc: 1.2, rodzaj: 'stworek', opis: 'duża, lśniąca świnia-bąbel, spokojna i odważna' },
 } as const;
 export type Postac = keyof typeof POSTACI;
 const plik = (p: Postac) => `katalog/postaci/${p}.glb`;
-export type Akcja = 'mowi' | 'macha' | 'podnosi';
+export type Akcja = 'mowi' | 'macha' | 'podnosi' | 'oglada';
+const JEDNORAZOWE: readonly string[] = ['mowi', 'macha', 'podnosi', 'oglada'];
 
 export interface Bohater {
   /** Co klatkę: dt i prędkość pozioma gracza (m/s). */
   krok(dt: number, predkosc: number): void;
-  /** Ruch jednorazowy (rozmowa, zebranie skarbu). */
+  /** Ruch jednorazowy (rozmowa, zebranie skarbu, 🔎 podniesienie i oglądanie z bliska). */
   akcja(a: Akcja): void;
   usun(): void;
 }
@@ -62,11 +81,12 @@ export async function zalozBohatera(grupa: THREE.Group, postac: Postac = 'kapita
   const mikser = new THREE.AnimationMixer(model);
   const klip = (n: string) => gltf.animations.find((a) => a.name === n);
   const akcje = new Map<string, THREE.AnimationAction>();
-  for (const n of ['stoi', 'idzie', 'biegnie', 'mowi', 'macha', 'podnosi']) {
-    const c = klip(n);
+  for (const n of ['stoi', 'idzie', 'biegnie', ...JEDNORAZOWE]) {
+    // bez klipu stania (stworek z samymi tańcami) stoi pierwsza klatka chodu — nie A-poza z riga
+    const c = klip(n) ?? (n === 'stoi' && klip('idzie') ? THREE.AnimationUtils.subclip(klip('idzie')!, 'stoi', 0, 1, 30) : undefined);
     if (!c) continue;
     const a = mikser.clipAction(c);
-    if (n === 'mowi' || n === 'macha' || n === 'podnosi') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+    if (JEDNORAZOWE.includes(n)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
     akcje.set(n, a);
   }
   let teraz: THREE.AnimationAction | null = null;
@@ -92,7 +112,7 @@ export async function zalozBohatera(grupa: THREE.Group, postac: Postac = 'kapita
       mikser.update(Math.min(dt, 0.1));
     },
     akcja(n) {
-      const a = akcje.get(n);
+      const a = akcje.get(n) ?? (n === 'oglada' ? akcje.get('podnosi') : n === 'podnosi' ? akcje.get('oglada') : undefined);   // 🔎 podnosi ⇄ oglada: zastępują się nawzajem
       if (!a) return;
       if (a === teraz) a.reset().play(); else przejdz(n, 0.2);
       jednorazowa = a;

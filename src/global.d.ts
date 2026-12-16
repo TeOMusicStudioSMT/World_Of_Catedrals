@@ -21,6 +21,9 @@ declare global {
       muzyka: string;
       komunikat: string | null;
       bledy: string[];
+      /** 🐾 ciało Towarzysza AI (id stworka) i 🔎 obiekt oglądany z bliska. */
+      cialo?: string;
+      ogledziny?: string | null;
       zasieg?: number;
       /** 🗝️ Odkrycia gracza w tym świecie (flagi escape roomu) i otwarta karta wskazówki/zagadki (id obiektu). */
       flagi?: string[];

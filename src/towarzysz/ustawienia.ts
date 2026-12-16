@@ -17,15 +17,20 @@ export const OPIS_SILNIKA: Record<Silnik, string> = {
 
 export const SKORKI = ['pierwotna', 'mosiadz', 'lod', 'obsydian', 'witraz'] as const;
 export type Skorka = typeof SKORKI[number];
-/** 🧍 Postać gracza (katalog/postaci/<id>.glb, scripts/zbierz-postaci.mjs); `pionek` = dawna postać z brył i skórek. */
-export const POSTACIE = ['kapitan', 'wiesio', 'bella', 'flashbob', 'jadziunia', 'pionek'] as const;
+/** 🧍 Postać człowieka (katalog/postaci/<id>.glb, scripts/zbierz-postaci.mjs); `pionek` = dawna postać z brył i skórek. */
+export const POSTACIE = ['kapitan', 'wiesio', 'bella', 'flashbob', 'jadziunia', 'mira', 'zefir', 'oddi', 'isted', 'czulkowiec', 'pionek'] as const;
 export type IdPostaci = typeof POSTACIE[number];
+/** 🐾 Ciała Towarzysza AI (Mini-TeOgochi, Suweren 2026-12-16: „ludzkie dla opcji ludzkiej, pozostałe — wybiera AI lub losuje”). */
+export const STWORKI = ['koralpustynia', 'koralburba', 'fungibulba', 'babelmgla', 'babelswinia', 'pecherzik', 'miniziarna', 'ziemiak', 'babelwielka'] as const;
+export type IdStworka = typeof STWORKI[number];
+/** `los` = losowo na sesję, `ai` = model Towarzysza sam wybiera (błąd = los), albo konkretny stworek. */
+export type CialoAI = 'los' | 'ai' | IdStworka;
 
-export interface Ustawienia { silnik: Silnik; model: string; adres: string; skorka: Skorka; postac: IdPostaci; zapamietajKlucz: boolean; /** 🔗 kiedy sparowano z własną Katedrą (ISO) */ sparowano?: string }
+export interface Ustawienia { silnik: Silnik; model: string; adres: string; skorka: Skorka; postac: IdPostaci; cialoAI: CialoAI; zapamietajKlucz: boolean; /** 🔗 kiedy sparowano z własną Katedrą (ISO) */ sparowano?: string }
 
 const KLUCZ = 'room-companion:ustawienia';
 const kluczApi = (s: Silnik) => `room-companion:klucz:${s}`;
-const DOMYSLNE: Ustawienia = { silnik: 'lokalny', model: '', adres: '', skorka: 'pierwotna', postac: 'kapitan', zapamietajKlucz: false };
+const DOMYSLNE: Ustawienia = { silnik: 'lokalny', model: '', adres: '', skorka: 'pierwotna', postac: 'kapitan', cialoAI: 'los', zapamietajKlucz: false };
 
 export function czytajUstawienia(): Ustawienia {
   let u: Partial<Ustawienia> = {};
@@ -36,6 +41,7 @@ export function czytajUstawienia(): Ustawienia {
     adres: typeof u.adres === 'string' ? u.adres.slice(0, 300) : '',
     skorka: SKORKI.includes(u.skorka as Skorka) ? u.skorka as Skorka : DOMYSLNE.skorka,
     postac: POSTACIE.includes(u.postac as IdPostaci) ? u.postac as IdPostaci : DOMYSLNE.postac,
+    cialoAI: u.cialoAI === 'los' || u.cialoAI === 'ai' || STWORKI.includes(u.cialoAI as IdStworka) ? u.cialoAI as CialoAI : DOMYSLNE.cialoAI,
     zapamietajKlucz: u.zapamietajKlucz === true,
     ...(typeof u.sparowano === 'string' && !Number.isNaN(Date.parse(u.sparowano)) ? { sparowano: u.sparowano } : {}),
   };
