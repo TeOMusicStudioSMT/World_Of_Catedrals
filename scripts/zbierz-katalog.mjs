@@ -39,7 +39,7 @@ const UTWORY = ['01_The Simple Light', '02_Silent Cathedral', '03_Wiwu-Wiwu in t
 
 const KATALOG = path.join(GRA, 'public', 'katalog');
 /** 🎬 Klipy RooM Companion: plik w Składnicy → nazwa w katalogu. */
-const FILMY = { '1.mp4': 'intro.mp4', '2.mp4': 'oltarz.mp4', '3.mp4': 'portal.mp4' };
+const FILMY = { '1.mp4': 'intro.mp4', '2.mp4': 'oltarz.mp4', '3.mp4': 'portal.mp4', '4.mp4': 'towarzysz.mp4', '5.mp4': 'drzewo.mp4', '6.mp4': 'kreator.mp4' };
 const KLIPY = path.join(SKLADNICA, 'Filmy', 'Start Room Comp');
 await fs.mkdir(path.join(KATALOG, 'bryly'), { recursive: true });
 await fs.mkdir(path.join(KATALOG, 'muzyka'), { recursive: true });

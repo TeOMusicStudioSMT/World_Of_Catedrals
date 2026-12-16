@@ -31,34 +31,70 @@ const { MeshoptSimplifier } = await import(pathToFileURL(path.join(GENESIS, 'nod
 const CZESC = Number(process.env.OTAKOS_TROJKATY ?? 0.25), BLAD = 0.004;
 const uruchom = promisify(execFile);
 
-/** Klipy wspólne (szkielet Mixamo, 28 kości): nazwa w grze ← [plik ruchu, nazwa klipu Mixamo]. */
-const RUCHY = {
-  stoi: ['ruch-akcje.glb', 'Idle'],
-  idzie: ['ruch-chod.glb', 'Walking'],
-  biegnie: ['ruch-bieg.glb', 'Running'],
-  mowi: ['ruch-akcje.glb', 'Talk_Passionately'],
-  macha: ['ruch-akcje.glb', 'Big_Wave_Hello'],
-  podnosi: ['ruch-akcje.glb', 'Male_Run_Forward_Pick_Up_Left'],
-};
-/** Kto ma drugi plik akcji, podnosi spokojniej (przykuc zamiast biegu z podniesieniem). */
-const SPOKOJNE = { ...RUCHY, podnosi: ['ruch-akcje2.glb', 'Female_Crouch_Pick_Up_Place_Side'] };
-/** Postać gracza → katalog w assety3d i klipy. Wybór w Panelu (postac.ts / bohater.ts: POSTACI). */
-const POSTACI = {
-  kapitan: { zrodlo: 'kapitan-arkadiusz-29cf', klipy: SPOKOJNE, npc: ['skladnica:bryly/kapitan-arkadiusz/model.glb'] },
-  wiesio: { zrodlo: 'wiesio-lacznik-e88c', klipy: SPOKOJNE },
-  bella: { zrodlo: 'bella-wizjonerka-b72b', klipy: RUCHY },
-  flashbob: { zrodlo: 'flash-bob-mechanik-545a', klipy: RUCHY },
-  jadziunia: { zrodlo: 'jadziunia-archiwum-3939', klipy: RUCHY, npc: ['skladnica:bryly/jadziunia-archiwum/model.glb'] },
-};
-const tylko = process.argv.slice(2);
 /**
- * `npc`: adresy tej samej postaci w pokojach (Składnica, ~15 MB, bez klipów). Spis katalogu (pliki.json) kieruje je na lekki
- * plik postaci — NPC w pokoju waży ~1,8 MB i stoi żywo (klip „stoi”). zbierz-katalog.mjs te wpisy zachowuje.
- */   // `node scripts/zbierz-postaci.mjs bella` — jedna postać
+ * Klipy gry ← kandydaci z paczek Meshy (szkielet Mixamo). Nazwy w paczkach bywają różne („Walking” albo
+ * „Armature|walking_man|baselayer”), więc chód i bieg = pierwszy klip z `ruch-chod.glb` / `ruch-bieg.glb`, a reszta to
+ * pierwsza pasująca nazwa z plików `ruch-akcje*.glb` (kolejność kandydatów = kolejność preferencji). Brak klipu = postać go
+ * nie gra (gra ma zapasy: bez „stoi” stoi pierwsza klatka chodu, bez „oglada” — „podnosi”).
+ */
+const KANDYDACI = {
+  stoi: [/^Idle$/, /^Idle_0?2$/, /^Idle_\d+$/],
+  mowi: [/^Talk_Passionately$/, /^Talk_with_Left_Hand_on_Hip$/, /^Talk/],
+  macha: [/^Big_Wave_Hello$/, /^Wave_One_Hand$/],
+  podnosi: [/^Female_Crouch_Pick_Up_Place_Side$/, /^Male_Bend_Over_Pick_Up$/, /^Male_Run_Forward_Pick_Up_Left$/],
+  // 🔎 podnieś i obejrzyj z bliska (Meshy 281 „Female Bend Over Pick Up Inspect”, Suweren 2026-12-16)
+  oglada: [/Bend_Over_Pick_Up_Inspect/i, /Pick_?Up.*Inspect/i],
+};
+/**
+ * Postać → katalog w assety3d (wersja z rigiem). Ludzie = gra człowieka (wybór na starcie), stworki Mini-TeOgochi =
+ * ciało Towarzysza AI (wybiera AI albo los) — lista w grze: src/silnik/bohater.ts (POSTACI), te same id.
+ * `npc`: adresy tej samej postaci w pokojach (Składnica, ~15 MB, bez klipów). Spis katalogu (pliki.json) kieruje je na
+ * lekki plik postaci — NPC w pokoju waży ~1,8 MB i stoi żywo (klip „stoi”). zbierz-katalog.mjs te wpisy zachowuje.
+ */
+const POSTACI = {
+  kapitan: { zrodlo: 'kapitan-arkadiusz-29cf', npc: ['skladnica:bryly/kapitan-arkadiusz/model.glb'] },
+  wiesio: { zrodlo: 'wiesio-lacznik-e88c' },
+  bella: { zrodlo: 'bella-wizjonerka-b72b' },
+  flashbob: { zrodlo: 'flash-bob-mechanik-545a' },
+  jadziunia: { zrodlo: 'jadziunia-archiwum-3939', npc: ['skladnica:bryly/jadziunia-archiwum/model.glb'] },
+  mira: { zrodlo: 'bohater-mira-e307' },
+  zefir: { zrodlo: 'bohater-zefir-8cf9' },
+  oddi: { zrodlo: 'oddi-zwiadowczyni-2aa5' },
+  isted: { zrodlo: 'isted-nawigator-b9b9' },
+  czulkowiec: { zrodlo: 'mini-teogochi-czulkowiec-kozaczek-z-c-4fa1' },
+  // 🐾 stworki Mini-TeOgochi — ciała Towarzysza AI
+  koralpustynia: { zrodlo: 'mini-teogochi-koral-burba-wariant-ko-4c49' },
+  koralburba: { zrodlo: 'mini-teogochi-koral-burba-plywajacy-2238' },
+  fungibulba: { zrodlo: 'mini-teogochi-fungibulba-ksztalt-grzy-629f' },
+  babelmgla: { zrodlo: 'mini-teogochi-babel-swinia-wariant-b-f985' },
+  babelswinia: { zrodlo: 'mini-teogochi-babel-swinia-mala-puch-9f48' },
+  pecherzik: { zrodlo: 'mini-teogochi-pecherzik-wariant-pu-2873' },
+  miniziarna: { zrodlo: 'mini-teogochi-mini-ziarna-male-kulis-ea98' },
+  ziemiak: { zrodlo: 'mini-teogochi-ziemiakowate-mala-kulis-477c' },
+  babelwielka: { zrodlo: 'mini-teogochi-babel-swinia-wariant-e41b' },
+};
+const tylko = process.argv.slice(2);   // `node scripts/zbierz-postaci.mjs bella` — jedna postać
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const WYJ = path.join(GRA, 'public', 'katalog', 'postaci');
 await fs.mkdir(WYJ, { recursive: true });
+
+/** Dobiera klipy z plików ruchów postaci: { klip gry: [plik, nazwa klipu] }. */
+async function dobierzKlipy(katalog, nazwa) {
+  const pliki = (await fs.readdir(katalog)).filter((f) => /^ruch-akcje\d*\.glb$/.test(f))
+    .sort((a, b) => Number(a.match(/\d+/)?.[0] ?? 1) - Number(b.match(/\d+/)?.[0] ?? 1));
+  const nazwy = new Map();
+  for (const f of [...pliki, 'ruch-chod.glb', 'ruch-bieg.glb']) {
+    try { nazwy.set(f, (await io.read(path.join(katalog, f))).getRoot().listAnimations().map((a) => a.getName())); } catch { /* brak pliku */ }
+  }
+  const klipy = {};
+  for (const [klip, plik] of [['idzie', 'ruch-chod.glb'], ['biegnie', 'ruch-bieg.glb']]) if (nazwy.get(plik)?.length) klipy[klip] = [plik, nazwy.get(plik)[0]];
+  if (!klipy.idzie) throw new Error(`${nazwa}: brak ruch-chod.glb — postać bez riga`);
+  for (const [klip, wzory] of Object.entries(KANDYDACI)) {
+    szukaj: for (const w of wzory) for (const f of pliki) { const n = nazwy.get(f)?.find((x) => w.test(x)); if (n) { klipy[klip] = [f, n]; break szukaj; } }
+  }
+  return klipy;
+}
 
 // ── kwaterniony [x, y, z, w] (glTF) ──
 const qMul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
@@ -85,6 +121,7 @@ async function zmniejsz(bajty, mime, jpeg, bok = 1024) {
 
 for (const [nazwa, p] of Object.entries(POSTACI).filter(([n]) => !tylko.length || tylko.includes(n))) {
   const katalog = path.join(AI, p.zrodlo);
+  p.klipy = await dobierzKlipy(katalog, nazwa);
   const doc = await io.read(path.join(katalog, 'model.glb'));
   const root = doc.getRoot();
   for (const a of root.listAnimations()) a.dispose();   // model bywa z „clip0” — gra bierze tylko nazwane klipy

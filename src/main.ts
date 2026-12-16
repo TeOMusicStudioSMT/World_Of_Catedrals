@@ -9,7 +9,7 @@ import { zbudujPokoj, napisTablicy, type ElementPokoju } from './silnik/pokoj.ts
 import { rysujPlansze } from './silnik/plansza.ts';
 import { utworzGracza, krokRuchu, ustawKamere, zatrzymaj, type Kamera } from './silnik/ruch.ts';
 import { zbudujSiatke, trasa, type Prostokat, type Punkt } from './silnik/dojscie.ts';
-import { najblizszy, czasownik, interaktywny, odlegloscDoBryly, ZASIEG } from './silnik/interakcja.ts';
+import { najblizszy, najblizszyDoOgledzin, czasownik, interaktywny, odlegloscDoBryly, ZASIEG } from './silnik/interakcja.ts';
 import { utworzSkarbiec } from './silnik/skarby.ts';
 import { utworzOknoDialogu, type Dialogi } from './silnik/dialogi.ts';
 import { utworzMuzyke } from './silnik/muzyka.ts';
@@ -25,17 +25,22 @@ import { utworzKarte } from './silnik/karta.ts';
 import { SWIAT_GRACZA } from './silnik/generator.ts';
 import { wczytajPokoj, znajdzMojPokoj, spakuj } from './silnik/udostepnianie.ts';
 import { kartaKreatora, kartaUdostepnij } from './silnik/kreator.ts';
+import { kartaSklepu } from './silnik/sklepPokojow.ts';
 import { utworzSpotify, utworzFilmy } from './silnik/media.ts';
+import { spotifyPokoju } from './silnik/albumy.ts';
 import { nalozSkorke, utworzAure } from './silnik/postac.ts';
-import { zalozBohatera, type Bohater } from './silnik/bohater.ts';
-import { czytajUstawienia } from './towarzysz/ustawienia.ts';
+import { zalozBohatera, POSTACI, type Bohater } from './silnik/bohater.ts';
+import { kartaOgledzin, daSiePodniesc } from './silnik/ogledziny.ts';
+import { wybierzCialo } from './towarzysz/cialo.ts';
+import { czytajUstawienia, czytajKlucz } from './towarzysz/ustawienia.ts';
+import { zapytajModel } from './towarzysz/agent/model.ts';
 import { zasil, zbierzOdkrycia } from './towarzysz/punkty.ts';
 import { aura as auraNasiona } from './towarzysz/drzewko.ts';
 import { pokazStart, adresGry, KLUCZ_OSTATNIEGO } from './start/ekranStartowy.ts';
 import { utworzSwiatGry } from './towarzysz/agent/wGrze.ts';
 import { uruchomOgladanie, czytajBieg, nowyBieg, zapomnijBieg, type Ogladanie } from './towarzysz/ogladanie.ts';
 
-interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[] }
+interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[]; /** 🎧 domyślny album świata (pokój może nadpisać) */ spotify?: string }
 
 const ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
 const $ = (id: string) => document.getElementById(id)!;
@@ -43,7 +48,7 @@ const $ = (id: string) => document.getElementById(id)!;
 // 🌐 stałe napisy z index.html w wybranym języku
 if (EN) {
   $('hud').textContent = 'Loading the world…';
-  $('pomoc').textContent = 'WASD / click: move · Shift: run · drag: turn · wheel: zoom · E: action · M: music';
+  $('pomoc').textContent = 'WASD / click: move · Shift: run · drag: turn · wheel: zoom · E: action · O: look closely · M: music';
   $('odnowa').textContent = '↺ Start over'; $('odnowa').title = 'Forget this world’s discoveries and treasures';
   $('udostepnij').textContent = '📤 Share'; $('udostepnij').title = 'Link, code or file of this room';
   $('spotify').title = 'Music on Spotify';
@@ -189,9 +194,19 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   })() : null;
   if (m.motyw?.cienie) gracz.grupa.traverse((o) => { o.castShadow = true; });
   // 🧍 postać z Panelu (domyślnie Kapitan Arkadiusz; lekki katalog, bez pliku zostaje pionek). Próba Stada i kadry — pionek.
+  // 🐾 Towarzysz AI gra stworkiem Mini-TeOgochi: z Panelu, losowo albo wybranym przez sam model (cialo.ts)
   let bohater: Bohater | null = null;
   const postac = czytajUstawienia().postac;
-  if (PROBA === null && !KADR && postac !== 'pionek') void zalozBohatera(gracz.grupa, postac).then((b) => { bohater = b; });
+  let imieGracza = postac === 'pionek' ? t('Towarzysz', 'Companion') : POSTACI[postac].krotko;
+  if (PROBA === null && !KADR && AGENT) {
+    void wybierzCialo(czytajUstawienia().cialoAI, (s, p) => { const u = czytajUstawienia(); return zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, s, p, AbortSignal.timeout(60_000)); })
+      .then((w) => {
+        imieGracza = POSTACI[w.cialo].krotko;
+        window.__gra.cialo = w.cialo;
+        if (w.skad !== 'panel') komunikat(w.skad === 'ai' ? t(`🤖 Towarzysz wybrał ciało: ${POSTACI[w.cialo].nazwa}${w.dlaczego ? ` — ${w.dlaczego}` : ''}`, `🤖 The Companion chose its body: ${POSTACI[w.cialo].nazwa}${w.dlaczego ? ` — ${w.dlaczego}` : ''}`) : t(`🎲 Los dał Towarzyszowi ciało: ${POSTACI[w.cialo].nazwa}${w.dlaczego ? ` (${w.dlaczego})` : ''}`, `🎲 Chance gave the Companion its body: ${POSTACI[w.cialo].nazwa}${w.dlaczego ? ` (${w.dlaczego})` : ''}`), 6000);
+        return zalozBohatera(gracz.grupa, w.cialo);
+      }).then((b) => { bohater = b; });
+  } else if (PROBA === null && !KADR && postac !== 'pionek') void zalozBohatera(gracz.grupa, postac).then((b) => { bohater = b; });
   const kam: Kamera = { yaw: THREE.MathUtils.degToRad(m.start.obrot), pitch: 0.62, dystans: 6.5 };
   // 🎲 pokój gracza ma własne odkrycia, skarby i pokrętła (każdy pokój osobno, „Od nowa” czyści tylko jego)
   const MOJ = m.swiat === SWIAT_GRACZA;
@@ -207,11 +222,16 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const filmy = utworzFilmy($('film'), m.filmy ?? [], kluczSwiata, (f) => flagi.ma(f), muzyka, media);
   const dajFlage = flagi.daj;
   flagi.daj = (f) => { const nowa = dajFlage(f); if (nowa) { filmy.sprawdz(); if (PROBA === null && !AGENT && f) zasil(kluczSwiata, [f]); } return nowa; };   // 🌱 każde odkrycie karmi Nasiono
-  const spotify = utworzSpotify($('spotify'), $('odtwarzacz'), media ? m.spotify : undefined, muzyka);
+  const spotify = utworzSpotify($('spotify'), $('odtwarzacz'), media ? spotifyPokoju(m.spotify, swiat.spotify, m.muzyka?.plik) : undefined, muzyka);
   const pokretla = utworzPokretla(kluczSwiata, m.id, pokoj.elementy, flagi, PROBA === null);
   const wiazki = utworzWiazki(scena, m.wiazki ?? [], flagi);
   const znicze = utworzZnicze(pokoj.elementy, flagi);
   const oltarz = utworzOltarzSlowa(scena);
+  // 🆕 nieznane słowo na Ołtarzu rzeźbi model gracza z Panelu (klucz chmury zostaje w przeglądarce)
+  const modelRzezbiarza = (system: string, prompt: string) => {
+    const u = czytajUstawienia();
+    return zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, system, prompt, AbortSignal.timeout(180_000));
+  };
   if (PROBA === null && !AGENT) odwiedz(m.swiat, m.id);   // 🛂 Paszport Gracza: pokój odwiedzony
   // ▶ „Kontynuuj” na ekranie startowym (pokoje gracza żyją w linku, więc ich nie zapamiętujemy)
   if (PROBA === null && !MOJ && !AGENT) localStorage.setItem(KLUCZ_OSTATNIEGO, JSON.stringify({ swiat: m.swiat, pokoj: m.id, nazwa: m.nazwa }));
@@ -253,6 +273,14 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     window.__gra.komunikat = tekst;
   };
 
+  // 🔎 oględziny z bliska (O): najbliższy obiekt albo świeżo zebrany skarb; rozmowa idzie modelem z Panelu
+  let ostatniSkarb: ElementPokoju | null = null;
+  const ogledaj = (el: ElementPokoju) => {
+    bohater?.akcja(daSiePodniesc(el) ? 'oglada' : 'mowi');   // duże ogląda się na stojąco, z gestem
+    window.__gra.ogledziny = el.id;
+    karta.wlasna(`ogledziny-${el.id}`, (k, zamknij) => kartaOgledzin(k, () => { window.__gra.ogledziny = null; zamknij(); }, el, { zapytaj: modelRzezbiarza, kto: imieGracza }));
+  };
+
   // ── akcje ──
   const dzialaj = (el: ElementPokoju) => {
     if (!interaktywny(el, skarbiec.zebrane)) return;
@@ -261,7 +289,8 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       skarbiec.zbierz(el);
       bohater?.akcja('podnosi');
       flagi.daj((el.def as { daje?: string }).daje);
-      komunikat(t(`💎 Zebrano: ${el.def.nazwa}`, `💎 Collected: ${el.def.nazwa}`));
+      ostatniSkarb = el;
+      komunikat(t(`💎 Zebrano: ${el.def.nazwa} · O — obejrzyj z bliska`, `💎 Collected: ${el.def.nazwa} · O — look closely`));
       return;
     }
     const a = (el.def as Obiekt).akcja!;
@@ -289,12 +318,13 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     }
     else if (a.rodzaj === 'stworz_ze_slowa') {
       if (PROBA !== null) { komunikat(t('Ołtarz Słowa śpi w próbie Stada.', 'The Altar of the Word sleeps in the Herd trial.')); return; }
-      karta.slowo(el.id, oltarz.slowa(), async (slowo) => {
-        const w = await oltarz.stworz(slowo, a.miejsce, a.wysokosc);
+      karta.slowo(el.id, oltarz.slowa(), async (slowo, postep) => {
+        const w = await oltarz.stworz(slowo, a.miejsce, a.wysokosc, { model: modelRzezbiarza, postep });
         return w.ok && a.po ? { ...w, komunikat: `${w.komunikat} ${a.po}` } : w;
       });
     }
     else if (a.rodzaj === 'kreator') karta.wlasna(el.id, (k, z) => kartaKreatora(k, z, { graj: (p) => void grajPokoj(p), udostepnij }));
+    else if (a.rodzaj === 'sklep_pokojow') karta.wlasna(el.id, (k, z) => kartaSklepu(k, z, { graj: (p) => void grajPokoj(p) }));
     else if (a.rodzaj === 'brama') {
       // 🛂 otwarta brama = wpis ukończenia (raz; próba Stada niczego nie zapisuje)
       const nowe = PROBA === null && !AGENT && !!a.ukonczenie && ukoncz(a.ukonczenie, m.swiat, m.id);
@@ -306,7 +336,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
         : t(`🛂 Paszport: wpisów ${wpisy.length}`, `🛂 Passport: ${wpisy.length} entries`);
       karta.brama(el.id, a, opis, (c) => {
         if ('pokoj' in c) przejdz(c.swiat ?? m.swiat, c.pokoj);
-        else if ('apka' in c) location.href = new URL(`../${c.apka}/`, location.href).href;   // ta sama gałąź /apki/ mostu
+        else if ('apka' in c) void wyjdzZPokoju(t(`🚪 Brama: ${c.apka}`, `🚪 Gate: ${c.apka}`)).then(() => { location.href = new URL(`../${c.apka}/`, location.href).href; });   // ta sama gałąź /apki/ mostu
       }, zapomnijPaszport);
     }
     else przejdz(a.swiat ?? m.swiat, a.pokoj);
@@ -315,7 +345,13 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     const q = new URLSearchParams(location.search);
     q.set('swiat', swiatCelu);
     q.set('pokoj', pokojCelu);
-    location.href = `${location.pathname}?${q}`;   // bez #p= pokoju gracza
+    void wyjdzZPokoju(t(`🚪 Wyjście do: ${pokojCelu}`, `🚪 Exit to: ${pokojCelu}`)).then(() => { location.href = `${location.pathname}?${q}`; });   // bez #p= pokoju gracza
+  }
+  /** 🔴 Studio Eskapad: zanim strona odejdzie, odcinek tego pokoju dociera do Mostu (bez nagrywania — od razu). */
+  async function wyjdzZPokoju(opis: string) {
+    if (!agent) return;
+    window.__gra.stan = 'wychodzi';
+    await agent.przedWyjsciem(opis);
   }
 
   // ── wejście ──
@@ -331,6 +367,11 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       e.preventDefault();
     }
     if (e.code === 'KeyM') muzyka.przelaczCisze();
+    if (e.code === 'KeyO') {
+      const el = najblizszyDoOgledzin(gracz.grupa.position, pokoj.elementy.values(), skarbiec.zebrane) ?? ostatniSkarb;
+      e.preventDefault();   // „o” nie wpada do pola rozmowy
+      if (el) ogledaj(el); else komunikat(t('🔎 Podejdź do czegoś, żeby obejrzeć to z bliska.', '🔎 Walk up to something to look at it closely.'));
+    }
   });
   addEventListener('keyup', (e) => klawisze.delete(e.code));
   addEventListener('blur', () => klawisze.clear());
@@ -513,6 +554,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     (window as unknown as { __agent: unknown }).__agent = { swiat: swiatAgenta, gracz: () => ({ x: gracz.grupa.position.x, z: gracz.grupa.position.z, cel: !!gracz.cel, trasa: gracz.trasa.length, czeka: oczekujaca?.id ?? null, zajete: zajete() }) };   // 🧪 testy trybu oglądania
     agent = uruchomOgladanie({
       el: $('towarzysz'), stan, swiat: swiatAgenta, pokoj: m.id, nazwaPokoju: m.nazwa,
+      plotno: renderer.domElement, swiatId: m.swiat, cialo: () => window.__gra.cialo ?? '',
       wyjdz: () => { location.href = adresGry({}); },
       odNowa: () => {
         for (const k of Object.keys(localStorage)) if (/^swiaty-katedry:[a-z]+:towarzysz\./.test(k)) localStorage.removeItem(k);
@@ -533,7 +575,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     window.__gra.warz = (u?: number[]) => karta.warz(u);
     window.__gra.znicze = () => znicze.stan();
     window.__gra.brama = (i: number) => karta.wybierzCel(i);
-    window.__gra.stworz = (slowo: string) => { const a = [...pokoj.elementy.values()].map((e) => (e.def as Obiekt).akcja).find((x) => x?.rodzaj === 'stworz_ze_slowa'); return a?.rodzaj === 'stworz_ze_slowa' ? oltarz.stworz(slowo, a.miejsce, a.wysokosc) : Promise.resolve(null); };
+    window.__gra.stworz = (slowo: string) => { const a = [...pokoj.elementy.values()].map((e) => (e.def as Obiekt).akcja).find((x) => x?.rodzaj === 'stworz_ze_slowa'); return a?.rodzaj === 'stworz_ze_slowa' ? oltarz.stworz(slowo, a.miejsce, a.wysokosc, { model: modelRzezbiarza, postep: (x) => console.info('[Ołtarz]', x) }) : Promise.resolve(null); };
     window.__gra.slowo = () => oltarz.obecne();
     window.__gra.paszport = () => czytajPaszport();
     window.__gra.grajPokoj = (p: ManifestPokoju) => grajPokoj(p);

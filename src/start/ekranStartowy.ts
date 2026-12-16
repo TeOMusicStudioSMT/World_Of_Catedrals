@@ -13,6 +13,8 @@ import { otworzPanel } from '../towarzysz/panel.ts';
 
 /** 🎬 Intro RooM Companion: klip z lekkiego katalogu (scripts/zbierz-katalog.mjs; Składnica Filmy/Start Room Comp/1.mp4). */
 export const INTRO = 'katalog:filmy/intro.mp4';
+/** 🎬 Pojawienie się Towarzysza (Składnica 4.mp4) — raz, przed pierwszym wejściem w „Gra Katedra (AI Companion)”. */
+export const FILM_TOWARZYSZA = 'katalog:filmy/towarzysz.mp4';
 const MUZYKA_STARTU = 'muzyka:Spotify_Releases/0.00G Christmas/04_Golden Pause at Midnight/original.mp3';
 export const KLUCZ_OSTATNIEGO = 'room-companion:ostatni';
 
@@ -35,7 +37,8 @@ export function adresGry(q: Record<string, string>) {
 export function pokazStart(el: HTMLElement) {
   document.title = t('RooM Companion · Światy Katedry', 'RooM Companion · Worlds of the Cathedral');
   const muzyka = utworzMuzyke(adresMuzyki(MUZYKA_STARTU), 0.35);
-  const filmy = utworzFilmy(document.getElementById('film')!, [{ id: 'intro', plik: INTRO, gdy: 'wejscie', tytul: '' }], 'room-companion', () => false, muzyka, true);
+  const filmy = utworzFilmy(document.getElementById('film')!, [{ id: 'intro', plik: INTRO, gdy: 'wejscie', tytul: '' },
+    { id: 'towarzysz', plik: FILM_TOWARZYSZA, przed: 'ai-companion', tytul: t('Twój Towarzysz', 'Your Companion') }], 'room-companion', () => false, muzyka, true);
   window.__gra.stan = 'start';
   for (const id of ['hud', 'pomoc', 'odnowa']) document.getElementById(id)!.hidden = true;   // HUD gry nie świeci spod menu
 
@@ -74,7 +77,7 @@ export function pokazStart(el: HTMLElement) {
     czlowiek.addEventListener('click', () => { wybor.hidden = !wybor.hidden; });
     const ai = nowy('button', 'przycisk-startu', t('🤖 Gra Katedra (AI Companion)', '🤖 Cathedral plays (AI Companion)'));
     ai.type = 'button';
-    ai.addEventListener('click', () => otworzPanel(scena, menu));
+    ai.addEventListener('click', () => { if (!filmy.przed('ai-companion', () => otworzPanel(scena, menu))) otworzPanel(scena, menu); });
     przyciski.append(czlowiek, wybor, ai);
     const intro = nowy('button', 'intro-startu', t('🎬 Obejrzyj intro ponownie', '🎬 Watch the intro again'));
     intro.type = 'button';

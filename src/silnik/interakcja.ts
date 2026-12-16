@@ -54,3 +54,15 @@ export function najblizszy(p: THREE.Vector3, elementy: Iterable<ElementPokoju>, 
   }
   return naj;
 }
+
+/** 🔎 Najbliższa rzecz do obejrzenia z bliska (O): każda widoczna, wczytana bryła w zasięgu — także bez akcji. */
+export function najblizszyDoOgledzin(p: THREE.Vector3, elementy: Iterable<ElementPokoju>, zebrane: Set<string>): ElementPokoju | null {
+  let naj: ElementPokoju | null = null;
+  let d = ZASIEG;
+  for (const el of elementy) {
+    if (el.stan !== 'gotowa' || !el.grupa.visible || zebrane.has(el.id)) continue;
+    const o = odlegloscDoBryly(p, el.aabb);
+    if (o <= d) { d = o; naj = el; }
+  }
+  return naj;
+}

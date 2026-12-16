@@ -27,7 +27,7 @@ export interface Karta {
   /** 🌀 Brama Wymiarów: przycisk na cel; zalążek pokazuje swój tekst na karcie, resztą zajmuje się `wybierz`. */
   brama(id: string, a: Brama, paszport: string, wybierz: (c: CelBramy) => void, zapomnij: () => void): void;
   /** ✨ Ołtarz Słowa: pole na słowo, „Stwórz”; `stworz` zwraca komunikat (dobry albo z powodem odmowy). */
-  slowo(id: string, slowa: Promise<string[] | null>, stworz: (s: string) => Promise<{ ok: boolean; komunikat: string }>): void;
+  slowo(id: string, slowa: Promise<string[] | null>, stworz: (s: string, postep: (tekst: string) => void) => Promise<{ ok: boolean; komunikat: string }>): void;
   /** 🎲 Karta, którą buduje ktoś inny (Kreator, Udostępnij): czysta karta, `zamknij` i obsługa Esc jak przy innych. */
   wlasna(id: string, buduj: (el: HTMLElement, zamknij: () => void) => void): void;
   zamknij(): void;
@@ -222,12 +222,12 @@ export function utworzKarte(el: HTMLElement): Karta {
 
     slowo(id, slowa, stworz) {
       otworz(id);
-      el.append(nowy('b', undefined, t('✨ Ołtarz Słowa', '✨ Altar of the Word')), nowy('p', undefined, t('Wypowiedz słowo, a ołtarz nada mu kształt.', 'Speak a word and the altar gives it shape.')));
+      el.append(nowy('b', undefined, t('✨ Ołtarz Słowa', '✨ Altar of the Word')), nowy('p', undefined, t('Wypowiedz słowo albo krótki opis, a ołtarz nada mu kształt. Słowo, którego nie zna, wyrzeźbi Twój model AI z Panelu Katedry.', 'Speak a word or a short description and the altar gives it shape. A word it does not know is sculpted by your AI model from the Cathedral Panel.')));
       const znane = nowy('p', 'podp', t('Ołtarz nasłuchuje…', 'The altar listens…'));
       slowa.then((l) => { if (biezaca === id) znane.textContent = l?.length ? t(`Ołtarz zna słowa: ${l.join(', ')}.`, `The altar knows the words: ${l.join(', ')}.`) : t('Ołtarz milczy: most nie podał słów.', 'The altar is silent: the bridge gave no words.'); });
       const formularz = nowy('form', 'odpowiedz');
       const pole = nowy('input');
-      pole.placeholder = t('słowo, np. kielich', 'a word, e.g. chalice');
+      pole.placeholder = t('słowo, np. kielich albo złoty smok', 'a word, e.g. chalice or golden dragon');
       pole.maxLength = 32;
       const guzik = nowy('button', undefined, t('✨ Stwórz', '✨ Create'));
       guzik.type = 'submit';
@@ -238,7 +238,7 @@ export function utworzKarte(el: HTMLElement): Karta {
         guzik.disabled = true;
         wynik.className = 'wynik';
         wynik.textContent = '…';
-        stworz(t).then((w) => {
+        stworz(t, (tekst) => { if (biezaca === id) wynik.textContent = tekst; }).then((w) => {
           guzik.disabled = false;
           wynik.className = w.ok ? 'wynik dobrze' : 'wynik zle';
           wynik.textContent = w.komunikat;
