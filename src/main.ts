@@ -29,7 +29,8 @@ import { utworzSpotify, utworzFilmy } from './silnik/media.ts';
 import { spotifyPokoju } from './silnik/albumy.ts';
 import { nalozSkorke, utworzAure } from './silnik/postac.ts';
 import { zalozBohatera, type Bohater } from './silnik/bohater.ts';
-import { czytajUstawienia } from './towarzysz/ustawienia.ts';
+import { czytajUstawienia, czytajKlucz } from './towarzysz/ustawienia.ts';
+import { zapytajModel } from './towarzysz/agent/model.ts';
 import { zasil, zbierzOdkrycia } from './towarzysz/punkty.ts';
 import { aura as auraNasiona } from './towarzysz/drzewko.ts';
 import { pokazStart, adresGry, KLUCZ_OSTATNIEGO } from './start/ekranStartowy.ts';
@@ -213,6 +214,11 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const wiazki = utworzWiazki(scena, m.wiazki ?? [], flagi);
   const znicze = utworzZnicze(pokoj.elementy, flagi);
   const oltarz = utworzOltarzSlowa(scena);
+  // 🆕 nieznane słowo na Ołtarzu rzeźbi model gracza z Panelu (klucz chmury zostaje w przeglądarce)
+  const modelRzezbiarza = (system: string, prompt: string) => {
+    const u = czytajUstawienia();
+    return zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, system, prompt, AbortSignal.timeout(180_000));
+  };
   if (PROBA === null && !AGENT) odwiedz(m.swiat, m.id);   // 🛂 Paszport Gracza: pokój odwiedzony
   // ▶ „Kontynuuj” na ekranie startowym (pokoje gracza żyją w linku, więc ich nie zapamiętujemy)
   if (PROBA === null && !MOJ && !AGENT) localStorage.setItem(KLUCZ_OSTATNIEGO, JSON.stringify({ swiat: m.swiat, pokoj: m.id, nazwa: m.nazwa }));
@@ -290,8 +296,8 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     }
     else if (a.rodzaj === 'stworz_ze_slowa') {
       if (PROBA !== null) { komunikat(t('Ołtarz Słowa śpi w próbie Stada.', 'The Altar of the Word sleeps in the Herd trial.')); return; }
-      karta.slowo(el.id, oltarz.slowa(), async (slowo) => {
-        const w = await oltarz.stworz(slowo, a.miejsce, a.wysokosc);
+      karta.slowo(el.id, oltarz.slowa(), async (slowo, postep) => {
+        const w = await oltarz.stworz(slowo, a.miejsce, a.wysokosc, { model: modelRzezbiarza, postep });
         return w.ok && a.po ? { ...w, komunikat: `${w.komunikat} ${a.po}` } : w;
       });
     }
@@ -534,7 +540,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     window.__gra.warz = (u?: number[]) => karta.warz(u);
     window.__gra.znicze = () => znicze.stan();
     window.__gra.brama = (i: number) => karta.wybierzCel(i);
-    window.__gra.stworz = (slowo: string) => { const a = [...pokoj.elementy.values()].map((e) => (e.def as Obiekt).akcja).find((x) => x?.rodzaj === 'stworz_ze_slowa'); return a?.rodzaj === 'stworz_ze_slowa' ? oltarz.stworz(slowo, a.miejsce, a.wysokosc) : Promise.resolve(null); };
+    window.__gra.stworz = (slowo: string) => { const a = [...pokoj.elementy.values()].map((e) => (e.def as Obiekt).akcja).find((x) => x?.rodzaj === 'stworz_ze_slowa'); return a?.rodzaj === 'stworz_ze_slowa' ? oltarz.stworz(slowo, a.miejsce, a.wysokosc, { model: modelRzezbiarza, postep: (x) => console.info('[Ołtarz]', x) }) : Promise.resolve(null); };
     window.__gra.slowo = () => oltarz.obecne();
     window.__gra.paszport = () => czytajPaszport();
     window.__gra.grajPokoj = (p: ManifestPokoju) => grajPokoj(p);
