@@ -24,6 +24,8 @@ declare global {
       /** 🐾 ciało Towarzysza AI (id stworka) i 🔎 obiekt oglądany z bliska. */
       cialo?: string;
       ogledziny?: string | null;
+      /** 📖 `ksiega-solo` = wejście z Księgi teostory.studio (tylko ten pokój, jako człowiek) */
+      tryb?: 'ksiega-solo' | null;
       zasieg?: number;
       /** 🗝️ Odkrycia gracza w tym świecie (flagi escape roomu) i otwarta karta wskazówki/zagadki (id obiektu). */
       flagi?: string[];

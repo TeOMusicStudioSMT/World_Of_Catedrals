@@ -64,7 +64,14 @@ const parametry = new URLSearchParams(location.search);
  */
 const PROBA = parametry.get('probaJson');
 /** 🤖 Tryb oglądania (Faza 2c): Towarzysz gra sam, na WŁASNYM zapisie (`towarzysz.<świat>`) — Twoje odkrycia, skarby, Paszport i Nasiono zostają nietknięte. */
-const AGENT = parametry.has('towarzysz') && PROBA === null;
+/**
+ * 📖 Tryb Księgi (Suweren 2026-12-17): `?pokoj=<id>&tryb=ksiega-solo` z kupionej Księgi eskapady na teostory.studio —
+ * TYLKO ten pokój i TYLKO człowiek: bez menu, przejść do innych pokoi, bram, kreatora, sklepu, Towarzysza AI i
+ * rozmów z modelem (oględziny, Ołtarz Słowa). Każda zablokowana droga mówi wprost, że pełnia jest z własną Katedrą.
+ * UCZCIWIE: to blokada w kodzie gry (zmiana adresu ją zdejmuje), nie zabezpieczenie po stronie serwera.
+ */
+export const SOLO = parametry.get('tryb') === 'ksiega-solo' && PROBA === null;
+const AGENT = parametry.has('towarzysz') && PROBA === null && !SOLO;
 const KADR = (() => {
   const t = (parametry.get('kadr') ?? '').split(',').map(Number);
   return t.length === 3 && t.every(Number.isFinite) && t[2] > 0 ? { x: t[0], z: t[1], r: t[2] } : null;
@@ -245,8 +252,19 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   };
   if (PROBA === null && !AGENT) odwiedz(m.swiat, m.id);   // 🛂 Paszport Gracza: pokój odwiedzony
   // ▶ „Kontynuuj” na ekranie startowym (pokoje gracza żyją w linku, więc ich nie zapamiętujemy)
-  if (PROBA === null && !MOJ && !AGENT) localStorage.setItem(KLUCZ_OSTATNIEGO, JSON.stringify({ swiat: m.swiat, pokoj: m.id, nazwa: m.nazwa }));
-  $('menu').hidden = PROBA !== null || !!KADR;
+  if (PROBA === null && !MOJ && !AGENT && !SOLO) localStorage.setItem(KLUCZ_OSTATNIEGO, JSON.stringify({ swiat: m.swiat, pokoj: m.id, nazwa: m.nazwa }));
+  $('menu').hidden = PROBA !== null || !!KADR || SOLO;
+  const zKatedra = () => komunikat(t('📖 Tryb Księgi: tylko ten pokój, jako człowiek. Pełne możliwości — inne pokoje, Towarzysz AI, rozmowy — daje własna Katedra (otakos.wtf).',
+    '📖 Book mode: this room only, as a human. The full experience — other rooms, the AI Companion, conversations — comes with your own Cathedral (otakos.wtf).'), 8000);
+  if (SOLO) {
+    const z = document.createElement('a');
+    z.id = 'tryb-ksiegi'; z.className = 'panel'; z.href = 'https://otakos.wtf'; z.target = '_blank'; z.rel = 'noopener';
+    z.textContent = t('📖 Tryb Księgi · tylko ten pokój', '📖 Book mode · this room only');
+    z.title = t('Pełne możliwości wymagają własnej Katedry', 'The full experience needs your own Cathedral');
+    Object.assign(z.style, { position: 'fixed', right: '12px', top: '12px', padding: '6px 12px', fontSize: '13px', color: '#f1e8da', textDecoration: 'none', zIndex: '20' });
+    document.body.append(z);
+    window.__gra.tryb = 'ksiega-solo';
+  }
   ($('menu') as HTMLAnchorElement).href = adresGry({});   // ⌂ z zachowaniem ?most i ?test
   const karta = utworzKarte($('karta'));
   const zagadkowy = m.obiekty.some((o) => o.akcja?.wymaga || o.akcja?.daje) || m.skarby.some((s) => s.daje);
@@ -287,6 +305,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   // 🔎 oględziny z bliska (O): najbliższy obiekt albo świeżo zebrany skarb; rozmowa idzie modelem z Panelu
   let ostatniSkarb: ElementPokoju | null = null;
   const ogledaj = (el: ElementPokoju) => {
+    if (SOLO) { zKatedra(); return; }
     bohater?.akcja(daSiePodniesc(el) ? 'oglada' : 'mowi');   // duże ogląda się na stojąco, z gestem
     window.__gra.ogledziny = el.id;
     karta.wlasna(`ogledziny-${el.id}`, (k, zamknij) => kartaOgledzin(k, () => { window.__gra.ogledziny = null; zamknij(); }, el, { zapytaj: modelRzezbiarza, kto: imieGracza }));
@@ -327,6 +346,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       const p = pokretla.obroc(el.id);
       komunikat(opisPokretla(p, a, el.def.nazwa || el.id), 4000);
     }
+    else if (SOLO && ['stworz_ze_slowa', 'kreator', 'sklep_pokojow', 'brama'].includes(a.rodzaj)) zKatedra();
     else if (a.rodzaj === 'stworz_ze_slowa') {
       if (PROBA !== null) { komunikat(t('Ołtarz Słowa śpi w próbie Stada.', 'The Altar of the Word sleeps in the Herd trial.')); return; }
       karta.slowo(el.id, oltarz.slowa(), async (slowo, postep) => {
@@ -353,6 +373,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     else przejdz(a.swiat ?? m.swiat, a.pokoj);
   };
   function przejdz(swiatCelu: string, pokojCelu: string) {
+    if (SOLO) { zKatedra(); return; }
     const q = new URLSearchParams(location.search);
     q.set('swiat', swiatCelu);
     q.set('pokoj', pokojCelu);
