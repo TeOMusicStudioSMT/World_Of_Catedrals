@@ -30,8 +30,8 @@ export function nagrywarkaDostepna(): boolean {
 }
 
 /** Czy most tej Katedry zna eskapady (stary most bez restartu = nie). */
-export async function mostZnaEskapady(): Promise<boolean> {
-  try { const r = await fetch(`${MOST}/api/eskapady/stan`, { signal: AbortSignal.timeout(4000) }); return r.ok && ((await r.json()) as { success?: boolean }).success === true; } catch { return false; }
+export async function mostZnaEskapady(czasMs = 4000): Promise<boolean> {
+  try { const r = await fetch(`${MOST}/api/eskapady/stan`, { signal: AbortSignal.timeout(czasMs) }); return r.ok && ((await r.json()) as { success?: boolean }).success === true; } catch { return false; }
 }
 
 /** Najlepszy kodek, który ta przeglądarka nagra (czyste — test podaje własne `wspiera`). `zDzwiekiem` = obraz + Opus. */

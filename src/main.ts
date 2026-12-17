@@ -578,7 +578,8 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   };
   // 🤖 tryb oglądania: świat agenta nad tą sceną + panel, dziennik i pętla z modelem
   if (AGENT) {
-    const stan = czytajBieg() ?? nowyBieg({ swiat: m.swiat, pokoj: m.id });
+    // 🌙 `?nocny=1` (Nocny Bieg mostu): bieg bez człowieka, nagrywany, z własnym limitem kroków
+    const stan = czytajBieg() ?? nowyBieg({ swiat: m.swiat, pokoj: m.id }, parametry.has('nocny') ? { limit: Number(parametry.get('limit') ?? '') } : null);
     const swiatAgenta = utworzSwiatGry({
       m, elementy: pokoj.elementy, zebrane: skarbiec.zebrane, flagi, polozenie: (id) => pokretla.polozenie(id), zniczeStan: () => znicze.stan(),
       karta, okno, filmOtwarty: () => filmy.otwarty(), pozycja: () => ({ x: gracz.grupa.position.x, z: gracz.grupa.position.z }),

@@ -43,6 +43,14 @@ export interface StanBiegu {
   pokoje?: string[];
   /** 📜 Krok finałowy (wpis + blueprint) — raz na bieg, także po przeładowaniu strony. */
   final?: 'robi' | 'gotowe' | 'blad';
+  /** 🌙 Nocny Bieg (`?nocny=1`): bez człowieka — pauzy nie czekają, model milczy 3× = koniec. */
+  samodzielny?: boolean;
+  /** 🌙 Własny limit kroków biegu (≤ LIMIT_BIEGU). */
+  limit?: number;
+  /** 🔴 Odcinki (id eskapad) wysłane do Mostu w tym biegu — most po nich montuje. */
+  odcinki?: string[];
+  /** 🌙 odcinki, które NIE dotarły do mostu: {pokoj, tekst} — status paska nadpisuje następny krok, a noc ma to zobaczyć */
+  bledyOdcinkow?: { pokoj: string; tekst: string }[];
 }
 
 /** 📜 Przełącznik „AI od razu buduje pokój” (domyślnie wyłączony). */
@@ -54,12 +62,28 @@ export function czytajBieg(): StanBiegu | null {
 }
 export const zapiszBieg = (s: StanBiegu) => sessionStorage.setItem(KLUCZ, JSON.stringify({ ...s, dziennik: s.dziennik.slice(-40) }));
 export const zapomnijBieg = () => sessionStorage.removeItem(KLUCZ);
-export function nowyBieg(start: { swiat: string; pokoj: string }): StanBiegu {
+export function nowyBieg(start: { swiat: string; pokoj: string }, nocny?: { limit?: number } | null): StanBiegu {
   const u = czytajUstawienia();
   return {
     wersja: 1, start, opis: `${OPIS_SILNIKA[u.silnik]}${u.model ? ` · ${u.model}` : ''}`, kroki: 0, krokiPokoju: {}, dziennik: [],
     pamiec: { przeczytane: [], notatki: [], ukonczone: [] }, tempo: 1, pauza: false, powod: '', cisza: 0, koniec: '', oczekuje: null,
+    ...(nocny ? { samodzielny: true, nagrywaj: true, limit: limitNocny(nocny.limit), odcinki: [] } : {}),
   };
+}
+
+/** 🌙 Limit kroków Nocnego Biegu: 10…LIMIT_BIEGU, domyślnie 120 (czyste — test). */
+export function limitNocny(v: unknown): number {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n > 0 ? Math.min(LIMIT_BIEGU, Math.max(10, n)) : 120;
+}
+
+/**
+ * 🌙 Co zrobić z pauzą, gdy nikt nie patrzy (czyste — test). Człowiek: pauza z pytaniem.
+ * Samodzielny: limit pokoju i cisza bez odkryć = notatka i graj dalej; 3 błędy modelu z rzędu = koniec biegu.
+ */
+export function pauzaSamodzielna(rodzaj: 'pokoj' | 'cisza' | 'model', bledowZRzedu = 0): { dalej: true; notatka: string } | { dalej: false; koniec: string } {
+  if (rodzaj === 'model') return bledowZRzedu >= 3 ? { dalej: false, koniec: t('⚠️ Model milczy 3 razy z rzędu — Nocny Bieg kończy się.', '⚠️ The model failed 3 times in a row — the Night Run ends.') } : { dalej: true, notatka: t('⚠️ Model nie odpowiedział — próbuję znowu.', '⚠️ The model did not answer — trying again.') };
+  return { dalej: true, notatka: rodzaj === 'pokoj' ? t(`🌙 ${LIMIT_POKOJU} kroków w pokoju — gram dalej bez pauzy.`, `🌙 ${LIMIT_POKOJU} steps in the room — playing on without a pause.`) : t(`🌙 ${BEZ_POSTEPU} kroków bez odkrycia — gram dalej sam.`, `🌙 ${BEZ_POSTEPU} steps without a discovery — playing on alone.`) };
 }
 
 export interface Ogladanie {
@@ -126,7 +150,10 @@ export function uruchomOgladanie(o: {
   el.append(naglowek, silnik, liczniki, stanEl, ksiegaEl, guziki, dziennik);
   if (matchMedia('(max-width: 700px)').matches) { el.classList.add('zwiniety'); zwin.textContent = '▸'; }
 
+  const limit = stan.limit ?? LIMIT_BIEGU;
+  let bledowModelu = 0;
   function rysuj() {
+    window.__gra.bieg = { kroki: stan.kroki, limit, koniec: stan.koniec, final: stan.final ?? null, nagrywa: !!nagr, samodzielny: !!stan.samodzielny, odcinki: stan.odcinki ?? [], bledyOdcinkow: stan.bledyOdcinkow ?? [], status: ksiega || status, pauza: stan.pauza };
     const wPokoju = stan.krokiPokoju[o.pokoj] ?? 0;
     liczniki.textContent = t(`krok ${stan.kroki}/${LIMIT_BIEGU} · w pokoju ${wPokoju}/${LIMIT_POKOJU} · odkrycia: ${swiat.widok().odkrycia}`, `step ${stan.kroki}/${LIMIT_BIEGU} · in room ${wPokoju}/${LIMIT_POKOJU} · discoveries: ${swiat.widok().odkrycia}`);
     stanEl.textContent = stan.koniec || stan.powod || status;
@@ -157,7 +184,11 @@ export function uruchomOgladanie(o: {
   const zapisz = (z: Parameters<Nagrywarka['zdarzenie']>[0]) => nagr?.zdarzenie(z);
   async function wlaczNagrywanie() {
     if (!o.plotno) return;
-    if (!(await mostZnaEskapady())) { stan.nagrywaj = false; status = t('⚠️ Most nie zna eskapad (stary most? zrestartuj go) — nagrywanie wyłączone.', '⚠️ The Bridge does not know escapades (old bridge? restart it) — recording off.'); zapiszBieg(stan); rysuj(); return; }
+    // 🌙 2026-12-17: w Nocnym Biegu most bywa zajęty modelem i nie odpowiada w 4 s — bieg szedł wtedy BEZ nagrania, po cichu.
+    // Samodzielny bieg pyta do 3 razy po 15 s, zanim się podda.
+    let zna = await mostZnaEskapady(stan.samodzielny ? 15_000 : 4000);
+    for (let i = 1; !zna && stan.samodzielny && i < 3; i++) { await czekaj(3000); zna = await mostZnaEskapady(15_000); }
+    if (!zna) { stan.nagrywaj = false; status = t('⚠️ Most nie zna eskapad (stary most? zrestartuj go) — nagrywanie wyłączone.', '⚠️ The Bridge does not know escapades (old bridge? restart it) — recording off.'); zapiszBieg(stan); rysuj(); return; }
     try {
       nagr = await zacznijNagrywanie(o.plotno, { swiat: o.swiatId ?? '', pokoj: o.pokoj, nazwaPokoju: o.nazwaPokoju, silnik: u.silnik, model: u.model || stan.opis, cialo: o.cialo?.() ?? '' });
       status = t('⏺ Nagrywam odcinek tego pokoju.', '⏺ Recording this room’s episode.');
@@ -171,7 +202,8 @@ export function uruchomOgladanie(o: {
     status = t('📤 Wysyłam odcinek do Mostu…', '📤 Sending the episode to the Bridge…'); rysuj();
     const w = await n.zakoncz(powod, { kroki: stan.krokiPokoju[o.pokoj] ?? 0, odkrycia: odkrycia(), opis });
     nagr = null;
-    if (w.ok) ostatniOdcinek = n.id;
+    if (w.ok) { ostatniOdcinek = n.id; stan.odcinki = [...(stan.odcinki ?? []), n.id].slice(-20); zapiszBieg(stan); }
+    else { stan.bledyOdcinkow = [...(stan.bledyOdcinkow ?? []), { pokoj: o.pokoj, tekst: w.tekst }].slice(-10); zapiszBieg(stan); }
     status = w.tekst; rysuj();
   }
   /**
@@ -217,8 +249,14 @@ export function uruchomOgladanie(o: {
     await czekaj(1200);   // pokój się dorysowuje (bryły), widz łapie oddech
     while (dziala) {
       rysuj();
-      if (stan.koniec) { dymek = null; await zakonczOdcinek(stan.kroki >= LIMIT_BIEGU ? 'limit' : 'koniec', stan.koniec); rysuj(); await krokFinalowy(); return; }
-      if (stan.kroki >= LIMIT_BIEGU) { stan.koniec = t(`⏹ Limit biegu: ${LIMIT_BIEGU} kroków.`, `⏹ Run limit: ${LIMIT_BIEGU} steps.`); zapiszBieg(stan); continue; }
+      if (stan.koniec) { dymek = null; await zakonczOdcinek(stan.kroki >= limit ? 'limit' : 'koniec', stan.koniec); rysuj(); await krokFinalowy(); return; }
+      if (stan.kroki >= limit) { stan.koniec = t(`⏹ Limit biegu: ${limit} kroków.`, `⏹ Run limit: ${limit} steps.`); zapiszBieg(stan); continue; }
+      if (stan.samodzielny && !stan.pauza && ((stan.krokiPokoju[o.pokoj] ?? 0) >= LIMIT_POKOJU || stan.cisza >= BEZ_POSTEPU)) {
+        const p = pauzaSamodzielna((stan.krokiPokoju[o.pokoj] ?? 0) >= LIMIT_POKOJU ? 'pokoj' : 'cisza');
+        if (p.dalej) { status = p.notatka; zapisz({ typ: 'notatka', tekst: p.notatka }); }
+        if ((stan.krokiPokoju[o.pokoj] ?? 0) >= LIMIT_POKOJU) stan.krokiPokoju[o.pokoj] = 0;
+        stan.cisza = 0; zapiszBieg(stan);
+      }
       if (!stan.pauza && (stan.krokiPokoju[o.pokoj] ?? 0) >= LIMIT_POKOJU) { stan.pauza = true; stan.powod = t(`⏸ ${LIMIT_POKOJU} kroków w tym pokoju. ▶ daje następne ${LIMIT_POKOJU}.`, `⏸ ${LIMIT_POKOJU} steps in this room. ▶ gives another ${LIMIT_POKOJU}.`); stan.krokiPokoju[o.pokoj] = 0; zapiszBieg(stan); continue; }
       if (!stan.pauza && stan.cisza >= BEZ_POSTEPU) { stan.pauza = true; stan.powod = t(`🤔 ${BEZ_POSTEPU} kroków bez odkrycia. Pomożesz? (🎮 Przejmij albo ▶ dalej)`, `🤔 ${BEZ_POSTEPU} steps without a discovery. Will you help? (🎮 Take over or ▶ go on)`); zapiszBieg(stan); continue; }
       if (stan.pauza && !krokTeraz) { if (!pauzaZapisana && nagr) { zapisz({ typ: 'pauza', powod: stan.powod }); pauzaZapisana = true; } dymek = stan.powod ? null : dymek; await czekaj(250); continue; }
@@ -231,9 +269,16 @@ export function uruchomOgladanie(o: {
       try { d = await mozg(w, stan.dziennik); }
       catch (e) {
         if (!dziala) return;
+        if (stan.samodzielny) {
+          const p = pauzaSamodzielna('model', ++bledowModelu);
+          if (p.dalej) { status = p.notatka; zapisz({ typ: 'notatka', tekst: `${p.notatka} (${(e as Error).message})` }); await czekaj(5000); }
+          else { stan.koniec = p.koniec; }
+          zapiszBieg(stan); continue;
+        }
         stan.pauza = true; stan.powod = t(`⚠️ Model nie odpowiedział: ${(e as Error).message}. ▶ spróbuje znowu.`, `⚠️ The model did not answer: ${(e as Error).message}. ▶ will try again.`); dymek = null; zapiszBieg(stan); continue;
       }
       if (!dziala) return;
+      bledowModelu = 0;
       const nr = stan.kroki + 1;
       let wpis: WpisBiegu;
       if ('blad' in d) {

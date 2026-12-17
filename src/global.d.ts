@@ -26,6 +26,8 @@ declare global {
       ogledziny?: string | null;
       /** 📖 `ksiega-solo` = wejście z Księgi teostory.studio (tylko ten pokój, jako człowiek) */
       tryb?: 'ksiega-solo' | null;
+      /** 🌙 bieg Towarzysza dla mostu (Nocny Bieg): kroki, koniec, Księga, wysłane odcinki */
+      bieg?: { kroki: number; limit: number; koniec: string; final: string | null; nagrywa: boolean; samodzielny: boolean; odcinki: string[]; bledyOdcinkow: { pokoj: string; tekst: string }[]; status: string; pauza: boolean };
       zasieg?: number;
       /** 🗝️ Odkrycia gracza w tym świecie (flagi escape roomu) i otwarta karta wskazówki/zagadki (id obiektu). */
       flagi?: string[];
