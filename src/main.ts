@@ -26,6 +26,7 @@ import { SWIAT_GRACZA } from './silnik/generator.ts';
 import { wczytajPokoj, znajdzMojPokoj, spakuj } from './silnik/udostepnianie.ts';
 import { kartaKreatora, kartaUdostepnij } from './silnik/kreator.ts';
 import { kartaSklepu } from './silnik/sklepPokojow.ts';
+import { kartaKsiegiAI } from './towarzysz/kartaKsiegi.ts';
 import { utworzSpotify, utworzFilmy } from './silnik/media.ts';
 import { spotifyPokoju } from './silnik/albumy.ts';
 import { nalozSkorke, utworzAure } from './silnik/postac.ts';
@@ -354,7 +355,8 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
         return w.ok && a.po ? { ...w, komunikat: `${w.komunikat} ${a.po}` } : w;
       });
     }
-    else if (a.rodzaj === 'kreator') karta.wlasna(el.id, (k, z) => kartaKreatora(k, z, { graj: (p) => void grajPokoj(p), udostepnij }));
+    else if (a.rodzaj === 'kreator') karta.wlasna(el.id, (k, z) => kartaKreatora(k, z, { graj: (p) => void grajPokoj(p), udostepnij,
+      ksiega: () => karta.wlasna(`${el.id}:ksiega`, (k2, z2) => kartaKsiegiAI(k2, z2, { graj: (p) => void grajPokoj(p) })) }));
     else if (a.rodzaj === 'sklep_pokojow') karta.wlasna(el.id, (k, z) => kartaSklepu(k, z, { graj: (p) => void grajPokoj(p) }));
     else if (a.rodzaj === 'brama') {
       // 🛂 otwarta brama = wpis ukończenia (raz; próba Stada niczego nie zapisuje)

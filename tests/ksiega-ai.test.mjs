@@ -1,0 +1,67 @@
+// 📜 Księga Wpisów i Projektów AI: odczyt finału modelu (wpis + blueprint), ziarno z gry, budowa pokoju z blueprintu.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const GRA = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const imp = (p) => import(pathToFileURL(path.join(GRA, p)).href);
+globalThis.location ??= { search: '', hash: '', pathname: '/' };
+const pamiec = new Map();
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => pamiec.get(k) ?? null, setItem: (k, v) => pamiec.set(k, String(v)), removeItem: (k) => pamiec.delete(k) } });
+const { czytajFinal, ziarnoZ, zbudujZBlueprintu, finalBiegu, promptFinalu, SWIAT_PROJEKTOW } = await imp('src/towarzysz/ksiegaAI.ts');
+const { oczyscManifest } = await imp('src/silnik/manifest.ts');
+
+const dobry = {
+  wrazenia: 'Zimowa Nawa była cicha, a lustra długo nie chciały mi się poddać.', najciekawsze: 'Promień w lustrach.', najtrudniejsze: 'Kolejność kul.',
+  blueprint: { tytul: 'Komnata Szronu', opis: 'Lodowe kolumny i ciepła lampa.', motyw: 'karczma', mechaniki: ['lustra', 'znicz'] },
+};
+const fakty = { model: 'gemma4', kroki: 42, odkrycia: 3, koniec: 'ukonczenie', pokoje: ['Zimowa Nawa'], ruchy: ['idź do lustra → ok'] };
+
+test('czytajFinal: dobra odpowiedź (także w ```json) → wpis i blueprint', () => {
+  const w = czytajFinal('Oto:\n```json\n' + JSON.stringify(dobry) + '\n```');
+  assert.equal(w.ok, true);
+  assert.equal(w.blueprint.motyw, 'karczma');
+  assert.deepEqual(w.blueprint.mechaniki, ['lustra', 'znicz']);
+  assert.equal(w.uwagaBlueprintu, null);
+});
+
+test('czytajFinal: zły blueprint nie kasuje wpisu, mówi czemu', () => {
+  for (const [bp, slowo] of [[{ ...dobry.blueprint, motyw: 'kosmos' }, 'kosmos'], [{ ...dobry.blueprint, mechaniki: ['lustra', 'lustra'] }, 'powtarzają'],
+    [{ ...dobry.blueprint, mechaniki: ['a', 'b', 'c'] }, '1–2'], [{ ...dobry.blueprint, tytul: 'x' }, 'krótki']]) {
+    const w = czytajFinal(JSON.stringify({ ...dobry, blueprint: bp }));
+    assert.equal(w.ok, true); assert.equal(w.blueprint, null); assert.match(w.uwagaBlueprintu, new RegExp(slowo));
+  }
+  assert.equal(czytajFinal('to nie json').ok, false);
+  assert.equal(czytajFinal(JSON.stringify({ wrazenia: 'krótko' })).ok, false);
+});
+
+test('ziarnoZ: deterministyczne, 32 bity', () => {
+  assert.equal(ziarnoZ('abc'), ziarnoZ('abc'));
+  assert.notEqual(ziarnoZ('abc'), ziarnoZ('abd'));
+  assert.ok(ziarnoZ('x') >= 0 && ziarnoZ('x') <= 0xffffffff);
+});
+
+test('zbudujZBlueprintu: pokój świata projektów, z tytułem AI, przechodzi walidator; ten sam blueprint = ten sam pokój', () => {
+  const bp = czytajFinal(JSON.stringify(dobry)).blueprint;
+  const a = zbudujZBlueprintu(bp, ziarnoZ('bieg-1'), 'p-test');
+  assert.equal(a.ok, true, JSON.stringify(a.bledy));
+  assert.equal(a.manifest.swiat, SWIAT_PROJEKTOW);
+  assert.equal(a.manifest.id, 'p-test');
+  assert.equal(a.manifest.nazwa, 'Komnata Szronu');
+  assert.ok(a.manifest.obiekty.some((o) => o.akcja?.rodzaj === 'wskazowka' && o.akcja.tekst.startsWith('Lodowe kolumny')));
+  assert.equal(oczyscManifest(a.manifest).ok, true);
+  assert.deepEqual(zbudujZBlueprintu(bp, ziarnoZ('bieg-1'), 'p-test').manifest, a.manifest);
+});
+
+test('finalBiegu: zły blueprint → jedna poprawka z powodem; model nie zostawił blueprintu → bez poprawki', async () => {
+  const pytania = [];
+  const odp = [JSON.stringify({ ...dobry, blueprint: { ...dobry.blueprint, motyw: 'kosmos' } }), JSON.stringify(dobry)];
+  const w = await finalBiegu(async (_s, p) => { pytania.push(p); return odp.shift(); }, fakty);
+  assert.equal(pytania.length, 2); assert.match(pytania[1], /kosmos/);
+  assert.equal(w.blueprint.tytul, 'Komnata Szronu');
+  let n = 0;
+  const bez = await finalBiegu(async () => { n++; return JSON.stringify({ wrazenia: dobry.wrazenia }); }, fakty);
+  assert.equal(n, 1); assert.equal(bez.ok, true); assert.equal(bez.blueprint, null);
+  assert.match(promptFinalu(fakty), /karczma/);
+});

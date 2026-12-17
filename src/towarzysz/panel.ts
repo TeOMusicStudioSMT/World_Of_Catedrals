@@ -12,7 +12,7 @@ import {
   POSTACIE, STWORKI, sprawdzPolaczenie, parujZKatedra, wybierzModelGry, ZE_SKARBCA, type Silnik, type Skorka, type Ustawienia, type IdPostaci, type IdStworka, type CialoAI,
 } from './ustawienia.ts';
 import { adresGry, KLUCZ_OSTATNIEGO } from '../start/ekranStartowy.ts';
-import { zapomnijBieg } from './ogladanie.ts';
+import { zapomnijBieg, autobudowa, KLUCZ_AUTOBUDOWY } from './ogladanie.ts';
 import { zbierzOdkrycia, wybierzKierunek, wolne, type StanNasiona } from './punkty.ts';
 import { GALEZIE, PIEN, aura, etapPnia, poziomGalezi, rysujDrzewko } from './drzewko.ts';
 
@@ -288,6 +288,13 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
   odNowaCb.type = 'checkbox';
   odNowaCb.checked = true;
   odNowa.append(odNowaCb, t(' Zacznij od nowa (zapomnij poprzedni bieg Towarzysza)', ' Start over (forget the Companion’s previous run)'));
+  // 📜 Księga Projektów AI: blueprint z końca biegu zbudowany od razu (domyślnie wyłączone — projekt czeka na Ciebie)
+  const buduj = nowy('label', 'zapamietaj');
+  const budujCb = nowy('input');
+  budujCb.type = 'checkbox';
+  budujCb.checked = autobudowa();
+  budujCb.addEventListener('change', () => { try { if (budujCb.checked) localStorage.setItem(KLUCZ_AUTOBUDOWY, '1'); else localStorage.removeItem(KLUCZ_AUTOBUDOWY); } catch { /* bez zapisu */ } });
+  buduj.append(budujCb, t(' 🔨 AI od razu buduje pokój (z blueprintu na koniec biegu)', ' 🔨 AI builds the room right away (from the end-of-run blueprint)'));
   const wynikStartu = nowy('p', 'wynik');
   start.addEventListener('click', async () => {
     start.disabled = true;
@@ -310,8 +317,8 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
     const [sw, pk] = gdzie.value.split('/');
     location.href = adresGry({ swiat: sw, pokoj: pk, towarzysz: '1' });
   });
-  agent.append(nowy('h3', undefined, t('🚪 Gra Towarzysza', '🚪 Companion’s game')), gdzie, odNowa, start, wynikStartu,
-    nowy('p', 'podp', t('Towarzysz gra sam na własnym zapisie — Twoje odkrycia, skarby i Paszport zostają nietknięte. Widzi tylko to, co widać na ekranie (bez odpowiedzi). Pauza oddaje Ci sterowanie. Limit: 60 kroków na pokój, 250 na bieg.', 'The Companion plays alone on its own save — your discoveries, treasures and Passport stay untouched. It sees only what is on screen (no answers). Pause gives you control. Limit: 60 steps per room, 250 per run.')));
+  agent.append(nowy('h3', undefined, t('🚪 Gra Towarzysza', '🚪 Companion’s game')), gdzie, odNowa, buduj, start, wynikStartu,
+    nowy('p', 'podp', t('Towarzysz gra sam na własnym zapisie — Twoje odkrycia, skarby i Paszport zostają nietknięte. Widzi tylko to, co widać na ekranie (bez odpowiedzi). Pauza oddaje Ci sterowanie. Limit: 60 kroków na pokój, 250 na bieg. Na koniec biegu wpisuje się do 📜 Księgi i zostawia projekt następnego pokoju (jedno pytanie do modelu więcej).', 'The Companion plays alone on its own save — your discoveries, treasures and Passport stay untouched. It sees only what is on screen (no answers). Pause gives you control. Limit: 60 steps per room, 250 per run. At the end of the run it signs the 📜 Book and leaves a design for the next room (one more model call).')));
 
   const siatka = nowy('div', 'siatka-panelu');
   const lewa = nowy('div'), prawa = nowy('div');

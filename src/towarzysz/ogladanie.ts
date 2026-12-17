@@ -8,13 +8,14 @@
  * Budżet: 60 kroków na pokój i 250 na bieg (twardo); 10 kroków bez odkrycia = pauza z pytaniem do człowieka.
  * Pauza oddaje sterowanie człowiekowi (klawisze i klik działają) — „Przejmij sterowanie” to pauza z napisem.
  */
-import { t } from '../jezyk.ts';
+import { EN, t } from '../jezyk.ts';
 import { utworzMozg, zapytajModel } from './agent/model.ts';
 import type { PamiecBiegu } from './agent/wGrze.ts';
 import { opiszRuch, type Ruch } from './agent/ruchy.ts';
 import type { WpisBiegu } from './agent/wyrocznia.ts';
 import type { SwiatAgenta } from './agent/widok.ts';
 import { czytajKlucz, czytajUstawienia, OPIS_SILNIKA } from './ustawienia.ts';
+import { finalBiegu, wyslijDoKsiegi, zapiszZbudowany, zbudujZBlueprintu, ziarnoZ, type FaktyBiegu } from './ksiegaAI.ts';
 import { nagrywarkaDostepna, mostZnaEskapady, zacznijNagrywanie, type Nagrywarka, type PowodKonca } from './nagrywarka.ts';
 
 export const LIMIT_POKOJU = 60, LIMIT_BIEGU = 250, BEZ_POSTEPU = 10;
@@ -38,7 +39,15 @@ export interface StanBiegu {
   oczekuje: Omit<WpisBiegu, 'wynik'> | null;
   /** 🔴 Studio Eskapad: każdy pokój tego biegu nagrywa się jako odcinek. */
   nagrywaj?: boolean;
+  /** 📜 Pokoje biegu po kolei (nazwy) — fakty do wpisu w Księdze. */
+  pokoje?: string[];
+  /** 📜 Krok finałowy (wpis + blueprint) — raz na bieg, także po przeładowaniu strony. */
+  final?: 'robi' | 'gotowe' | 'blad';
 }
+
+/** 📜 Przełącznik „AI od razu buduje pokój” (domyślnie wyłączony). */
+export const KLUCZ_AUTOBUDOWY = 'room-companion:ksiega-autobuduj';
+export const autobudowa = () => { try { return localStorage.getItem(KLUCZ_AUTOBUDOWY) === '1'; } catch { return false; } };
 
 export function czytajBieg(): StanBiegu | null {
   try { const s = JSON.parse(sessionStorage.getItem(KLUCZ) ?? 'null') as StanBiegu | null; return s?.wersja === 1 ? s : null; } catch { return null; }
@@ -70,7 +79,7 @@ export function uruchomOgladanie(o: {
   /** 🔴 Płótno gry (nagranie odcinka) i świat pokoju; `cialo` = id postaci Towarzysza. */ plotno?: HTMLCanvasElement; swiatId?: string; cialo?: () => string;
 }): Ogladanie {
   const { el, stan, swiat } = o;
-  let dymek: string | null = null, status = '', krokTeraz = false, dziala = true;
+  let dymek: string | null = null, status = '', krokTeraz = false, dziala = true, ksiega = '', ostatniOdcinek: string | null = null;
   const kontroler = new AbortController();
   addEventListener('pagehide', () => kontroler.abort());
 
@@ -82,6 +91,8 @@ export function uruchomOgladanie(o: {
     stan.oczekuje = null;
     zapiszBieg(stan);
   }
+
+  if (stan.pokoje?.at(-1) !== o.nazwaPokoju) { stan.pokoje = [...(stan.pokoje ?? []), o.nazwaPokoju].slice(-20); zapiszBieg(stan); }
 
   // ── wygląd ──
   el.hidden = false;
@@ -95,6 +106,7 @@ export function uruchomOgladanie(o: {
   const silnik = nowy('div', 'podp', stan.opis);
   const liczniki = nowy('div', 'liczniki');
   const stanEl = nowy('div', 'stan');
+  const ksiegaEl = nowy('div', 'podp ksiega');
   const pauza = przycisk('⏸', t('Pauza / graj dalej', 'Pause / play on'), () => { stan.pauza = !stan.pauza; if (!stan.pauza) { stan.powod = ''; stan.cisza = 0; } zapiszBieg(stan); rysuj(); });
   const krok = przycisk('⏭', t('Jeden krok (w pauzie)', 'One step (while paused)'), () => { krokTeraz = true; });
   const tempo = przycisk('1×', t('Tempo', 'Speed'), () => { stan.tempo = stan.tempo === 1 ? 2 : stan.tempo === 2 ? 4 : 1; zapiszBieg(stan); rysuj(); });
@@ -111,7 +123,7 @@ export function uruchomOgladanie(o: {
   guziki.append(pauza, krok, tempo, przejmij, odnowa, stop);
   if (nagrywarkaDostepna()) guziki.append(nagraj);
   const dziennik = nowy('ol', 'dziennik');
-  el.append(naglowek, silnik, liczniki, stanEl, guziki, dziennik);
+  el.append(naglowek, silnik, liczniki, stanEl, ksiegaEl, guziki, dziennik);
   if (matchMedia('(max-width: 700px)').matches) { el.classList.add('zwiniety'); zwin.textContent = '▸'; }
 
   function rysuj() {
@@ -119,6 +131,7 @@ export function uruchomOgladanie(o: {
     liczniki.textContent = t(`krok ${stan.kroki}/${LIMIT_BIEGU} · w pokoju ${wPokoju}/${LIMIT_POKOJU} · odkrycia: ${swiat.widok().odkrycia}`, `step ${stan.kroki}/${LIMIT_BIEGU} · in room ${wPokoju}/${LIMIT_POKOJU} · discoveries: ${swiat.widok().odkrycia}`);
     stanEl.textContent = stan.koniec || stan.powod || status;
     stanEl.className = `stan${stan.koniec ? ' koniec' : stan.powod ? ' pauza' : ''}`;
+    ksiegaEl.textContent = ksiega; ksiegaEl.hidden = !ksiega;
     pauza.textContent = stan.pauza ? '▶' : '⏸';
     krok.disabled = !stan.pauza || !!stan.koniec;
     pauza.disabled = !!stan.koniec;
@@ -158,7 +171,41 @@ export function uruchomOgladanie(o: {
     status = t('📤 Wysyłam odcinek do Mostu…', '📤 Sending the episode to the Bridge…'); rysuj();
     const w = await n.zakoncz(powod, { kroki: stan.krokiPokoju[o.pokoj] ?? 0, odkrycia: odkrycia(), opis });
     nagr = null;
+    if (w.ok) ostatniOdcinek = n.id;
     status = w.tekst; rysuj();
+  }
+  /**
+   * 📜 Krok finałowy (raz na bieg): wpis do Księgi + blueprint następnego pokoju. Jedno dodatkowe pytanie do modelu.
+   * Fakty (model, kroki, odkrycia, data) daje gra; ziarno — hasz biegu. „AI od razu buduje” → generator + zapis w moście.
+   */
+  async function krokFinalowy() {
+    if (stan.final) return;
+    stan.final = 'robi'; zapiszBieg(stan);
+    ksiega = t('📜 Towarzysz wpisuje się do Księgi…', '📜 The Companion is signing the Book…'); rysuj();
+    const fakty: FaktyBiegu = {
+      model: stan.opis, kroki: stan.kroki, odkrycia: odkrycia(), koniec: stan.koniec, pokoje: stan.pokoje ?? [o.nazwaPokoju],
+      ruchy: stan.dziennik.slice(-12).map((w) => `${w.ruch} → ${w.wynik.tekst.replace(/\s+/g, ' ').slice(0, 90)}`),
+    };
+    try {
+      const w = await finalBiegu((s, p) => zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, s, p, kontroler.signal), fakty);
+      if (!w.ok) throw new Error(w.blad);
+      const ziarno = ziarnoZ(`${stan.start.swiat}/${stan.start.pokoj}|${fakty.pokoje.join('>')}|${stan.kroki}|${w.blueprint?.tytul ?? ''}`);
+      const z = await wyslijDoKsiegi({ fakty, wpis: w.wpis, blueprint: w.blueprint, uwagaBlueprintu: w.uwagaBlueprintu, ziarno, swiat: o.swiatId ?? '', pokoj: o.pokoj, eskapada: ostatniOdcinek, jezyk: EN ? 'en' : 'pl' });
+      ksiega = w.blueprint
+        ? t(`📜 Wpis w Księdze + projekt „${w.blueprint.tytul}” (📜 Księga Projektów AI w Mini Katedrze).`, `📜 Entry in the Book + project “${w.blueprint.tytul}” (📜 AI Project Book in the Mini Cathedral).`)
+        : t(`📜 Wpis w Księdze (bez projektu: ${w.uwagaBlueprintu}).`, `📜 Entry in the Book (no project: ${w.uwagaBlueprintu}).`);
+      if (w.blueprint && z.projekt && autobudowa()) {
+        const b = zbudujZBlueprintu(w.blueprint, ziarno, z.projekt.id);
+        if (!b.ok) ksiega += t(` 🔨 Nie zbudował: ${b.bledy[0]}`, ` 🔨 Not built: ${b.bledy[0]}`);
+        else { await zapiszZbudowany(z.projekt.id, b.manifest); ksiega += t(' 🔨 Pokój zbudowany.', ' 🔨 Room built.'); }
+      }
+      stan.final = 'gotowe';
+    } catch (e) {
+      if (kontroler.signal.aborted) return;
+      stan.final = 'blad';
+      ksiega = t(`⚠️ Księga: ${(e as Error).message}`, `⚠️ Book: ${(e as Error).message}`);
+    }
+    zapiszBieg(stan); rysuj();
   }
   async function przelaczNagrywanie() {
     if (nagr) { stan.nagrywaj = false; zapiszBieg(stan); await zakonczOdcinek('stop', t('⏺ Nagrywanie zatrzymane.', '⏺ Recording stopped.')); return; }
@@ -170,7 +217,7 @@ export function uruchomOgladanie(o: {
     await czekaj(1200);   // pokój się dorysowuje (bryły), widz łapie oddech
     while (dziala) {
       rysuj();
-      if (stan.koniec) { dymek = null; await zakonczOdcinek(stan.kroki >= LIMIT_BIEGU ? 'limit' : 'koniec', stan.koniec); rysuj(); return; }
+      if (stan.koniec) { dymek = null; await zakonczOdcinek(stan.kroki >= LIMIT_BIEGU ? 'limit' : 'koniec', stan.koniec); rysuj(); await krokFinalowy(); return; }
       if (stan.kroki >= LIMIT_BIEGU) { stan.koniec = t(`⏹ Limit biegu: ${LIMIT_BIEGU} kroków.`, `⏹ Run limit: ${LIMIT_BIEGU} steps.`); zapiszBieg(stan); continue; }
       if (!stan.pauza && (stan.krokiPokoju[o.pokoj] ?? 0) >= LIMIT_POKOJU) { stan.pauza = true; stan.powod = t(`⏸ ${LIMIT_POKOJU} kroków w tym pokoju. ▶ daje następne ${LIMIT_POKOJU}.`, `⏸ ${LIMIT_POKOJU} steps in this room. ▶ gives another ${LIMIT_POKOJU}.`); stan.krokiPokoju[o.pokoj] = 0; zapiszBieg(stan); continue; }
       if (!stan.pauza && stan.cisza >= BEZ_POSTEPU) { stan.pauza = true; stan.powod = t(`🤔 ${BEZ_POSTEPU} kroków bez odkrycia. Pomożesz? (🎮 Przejmij albo ▶ dalej)`, `🤔 ${BEZ_POSTEPU} steps without a discovery. Will you help? (🎮 Take over or ▶ go on)`); zapiszBieg(stan); continue; }
