@@ -9,7 +9,7 @@ const imp = (p) => import(pathToFileURL(path.join(GRA, p)).href);
 globalThis.location ??= { search: '', hash: '', pathname: '/' };
 const pamiec = new Map();
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => pamiec.get(k) ?? null, setItem: (k, v) => pamiec.set(k, String(v)), removeItem: (k) => pamiec.delete(k) } });
-const { czytajFinal, ziarnoZ, zbudujZBlueprintu, finalBiegu, promptFinalu, SWIAT_PROJEKTOW } = await imp('src/towarzysz/ksiegaAI.ts');
+const { czytajFinal, dopasujId, ziarnoZ, zbudujZBlueprintu, finalBiegu, promptFinalu, SWIAT_PROJEKTOW } = await imp('src/towarzysz/ksiegaAI.ts');
 const { oczyscManifest } = await imp('src/silnik/manifest.ts');
 
 const dobry = {
@@ -34,6 +34,17 @@ test('czytajFinal: zły blueprint nie kasuje wpisu, mówi czemu', () => {
   }
   assert.equal(czytajFinal('to nie json').ok, false);
   assert.equal(czytajFinal(JSON.stringify({ wrazenia: 'krótko' })).ok, false);
+});
+
+test('czytajFinal: etykieta zamiast id (gemma 17.12) → id z listy; obce słowo dalej odpada', () => {
+  const bp = { ...dobry.blueprint, motyw: '📚 składnica', mechaniki: ['💎 ukryty klucz', '<0xf0><0x9f><0x94><0xa4> zagadka z hasłem'] };
+  const w = czytajFinal(JSON.stringify({ ...dobry, blueprint: bp }));
+  assert.equal(w.uwagaBlueprintu, null);
+  assert.equal(w.blueprint.motyw, 'skladnica');
+  assert.deepEqual(w.blueprint.mechaniki, ['skarb', 'zagadka']);
+  assert.equal(dopasujId('skarb (💎 Ukryty klucz)', ['skarb'], { skarb: 'Ukryty klucz' }), 'skarb');
+  assert.equal(dopasujId('klucz', ['skarb'], { skarb: 'Ukryty klucz' }), null);
+  assert.equal(czytajFinal(JSON.stringify({ ...dobry, blueprint: { ...dobry.blueprint, motyw: '🚀 kosmos' } })).blueprint, null);
 });
 
 test('ziarnoZ: deterministyczne, 32 bity', () => {

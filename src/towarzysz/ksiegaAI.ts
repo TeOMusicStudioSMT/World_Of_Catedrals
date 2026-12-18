@@ -46,8 +46,8 @@ Write only about what really happened in the run (facts below). Choose the look 
 export const SYSTEM_FINALU = EN ? SYSTEM_EN : SYSTEM_PL;
 
 export function promptFinalu(f: FaktyBiegu): string {
-  const wyglady = ID_MOTYWOW.map((id) => `${id} (${MOTYWY[id].emoji} ${MOTYWY[id].nazwa})`).join(', ');
-  const zagadki = MECHANIKI.map((m) => `${m} (${OPIS_MECHANIK[m].emoji} ${OPIS_MECHANIK[m].nazwa})`).join(', ');
+  const wyglady = ID_MOTYWOW.map((id) => `"${id}" = ${MOTYWY[id].nazwa}`).join(', ');
+  const zagadki = MECHANIKI.map((m) => `"${m}" = ${OPIS_MECHANIK[m].nazwa}`).join(', ');
   return [
     t('FAKTY BIEGU:', 'RUN FACTS:'),
     `${t('pokoje', 'rooms')}: ${f.pokoje.join(' → ') || '—'}`,
@@ -58,10 +58,28 @@ export function promptFinalu(f: FaktyBiegu): string {
     '',
     `${t('WYGLĄDY (motyw)', 'LOOKS (motyw)')}: ${wyglady}`,
     `${t('ZAGADKI (mechaniki, 1–2 różne)', 'PUZZLES (mechaniki, 1–2 different)')}: ${zagadki}`,
+    t('W JSON wpisz samo id w cudzysłowie (np. "karczma", "skarb"), nie nazwę.', 'In the JSON write the bare id in quotes (e.g. "karczma", "skarb"), not the name.'),
     '',
     t('Twój wpis i blueprint (jeden obiekt JSON):', 'Your entry and blueprint (one JSON object):'),
   ].join('\n');
 }
+
+/**
+ * Wybór modelu → id z listy (czyste, test). Małe modele (gemma, 17.12) przepisują ETYKIETĘ z promptu zamiast id:
+ * „📚 składnica”, „💎 ukryty klucz”, czasem z rozsypanymi bajtami emoji („<0xf0><0x9f>…”). Zdejmujemy emoji, bajty
+ * i nawiasy, i porównujemy z id albo z NAZWĄ opcji z listy — dokładnie, bez zgadywania. Nic nie pasuje = null.
+ */
+export function dopasujId(v: unknown, opcje: readonly string[], nazwy: Record<string, string>): string | null {
+  const czysc = (x: string) => x.toLowerCase().replace(/<0x[0-9a-f]{2}>/g, ' ').replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const s = czysc(String(v ?? ''));
+  if (!s) return null;
+  for (const id of opcje) if (s === id || s === czysc(nazwy[id] ?? '')) return id;
+  // „skarb 💎 ukryty klucz” — id albo nazwa razem: id na początku i reszta to jej nazwa
+  for (const id of opcje) if (s.startsWith(`${id} `) && czysc(nazwy[id] ?? '') === s.slice(id.length + 1)) return id;
+  return null;
+}
+const NAZWY_MOTYWOW = Object.fromEntries(ID_MOTYWOW.map((id) => [id, MOTYWY[id].nazwa]));
+const NAZWY_MECHANIK = Object.fromEntries(MECHANIKI.map((m) => [m, OPIS_MECHANIK[m].nazwa]));
 
 const napis = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
@@ -83,8 +101,8 @@ export function czytajFinal(tekst: string): WynikFinalu {
   const b = j.blueprint as Record<string, unknown> | undefined;
   if (!b || typeof b !== 'object' || Array.isArray(b)) return { ok: true, wpis, blueprint: null, uwagaBlueprintu: t('model nie zostawił blueprintu', 'the model left no blueprint') };
   const tytul = napis(b.tytul, LIMITY_KSIEGI.tytul), opis = napis(b.opis, LIMITY_KSIEGI.opis);
-  const motyw = String(b.motyw ?? '').trim().toLowerCase();
-  const mech = Array.isArray(b.mechaniki) ? b.mechaniki.map((m) => String(m).trim().toLowerCase()) : [];
+  const motyw = dopasujId(b.motyw, ID_MOTYWOW, NAZWY_MOTYWOW) ?? String(b.motyw ?? '').trim().toLowerCase();
+  const mech = Array.isArray(b.mechaniki) ? b.mechaniki.map((m) => dopasujId(m, MECHANIKI, NAZWY_MECHANIK) ?? String(m).trim().toLowerCase()) : [];
   const bledy: string[] = [];
   if (tytul.length < LIMITY_KSIEGI.tytulMin) bledy.push(t('tytuł za krótki', 'title too short'));
   if (!(ID_MOTYWOW as string[]).includes(motyw)) bledy.push(t(`wygląd „${motyw}” spoza listy`, `look "${motyw}" not on the list`));
