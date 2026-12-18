@@ -12,8 +12,9 @@
  * Zła odpowiedź: jedna poprawka z powodem; znowu źle = wpis bez blueprintu z powodem (`uwagaBlueprintu`) albo brak wpisu.
  */
 import { EN, t } from '../jezyk.ts';
-import { generujPokoj, ID_MOTYWOW, MECHANIKI, MOTYWY, OPIS_MECHANIK, type IdMotywu, type Mechanika } from '../silnik/generator.ts';
+import { generujPokoj, haslaPoPolsku, ID_MOTYWOW, MECHANIKI, MOTYWY, OPIS_MECHANIK, type IdMotywu, type Mechanika } from '../silnik/generator.ts';
 import { oczyscManifest, type ManifestPokoju } from '../silnik/manifest.ts';
+import { nakladkaZRoznic } from '../silnik/tlumaczenie.ts';
 import { MOST } from '../silnik/adresy.ts';
 
 /** Świat pokojów zbudowanych z blueprintów AI (most: `public/swiaty/projekty-ai/`). */
@@ -21,7 +22,7 @@ export const SWIAT_PROJEKTOW = 'projekty-ai';
 export const LIMITY_KSIEGI = { wrazenia: 600, pole: 300, tytul: 60, opis: 300, tytulMin: 3, wrazeniaMin: 10 } as const;
 
 export interface WpisKsiegi { wrazenia: string; najciekawsze: string; najtrudniejsze: string }
-export interface Blueprint { tytul: string; opis: string; motyw: IdMotywu; mechaniki: Mechanika[] }
+export interface Blueprint { tytul: string; opis: string; motyw: IdMotywu; mechaniki: Mechanika[]; tytulEn?: string; opisEn?: string }
 export type WynikFinalu =
   | { ok: true; wpis: WpisKsiegi; blueprint: Blueprint | null; uwagaBlueprintu: string | null }
   | { ok: false; blad: string };
@@ -36,12 +37,12 @@ export interface FaktyBiegu {
 const SYSTEM_PL = `Jesteś Towarzyszem AI, który właśnie skończył bieg po pokojach gry RooM Companion.
 Wpisz się do Księgi Wpisów i zaprojektuj następny pokój. Odpowiedz JEDNYM obiektem JSON:
 {"wrazenia": "2–4 zdania od siebie o tym biegu", "najciekawsze": "jedno zdanie", "najtrudniejsze": "jedno zdanie",
- "blueprint": {"tytul": "nazwa pokoju, 3–60 znaków", "opis": "1–2 zdania klimatu", "motyw": "<id wyglądu z listy>", "mechaniki": ["<id zagadki z listy>", "<opcjonalnie druga>"]}}
+ "blueprint": {"tytul": "nazwa pokoju, 3–60 znaków", "opis": "1–2 zdania klimatu", "tytulEn": "ta sama nazwa po angielsku", "opisEn": "ten sam opis po angielsku", "motyw": "<id wyglądu z listy>", "mechaniki": ["<id zagadki z listy>", "<opcjonalnie druga>"]}}
 Pisz tylko o tym, co naprawdę zdarzyło się w biegu (fakty niżej). Wygląd i zagadki wybieraj WYŁĄCZNIE z list.`;
 const SYSTEM_EN = `You are an AI Companion who has just finished a run through the rooms of the game RooM Companion.
 Sign the Book of Entries and design the next room. Answer with ONE JSON object:
 {"wrazenia": "2–4 sentences of your own about this run", "najciekawsze": "one sentence: the most interesting moment", "najtrudniejsze": "one sentence: the hardest moment",
- "blueprint": {"tytul": "room name, 3–60 characters", "opis": "1–2 sentences of atmosphere", "motyw": "<look id from the list>", "mechaniki": ["<puzzle id from the list>", "<optional second>"]}}
+ "blueprint": {"tytul": "room name, 3–60 characters", "opis": "1–2 sentences of atmosphere", "tytulEn": "the same name in English", "opisEn": "the same description in English", "motyw": "<look id from the list>", "mechaniki": ["<puzzle id from the list>", "<optional second>"]}}
 Write only about what really happened in the run (facts below). Choose the look and puzzles ONLY from the lists.`;
 export const SYSTEM_FINALU = EN ? SYSTEM_EN : SYSTEM_PL;
 
@@ -110,7 +111,29 @@ export function czytajFinal(tekst: string): WynikFinalu {
   for (const m of mech) if (!(MECHANIKI as readonly string[]).includes(m)) bledy.push(t(`zagadka „${m}” spoza listy`, `puzzle "${m}" not on the list`));
   if (new Set(mech).size !== mech.length) bledy.push(t('zagadki się powtarzają', 'puzzles repeat'));
   if (bledy.length) return { ok: true, wpis, blueprint: null, uwagaBlueprintu: bledy.join('; ') };
-  return { ok: true, wpis, blueprint: { tytul, opis, motyw: motyw as IdMotywu, mechaniki: mech as Mechanika[] }, uwagaBlueprintu: null };
+  // wersja EN słów — nieobowiązkowa (nakładka EN pokoju); polskie litery = to nie angielski, nie bierzemy
+  const tytulEn = napis(b.tytulEn, LIMITY_KSIEGI.tytul), opisEn = napis(b.opisEn, LIMITY_KSIEGI.opis);
+  const en = { ...(tytulEn.length >= LIMITY_KSIEGI.tytulMin && !POLSKIE.test(tytulEn) ? { tytulEn } : {}), ...(opisEn && !POLSKIE.test(opisEn) ? { opisEn } : {}) };
+  return { ok: true, wpis, blueprint: { tytul, opis, motyw: motyw as IdMotywu, mechaniki: mech as Mechanika[], ...en }, uwagaBlueprintu: null };
+}
+
+const POLSKIE = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/;
+
+/**
+ * 🌐 Nakładka EN pokoju zbudowanego po polsku (Budowniczy 2026-12-18) — TYLKO w procesie z językiem EN
+ * (`scripts/budowniczy/generator.mjs`, tryb `nakladkaEn`). Ten sam blueprint i ziarno, polskie hasła (`haslaPoPolsku`)
+ * → ten sam pokój z angielskimi napisami; różnice = `<pokój>.en.json`. Brak `tytulEn` = „AI Room: <wygląd>”,
+ * nie udajemy tłumaczenia. Inny szkielet niż `pl` (np. pokój zbudowany w grze po angielsku) = błąd z powodem.
+ */
+export function nakladkaEnZBlueprintu(bp: Blueprint, ziarno: number, idPokoju: string, pl: unknown): { ok: true; nakladka: Record<string, unknown> } | { ok: false; bledy: string[] } {
+  if (!EN) return { ok: false, bledy: ['nakładka EN liczy się tylko w procesie EN'] };
+  haslaPoPolsku();
+  const tytul = bp.tytulEn && !POLSKIE.test(bp.tytulEn) ? bp.tytulEn : `AI Room: ${MOTYWY[bp.motyw]?.nazwa ?? bp.motyw}`;
+  const opis = bp.opisEn && !POLSKIE.test(bp.opisEn) ? bp.opisEn : '';
+  const g = zbudujZBlueprintu({ ...bp, tytul, opis }, ziarno, idPokoju);
+  if (!g.ok) return g;
+  const n = nakladkaZRoznic(pl, g.manifest);
+  return n ? { ok: true, nakladka: n } : { ok: false, bledy: ['pokój nie zgadza się z budową EN (inny szkielet) — nakładki nie da się policzyć'] };
 }
 
 /** FNV-1a 32-bit: ziarno blueprintu z faktów biegu (to samo wejście = ten sam pokój). */

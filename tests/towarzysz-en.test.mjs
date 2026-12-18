@@ -117,9 +117,34 @@ test('🌐 EN: nakładki pokoi — każde id istnieje, listy mają tyle samo poz
       for (const x of teksty) if (x) assert.ok(!PL.test(x), `${s}/${id}/${o.id}: po polsku „${x.slice(0, 60)}”`);
     }
     assert.ok(!PL.test(w.manifest.nazwa), `${s}/${id}: nazwa pokoju po polsku`);
-    pokoi++;
+    if (s !== 'projekty-ai') pokoi++;   // pokoje AI przybywają z każdym ✓ Budowniczego — liczymy tylko ręczne
   }
   assert.equal(pokoi, 8);
+});
+
+test('🌐 EN: nakładka pokoju z blueprintu — ten sam szkielet co polski, napisy po angielsku, zły szkielet = powód', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const bp = { tytul: 'Izba Pod Przekrzywionym Szyldem', opis: 'Pachnie grzańcem.', motyw: 'karczma', mechaniki: ['zagadka', 'skarb'] };
+  globalThis.location ??= new URL('http://127.0.0.1:3001/apki/swiaty-katedry/');   // adresy.ts (jezyk.ts już wybrał EN)
+  const kod = `globalThis.location = { search: '', hash: '', pathname: '/' }; const K = await import(${JSON.stringify(pathToFileURL(path.join(GRA, 'src/towarzysz/ksiegaAI.ts')).href)});`
+    + `process.stdout.write(JSON.stringify(K.zbudujZBlueprintu(${JSON.stringify(bp)}, 1002095833, 'p-test').manifest));`;
+  const r = spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', kod], { env: { ...process.env, ROOM_JEZYK: 'pl' }, encoding: 'utf8' });
+  const pl = JSON.parse(r.stdout);
+  assert.match(pl.nazwa, /Szyldem/);
+  const { nakladkaEnZBlueprintu } = await imp('src/towarzysz/ksiegaAI.ts');
+  const PL = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/;
+  for (const [b, nazwa] of [[{ ...bp, tytulEn: 'Room Under the Crooked Sign', opisEn: 'It smells of mulled wine.' }, 'Room Under the Crooked Sign'], [bp, 'AI Room: Tavern']]) {
+    const w = nakladkaEnZBlueprintu(b, 1002095833, 'p-test', pl);
+    assert.equal(w.ok, true, w.bledy?.join('; '));
+    assert.equal(w.nakladka.nazwa, nazwa);
+    const m = oczyscManifest(nalozNaPokoj(pl, w.nakladka));
+    assert.equal(m.ok, true);
+    for (const o of [...m.manifest.obiekty, ...m.manifest.skarby]) for (const x of [o.nazwa, o.akcja?.tekst, o.akcja?.tytul, o.akcja?.pytanie, o.akcja?.po, o.akcja?.zamkniete]) if (x) assert.ok(!PL.test(x), `${o.id}: „${x}”`);
+    assert.deepEqual(m.manifest.obiekty.map((o) => [o.id, o.poz]), pl.obiekty.map((o) => [o.id, o.poz]));
+    assert.deepEqual(m.manifest.obiekty.find((o) => o.id === 'pulpit-hasla').akcja.odpowiedzi, pl.obiekty.find((o) => o.id === 'pulpit-hasla').akcja.odpowiedzi);
+  }
+  const inny = structuredClone(pl); inny.obiekty[0].poz = [0, 0, 0];
+  assert.equal(nakladkaEnZBlueprintu(bp, 1002095833, 'p-test', inny).ok, false);
 });
 
 test('🌐 EN: pokoje z Kreatora — po angielsku, bez polskich liter, Wyrocznia wychodzi', async () => {
