@@ -45,7 +45,16 @@ export function zarejestruj(el: HTMLMediaElement) {
 export function sciezkaNagrania(): MediaStreamTrack | null {
   if (typeof AudioContext === 'undefined') return null;
   ctx ??= new AudioContext();
-  cel ??= ctx.createMediaStreamDestination();
+  if (!cel) {
+    cel = ctx.createMediaStreamDestination();
+    // 🔇 2026-12-18 (Nocny Bieg w `projekty-ai`: „Nagranie puste (mniej niż 1 KB)” dwa razy z rzędu): pokój, w którym nic
+    // nie gra, zostawiał cel BEZ wejścia — Chrome nie liczy wtedy próbek, a MediaRecorder z obrazem + dźwiękiem czeka na
+    // dźwięk i nie oddaje NIC, także obrazu. Stałe źródło zera trzyma ścieżkę żywą: prawdziwa cisza, nie szum.
+    const cisza = ctx.createConstantSource();
+    cisza.offset.value = 0;
+    cisza.connect(cel);
+    cisza.start();
+  }
   void ctx.resume().catch(() => {});
   for (const el of zrodla) podepnij(el);
   return cel.stream.getAudioTracks()[0] ?? null;
