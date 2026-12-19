@@ -226,3 +226,88 @@ test('bot wytwarza przedmiot z tego, co wie (rodzaj i żywioł z tytułu)', () =
   const po = zrob(s, r);
   assert.equal(po.gracze[0].przedmiot.rodzaj, s.cel.rodzaj); assert.equal(po.gracze[0].przedmiot.zywiol, s.cel.zywiol);
 });
+
+test('A4 poziomy bota: drabina łatwy < średni < trudny, łatwy bez słowa, trudny ze słowem dopiero po Runie Materiału', () => {
+  const bilans = (poziom, zasady) => {
+    let w = 0;
+    for (let z = 1; z <= 120; z++) {
+      const PA = { id: 'a', nazwa: 'A', postac: 'x', bot: true, poziom }, PB = { id: 'b', nazwa: 'B', postac: 'y', bot: true };
+      let s = A.nowaRunda(z, { zasady, gracze: z % 2 ? [PA, PB] : [PB, PA] });
+      for (let i = 0; i < 5000 && s.faza !== 'koniec'; i++) {
+        const r = A.ruchBota(s), g = A.aktywny(s);
+        if (r.typ === 'wytworz' && g.id === 'a') {
+          assert.notEqual(poziom, 'latwy', 'łatwy nie wytwarza ze słowa');
+          if (poziom === 'trudny') assert.ok(g.wie.material, 'trudny czeka na materiał');
+        }
+        s = A.wykonaj(s, r).stan;
+      }
+      assert.equal(s.faza, 'koniec');
+      if (s.zwyciezca === 'a') w++;
+    }
+    return w;
+  };
+  for (const zasady of ['adventure', 'ruch']) {
+    const l = bilans('latwy', zasady), sr = bilans('sredni', zasady), tr = bilans('trudny', zasady);
+    assert.ok(l < 40 && l < sr && sr < tr, `${zasady}: ${l} < ${sr} < ${tr}`);
+  }
+  // średni = domyślny i nie zostawia śladu w stanie (stare rundy i testy A0–A3 bez zmian)
+  const s = A.nowaRunda(3, { gracze: [{ id: 'a', nazwa: 'A', postac: 'x', bot: true, poziom: 'sredni' }, { id: 'b', nazwa: 'B', postac: 'y', bot: true, poziom: 'trudny' }, { id: 'c', nazwa: 'C', postac: 'z', poziom: 'trudny' }] });
+  assert.equal(s.gracze[0].poziom, undefined); assert.equal(s.gracze[1].poziom, 'trudny'); assert.equal(s.gracze[2].poziom, undefined);
+  assert.equal(A.czytajPoziom('cud'), 'sredni');
+  assert.deepEqual(A.krokiGracza(s.gracze[0]), A.KROKI);
+});
+
+test('A4 rekordy Solo: lepszy wynik zastępuje, gorszy nie; 200 plansz, najstarsze wypadają; zepsuty zapis = brak', async () => {
+  const R = await import(pathToFileURL(path.join(GRA, 'src/arena/rekordy.ts')).href);
+  const pamiec = new Map(); const m = { getItem: (k) => pamiec.get(k) ?? null, setItem: (k, v) => pamiec.set(k, String(v)) };
+  assert.equal(R.najlepszy('adventure:5', m), null);
+  assert.deepEqual(R.zapiszRekord('adventure:5', 12, m), { tury: 12, nowy: true });
+  assert.deepEqual(R.zapiszRekord('adventure:5', 14, m), { tury: 12, nowy: false });
+  assert.deepEqual(R.zapiszRekord('adventure:5', 9, m), { tury: 9, nowy: true });
+  assert.equal(R.najlepszy('ruch:5', m), null);
+  for (let i = 0; i < 205; i++) R.zapiszRekord(`ruch:${i}`, 20, m);
+  assert.equal(Object.keys(JSON.parse(pamiec.get(R.KLUCZ_REKORDOW))).length, R.MAX_REKORDOW);
+  assert.equal(R.najlepszy('adventure:5', m), null);   // najstarszy wypadł
+  pamiec.set(R.KLUCZ_REKORDOW, '[1,2'); assert.equal(R.najlepszy('ruch:204', m), null);
+  assert.deepEqual(R.zapiszRekord('x', 3, null), { tury: 3, nowy: true });   // bez magazynu: tylko na ekranie
+});
+
+test('A5a tryb taktyczny: wzorzec „3 z 9” z odbiciem, grywalność, losowe wzorce botów, 4 boty kończą rundy', () => {
+  // siatka: 0 1 2 / 3 4 5 / 6 7 8, góra = w stronę 8. rzędu
+  assert.deepEqual(A.krokPola(1), [0, 1]); assert.deepEqual(A.krokPola(6), [-1, -1]); assert.deepEqual(A.krokPola(4), [0, 0]);
+  assert.deepEqual(A.krokiWzorca([1, 4, 5]), [[0, 1], [0, -1], [1, 0], [-1, 0]]);   // środek = zostań, odbicia dopisane
+  assert.equal(A.krokiWzorca([1, 7, 4]).length, 2);                                  // góra + dół to jedna oś
+  assert.deepEqual(A.czytajWzorzec('5,1 3'), [1, 3, 5]);
+  for (const zle of [[1, 1, 2], [1, 2], [0, 4, 9], 'a,b,c', null]) assert.equal(A.czytajWzorzec(zle), null);
+  assert.equal(A.czytajZasady('taktyczny'), 'taktyczny'); assert.equal(A.czytajZasady('x'), 'adventure');
+  assert.equal(A.zKoscia('taktyczny'), true); assert.equal(A.zKoscia('ruch'), false);
+
+  const gr = (wz) => [{ id: 'ty', nazwa: 'Ty', postac: 'x', ...(wz ? { wzorzec: wz } : {}) }, ...[1, 2, 3].map((i) => ({ id: 'b' + i, nazwa: 'B', postac: 'y', bot: true }))];
+  const s = nowaRunda(5, { zasady: 'taktyczny', gracze: gr([1, 3, 5]) });
+  assert.deepEqual(s.gracze[0].wzorzec, [1, 3, 5]);
+  assert.equal(s.faza, 'rzut');
+  for (const g of s.gracze.slice(1)) { assert.equal(g.wzorzec.length, 3); assert.ok(!g.wzorzec.includes(4)); assert.ok(A.wzorzecGrywalny(s, g.wzorzec, g.pole)); }
+  // te same boty z tego samego ziarna; tryb Adventure bez wzorców
+  assert.deepEqual(nowaRunda(5, { zasady: 'taktyczny', gracze: gr([1, 3, 5]) }).gracze.map((g) => g.wzorzec), s.gracze.map((g) => g.wzorzec));
+  assert.equal(nowaRunda(5, { gracze: gr() }).gracze[0].wzorzec, undefined);
+  // same skosy: figura nie zmieni koloru pól → nie każdą pieczęć da się osiągnąć na każdej planszy
+  const skosNiegrywalny = Array.from({ length: 60 }, (_, z) => nowaRunda(z + 1, { gracze: gr() })).some((r) => !A.wzorzecGrywalny(r, [0, 2, 4], A.STARTY[0]));
+  assert.ok(skosNiegrywalny);
+  const zly = Array.from({ length: 60 }, (_, z) => z + 1).find((z) => !A.wzorzecGrywalny(nowaRunda(z, { gracze: gr() }), [0, 2, 4], A.STARTY[0]));
+  assert.throws(() => nowaRunda(zly, { zasady: 'taktyczny', gracze: gr([0, 2, 4]) }), /nie dojdziesz/);
+  assert.throws(() => nowaRunda(5, { zasady: 'taktyczny', gracze: gr([1, 1, 3]) }), /3 różne pola/);
+
+  // ruch po wzorcu: osiągalne pola tylko krokami wzorca (z rzutem 1 — sąsiedzi wg wzorca)
+  let r = nowaRunda(5, { zasady: 'taktyczny', gracze: gr([0, 3, 4]) });   // skos ↖↘ i poziomo ←→
+  r = zrob(r, { typ: 'rzut' }); r.zostalo = 1;
+  const start = r.gracze[0].pole;
+  const delty = osiagalne(r).map((o) => [o.pole.k - start.k, o.pole.w - start.w].join(',')).sort();
+  for (const d of delty) assert.ok(['-1,1', '1,-1', '-1,0', '1,0'].includes(d), d);
+
+  // 4 boty w trybie taktycznym kończą rundy (wygraną)
+  for (let z = 1; z <= 60; z++) {
+    let t = nowaRunda(z, { zasady: 'taktyczny', gracze: [0, 1, 2, 3].map((i) => ({ id: 'b' + i, nazwa: 'B', postac: 'x', bot: true, poziom: ['latwy', 'sredni', 'trudny', 'sredni'][i] })) });
+    for (let i = 0; i < 20000 && t.faza !== 'koniec'; i++) t = zrob(t, ruchBota(t));
+    assert.ok(t.zwyciezca, `ziarno ${z}`);
+  }
+});

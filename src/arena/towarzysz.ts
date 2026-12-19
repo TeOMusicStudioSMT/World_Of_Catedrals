@@ -11,7 +11,7 @@ import { EN, t } from '../jezyk.ts';
 import {
   NAZWY_CECH, CECHY, NAZWA_CECHY, SLOWA, MAX_SLOWA,
   aktywny, dozwolone, osiagalne, wykonaj, ruchBota, opisStanu, nazwaPola, pole, obokPieca, obokPiedestalu,
-  PIEDESTAL,
+  PIEDESTAL, krokiWzorca,
   type StanAreny, type Ruch, type Cecha, type Gracz, type Pole,
 } from './zasady.ts';
 
@@ -79,13 +79,14 @@ export function widokAreny(s: StanAreny, id: string, ostatnio: readonly string[]
   const pola = osiagalne(s).map((o) => nazwaPola(o.pole));
   const linie = [
     opisStanu(s, g.id),
-    t(`Tura ${s.tura}, tryb ${s.zasady === 'ruch' ? '1 Ruch / Tura' : 'Adventure'}, faza: ${s.faza}${s.rzut ? `, wyrzucone ${s.rzut}` : ''}${s.faza === 'ruch' ? `, zostało pól: ${s.zostalo}` : ''}.`,
-      `Turn ${s.tura}, mode ${s.zasady === 'ruch' ? '1 Move / Turn' : 'Adventure'}, phase: ${s.faza}${s.rzut ? `, rolled ${s.rzut}` : ''}${s.faza === 'ruch' ? `, squares left: ${s.zostalo}` : ''}.`),
+    t(`Tura ${s.tura}, tryb ${s.zasady === 'ruch' ? '1 Ruch / Tura' : s.zasady === 'taktyczny' ? 'Taktyczny' : 'Adventure'}, faza: ${s.faza}${s.rzut ? `, wyrzucone ${s.rzut}` : ''}${s.faza === 'ruch' ? `, zostało pól: ${s.zostalo}` : ''}.`,
+      `Turn ${s.tura}, mode ${s.zasady === 'ruch' ? '1 Move / Turn' : s.zasady === 'taktyczny' ? 'Tactical' : 'Adventure'}, phase: ${s.faza}${s.rzut ? `, rolled ${s.rzut}` : ''}${s.faza === 'ruch' ? `, squares left: ${s.zostalo}` : ''}.`),
     t(`Obok Pieca: ${obokPieca(s, g) ? 'tak' : 'nie'} · obok Piedestału: ${obokPiedestalu(g) ? 'tak' : 'nie'} · słowo w tej rundzie: ${g.wytworzyl ? 'już użyte' : 'jeszcze wolne'}.`,
       `Next to the Furnace: ${obokPieca(s, g) ? 'yes' : 'no'} · next to the Pedestal: ${obokPiedestalu(g) ? 'yes' : 'no'} · word this round: ${g.wytworzyl ? 'already used' : 'still free'}.`),
     ...(g.sprawdzone ? [t(`Ostatnie sprawdzenie: pasuje ${g.sprawdzone.length}/3 (${g.sprawdzone.map((c) => NAZWA_CECHY[c]).join(', ') || '—'}).`, `Last check: ${g.sprawdzone.length}/3 match (${g.sprawdzone.map((c) => NAZWA_CECHY[c]).join(', ') || '—'}).`)] : []),
     t('CECHY (id do pieca):', 'TRAITS (ids for the furnace):'),
     ...NAZWY_CECH.map((c) => `- ${c}: ${(CECHY[c] as readonly string[]).map((w) => `${w} (${SLOWA[w]})`).join(', ')}`),
+    ...(g.wzorzec ? [t(`Twój wzorzec ruchu (z odbiciem): kroki ${krokiWzorca(g.wzorzec).map(([dk, dw]) => `${dk >= 0 ? '+' : ''}${dk}/${dw >= 0 ? '+' : ''}${dw}`).join(', ')} (kolumna/wiersz).`, `Your move pattern (mirrored): steps ${krokiWzorca(g.wzorzec).map(([dk, dw]) => `${dk >= 0 ? '+' : ''}${dk}/${dw >= 0 ? '+' : ''}${dw}`).join(', ')} (column/row).`)] : []),
     ...niezgodne(g),
     celDrogi(s, g),
     ...(pola.length ? [`${t('MOŻESZ WEJŚĆ', 'YOU CAN ENTER')}: ${pola.join(', ')}`, `${t('Z TEJ LISTY NAJBLIŻEJ CELU', 'FROM THIS LIST CLOSEST TO THE GOAL')}: ${najblizej(s, g).join(', ')}`] : []),

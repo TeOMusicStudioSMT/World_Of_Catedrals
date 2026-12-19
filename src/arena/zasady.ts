@@ -107,11 +107,22 @@ function losowacz(ziarno: number) {
 }
 
 // ── stan gry ──
-export type Zasady = 'adventure' | 'ruch';
+/** Tryby: Adventure (kość), 1 Ruch / Tura (krok na turę), Taktyczny (A5: kość + własny wzorzec ruchu „3 z 9”). */
+export type Zasady = 'adventure' | 'ruch' | 'taktyczny';
+export const czytajZasady = (v: unknown): Zasady => (v === 'ruch' || v === 'taktyczny' ? v : 'adventure');
+/** Tryby z kością (rzut → kroki → akcja). */
+export const zKoscia = (z: Zasady) => z !== 'ruch';
 export type Faza = 'rzut' | 'ruch' | 'akcja' | 'koniec';
 export type RodzajKuli = 'podpowiedz' | 'nagroda' | 'pulapka' | 'skrot' | 'nic';
+/** 🤖 A4: poziom bota. Średni = uczciwy plan (A0). Łatwy: bez słowa, co jakiś czas błądzi. Trudny: kolejność celów najkrótszą drogą. */
+export type Poziom = 'latwy' | 'sredni' | 'trudny';
+export const POZIOMY: readonly Poziom[] = ['latwy', 'sredni', 'trudny'];
+export const czytajPoziom = (v: unknown): Poziom => (POZIOMY.includes(v as Poziom) ? v as Poziom : 'sredni');
 export interface Gracz {
   id: string; nazwa: string; postac: string; bot: boolean;
+  /** tylko bot; brak = średni */ poziom?: Poziom;
+  /** 🧭 A5 tryb taktyczny: 3 pola z siatki 3×3 (0–8, wierszami od góry; 4 = środek = „zostań”) — z odbiciem, patrz `krokiGracza` */
+  wzorzec?: number[];
   pole: Pole; przedmiot: Przedmiot;
   /** ile pieczęci zdobył (0–3, po kolei) */ pieczecie: number;
   /** co wie o celu */ wie: Partial<Przedmiot>;
@@ -132,7 +143,7 @@ export interface StanAreny {
   zwyciezca: string | null; koniecPowod: string | null;
   dziennik: Zdarzenie[];
 }
-export interface OpcjeRundy { zasady?: Zasady; gracze: { id: string; nazwa: string; postac: string; bot?: boolean; przedmiot?: Przedmiot; slowo?: string }[] }
+export interface OpcjeRundy { zasady?: Zasady; gracze: { id: string; nazwa: string; postac: string; bot?: boolean; poziom?: Poziom; wzorzec?: number[]; przedmiot?: Przedmiot; slowo?: string }[] }
 
 const zajetePrzez = (s: StanAreny, p: Pole) => s.gracze.find((g) => rowne(g.pole, p)) ?? null;
 /** Pole, na które się nie wchodzi: Piedestał i Piec. */
@@ -165,14 +176,24 @@ export function nowaRunda(ziarno: number, o: OpcjeRundy): StanAreny {
     const slowo = typeof g.slowo === 'string' && g.slowo.trim() ? g.slowo.trim().slice(0, MAX_SLOWA) : null;
     const przedmiot = czyPrzedmiot(g.przedmiot) ? { ...g.przedmiot } : slowo ? przedmiotZeSlowa(slowo, surowy).przedmiot : surowy;
     return {
-      id: g.id, nazwa: g.nazwa, postac: g.postac, bot: !!g.bot, pole: STARTY[i], przedmiot,
+      id: g.id, nazwa: g.nazwa, postac: g.postac, bot: !!g.bot, ...(g.bot && g.poziom && g.poziom !== 'sredni' ? { poziom: czytajPoziom(g.poziom) } : {}), pole: STARTY[i], przedmiot,
       pieczecie: 0, wie: { rodzaj: cel.rodzaj, zywiol: cel.zywiol }, sprawdzone: null, bonus: 0, czeka: 0, wytworzyl: false, slowo,
     };
   });
-  const zasady: Zasady = o.zasady === 'ruch' ? 'ruch' : 'adventure';
+  const zasady = czytajZasady(o.zasady);
+  // 🧭 tryb taktyczny: wzorzec podany (człowiek) musi być grywalny; brak = losowy grywalny z ziarna (boty, Towarzysz)
+  if (zasady === 'taktyczny') gracze.forEach((g, i) => {
+    const podany = o.gracze[i].wzorzec;
+    if (podany !== undefined) {
+      const w = czytajWzorzec(podany);
+      if (!w) throw new Error(t('Wzorzec ruchu to 3 różne pola z 9 (0–8).', 'A move pattern is 3 different squares out of 9 (0–8).'));
+      if (!wzorzecGrywalny({ pieczecie, piec }, w, STARTY[i])) throw new Error(t('Z tym wzorcem nie dojdziesz do wszystkich pieczęci i Piedestału — wybierz inne pola.', 'With this pattern you cannot reach every seal and the Pedestal — pick other squares.'));
+      g.wzorzec = w;
+    } else g.wzorzec = losowyWzorzec({ pieczecie, piec }, ziarno, i);
+  });
   const s: StanAreny = {
     wersja: 1, ziarno: ziarno >>> 0, zasady, cel, pieczecie, piec, kule, gracze, kolej: 0, tura: 1,
-    faza: zasady === 'adventure' ? 'rzut' : 'ruch', rzut: null, zostalo: zasady === 'ruch' ? 1 : 0, los: L.stan(),
+    faza: zKoscia(zasady) ? 'rzut' : 'ruch', rzut: null, zostalo: zasady === 'ruch' ? 1 : 0, los: L.stan(),
     zwyciezca: null, koniecPowod: null,
     dziennik: [{ gracz: null, rodzaj: 'zagadka', tekst: t(`Zagadka rundy: wytwórz „${tytulCelu(cel)}”. Z czego? Powie Runa Materiału (pieczęć 1).`, `Round riddle: craft “${tytulCelu(cel)}”. Made of what? The Rune of Material (seal 1) will tell.`) }],
   };
@@ -193,14 +214,72 @@ export type Ruch =
 export const aktywny = (s: StanAreny) => s.gracze[s.kolej];
 
 /** Trasy BFS po 4 kierunkach: przez pola wolne (inni gracze przepuszczają, ale na nich się nie staje). */
-export function trasy(s: StanAreny, od: Pole, max: number): Map<number, Pole[]> {
+/** Krok o jedno pole: [Δkolumna, Δwiersz]. */
+export type Krok = readonly [number, number];
+/** Ruch podstawowy (Adventure, 1 Ruch / Tura): 4 kierunki. */
+export const KROKI: readonly Krok[] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+/**
+ * 🧭 Jak gracz się porusza — jedno miejsce dla całych zasad (trasy, osiągalne pola). Dziś zawsze KROKI.
+ * A5 (tryb taktyczny „3 z 9”): tu wejdzie wzorzec gracza — 3 pola z siatki 3×3 wokół niego; odległości bota
+ * (`odleglosci`, BFS wstecz) dostaną wtedy kroki odwrócone.
+ */
+export function krokiGracza(g: Pick<Gracz, 'wzorzec'>): readonly Krok[] { return g.wzorzec ? krokiWzorca(g.wzorzec) : KROKI; }
+
+/** Pole siatki 3×3 (0–8, wierszami od góry: 0 1 2 / 3 4 5 / 6 7 8) → krok; góra = w stronę 8. rzędu. */
+export const krokPola = (i: number): Krok => [(i % 3) - 1, 1 - Math.floor(i / 3)];
+/** Wzorzec z odbiciem (decyzja Suwerena): każde pole działa też w stronę przeciwną; środek = „zostań” (bez kroku). */
+export function krokiWzorca(w: readonly number[]): Krok[] {
+  const r: Krok[] = [];
+  for (const i of w) {
+    if (i === 4) continue;
+    const [dk, dw] = krokPola(i);
+    for (const k of [[dk, dw], [0 - dk || 0, 0 - dw || 0]] as Krok[]) if (!r.some((x) => x[0] === k[0] && x[1] === k[1])) r.push(k);
+  }
+  return r;
+}
+/** 3 różne liczby 0–8 (posortowane) albo null. */
+export function czytajWzorzec(v: unknown): number[] | null {
+  const l = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[\s,;]+/).filter(Boolean).map(Number) : null;
+  if (!l || l.length !== 3 || !l.every((x) => Number.isInteger(x) && x >= 0 && x <= 8) || new Set(l).size !== 3) return null;
+  return [...l].sort((a, b) => a - b);
+}
+/** Czy z tym wzorcem da się ze startu dojść do każdej pieczęci, pod Piec i pod Piedestał (gracze nie blokują). */
+export function wzorzecGrywalny(s: Pick<StanAreny, 'pieczecie' | 'piec'>, w: readonly number[], start: Pole): boolean {
+  const kroki = krokiWzorca(w);
+  if (!kroki.length) return false;
+  const byl = new Set([klucz(start)]);
+  for (let fala = [start]; fala.length;) {
+    const nowa: Pole[] = [];
+    for (const p of fala) for (const [dk, dw] of kroki) {
+      const q = { k: p.k + dk, w: p.w + dw };
+      if (naPlanszy(q) && !zablokowane(s, q) && !byl.has(klucz(q))) { byl.add(klucz(q)); nowa.push(q); }
+    }
+    fala = nowa;
+  }
+  const jest = (p: Pole) => byl.has(klucz(p));
+  const wolneObok = (c: Pole) => [...byl].map((k) => ({ k: Math.floor(k / BOK), w: k % BOK })).some((p) => obok(p, c));
+  return s.pieczecie.every(jest) && wolneObok(s.piec) && PIEDESTAL.some(wolneObok);
+}
+/** Losowy grywalny wzorzec „3 z 8” (bez środka) z ziarna i numeru gracza — bez ruszania losu rundy. */
+export function losowyWzorzec(s: Pick<StanAreny, 'pieczecie' | 'piec'>, ziarno: number, nr: number): number[] {
+  const pola = [0, 1, 2, 3, 5, 6, 7, 8];
+  for (let proba = 0; proba < 60; proba++) {
+    const l = [...pola];
+    for (let i = l.length - 1; i > 0; i--) { const j = hasz(ziarno, nr, proba, i) % (i + 1); [l[i], l[j]] = [l[j], l[i]]; }
+    const w = l.slice(0, 3).sort((a, b) => a - b);
+    if (wzorzecGrywalny(s, w, STARTY[nr])) return w;
+  }
+  return [1, 3, 5];   // góra, lewo, prawo (+ odbicia) = ruch podstawowy — zawsze grywalny
+}
+
+export function trasy(s: StanAreny, od: Pole, max: number, kroki: readonly Krok[] = KROKI): Map<number, Pole[]> {
   const wynik = new Map<number, Pole[]>([[klucz(od), [od]]]);
   let fala: Pole[][] = [[od]];
   for (let d = 0; d < max; d++) {
     const nowa: Pole[][] = [];
     for (const droga of fala) {
       const p = droga[droga.length - 1];
-      for (const [dk, dw] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+      for (const [dk, dw] of kroki) {
         const q = { k: p.k + dk, w: p.w + dw };
         if (!naPlanszy(q) || zablokowane(s, q) || wynik.has(klucz(q))) continue;
         const d2 = [...droga, q];
@@ -215,7 +294,7 @@ export function trasy(s: StanAreny, od: Pole, max: number): Map<number, Pole[]> 
 export function osiagalne(s: StanAreny): { pole: Pole; droga: Pole[] }[] {
   if (s.faza !== 'ruch') return [];
   const g = aktywny(s);
-  return [...trasy(s, g.pole, s.zostalo).values()].map((d) => ({ pole: d[d.length - 1], droga: d }))
+  return [...trasy(s, g.pole, s.zostalo, krokiGracza(g)).values()].map((d) => ({ pole: d[d.length - 1], droga: d }))
     .filter((x) => !rowne(x.pole, g.pole) && !zajetePrzez(s, x.pole));
 }
 export const obokPieca = (s: StanAreny, g: Gracz) => obok(g.pole, s.piec);
@@ -262,8 +341,8 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
       if (nie.length) { const c = nie[0]; g.wie[c] = s.cel[c]; mow('kula', t(`🔮 Kula szepcze: ${NAZWA_CECHY[c]} celu to ${SLOWA[s.cel[c]]}.`, `🔮 The Orb whispers: the target's ${NAZWA_CECHY[c]} is ${SLOWA[s.cel[c]]}.`)); }
       else { const zle = NAZWY_CECH.filter((c) => g.przedmiot[c] !== s.cel[c]); mow('kula', zle.length ? t(`🔮 Kula: w Twoim przedmiocie nie pasuje ${zle.map((c) => NAZWA_CECHY[c]).join(', ')}.`, `🔮 The Orb: your item's ${zle.map((c) => NAZWA_CECHY[c]).join(', ')} does not match.`) : t('🔮 Kula: Twój przedmiot jest gotowy.', '🔮 The Orb: your item is ready.')); }
     } else if (r === 'nagroda') {
-      g.bonus += s.zasady === 'adventure' ? 2 : 1;
-      mow('kula', s.zasady === 'adventure' ? t('🔮 Kula: +2 do następnego rzutu.', '🔮 The Orb: +2 to your next roll.') : t('🔮 Kula: dodatkowy krok w następnej turze.', '🔮 The Orb: an extra step next turn.'));
+      g.bonus += zKoscia(s.zasady) ? 2 : 1;
+      mow('kula', zKoscia(s.zasady) ? t('🔮 Kula: +2 do następnego rzutu.', '🔮 The Orb: +2 to your next roll.') : t('🔮 Kula: dodatkowy krok w następnej turze.', '🔮 The Orb: an extra step next turn.'));
     } else if (r === 'pulapka') {
       g.czeka += 1;
       mow('kula', t('🔮 Kula: pułapka — tracisz następną turę.', '🔮 The Orb: a trap — you lose your next turn.'));
@@ -309,7 +388,7 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
       break;
     }
     const n = aktywny(s);
-    if (s.zasady === 'adventure') { s.faza = 'rzut'; s.zostalo = 0; }
+    if (zKoscia(s.zasady)) { s.faza = 'rzut'; s.zostalo = 0; }
     else { s.faza = 'ruch'; s.zostalo = 1 + n.bonus; n.bonus = 0; }
   }
 
@@ -396,8 +475,10 @@ export function ruchBota(s: StanAreny): Ruch {
   const g = aktywny(s);
   const zle = NAZWY_CECH.filter((c) => g.wie[c] !== undefined && g.przedmiot[c] !== g.wie[c]);
   const znaWszystko = NAZWY_CECH.every((c) => g.wie[c] !== undefined);
-  // ✨ raz na rundę: słowo z tego, co bot wie (materiał zgaduje z obecnego przedmiotu) — tylko gdy coś zmieni
-  if (moznaWytworzyc(s) && zle.length) return { typ: 'wytworz', slowo: NAZWY_CECH.map((c) => g.wie[c] ?? g.przedmiot[c]).join(' ') };
+  const poziom = g.poziom ?? 'sredni';
+  // ✨ raz na rundę: słowo z tego, co bot wie (materiał zgaduje z obecnego przedmiotu) — tylko gdy coś zmieni; łatwy nie zna słów
+  // trudny czeka ze słowem, aż zna cały cel (Runa Materiału) — wtedy jedno słowo naprawia wszystko, bez drogi do Pieca
+  if (poziom !== 'latwy' && moznaWytworzyc(s) && zle.length && (poziom !== 'trudny' || znaWszystko)) return { typ: 'wytworz', slowo: NAZWY_CECH.map((c) => g.wie[c] ?? g.przedmiot[c]).join(' ') };
   if (s.faza === 'rzut') return { typ: 'rzut' };
   if (s.faza === 'akcja') {
     if (zle.length && obokPieca(s, g)) return { typ: 'piec', cecha: zle[0], wartosc: g.wie[zle[0]]! };
@@ -405,16 +486,33 @@ export function ruchBota(s: StanAreny): Ruch {
     return { typ: 'koniec' };
   }
   // faza ruch — dokąd: znana, a niezgodna cecha → do Pieca; inaczej następna pieczęć; po trzech → obok Piedestału
-  const cele: Pole[] = zle.length ? sasiedzi(s, s.piec) : g.pieczecie < 3 ? [s.pieczecie[g.pieczecie]] : PIEDESTAL.flatMap((p) => sasiedzi(s, p));
-  const odleglosc = odleglosci(s, cele);
+  const doPieca = sasiedzi(s, s.piec), dalej = g.pieczecie < 3 ? [s.pieczecie[g.pieczecie]] : PIEDESTAL.flatMap((p) => sasiedzi(s, p));
+  // trudny: Piec po drodze — przed pieczęciami tylko, gdy jest bliżej niż następna pieczęć (i tak trzeba tam być przed Piedestałem)
+  // trudny z wolnym słowem nie idzie do Pieca — naprawi wszystko słowem na początku tury
+  const cele: Pole[] = !zle.length || (poziom === 'trudny' && !g.wytworzyl) ? dalej
+    : poziom === 'trudny' && g.pieczecie < 3 && (odleglosci(s, doPieca, krokiGracza(g)).get(klucz(g.pole)) ?? 99) > (odleglosci(s, dalej, krokiGracza(g)).get(klucz(g.pole)) ?? 99) ? dalej
+    : doPieca;
+  // kroki z odbiciem są symetryczne, więc BFS wstecz od celu = droga gracza do celu
+  const odleglosc = odleglosci(s, cele, krokiGracza(g));
   const teraz = odleglosc.get(klucz(g.pole)) ?? 99;
   if (teraz === 0) return { typ: 'stoj' };
   const najlepsze = osiagalne(s).map((x) => ({ x, d: odleglosc.get(klucz(x.pole)) ?? 99 })).sort((a, b) => a.d - b.d || klucz(a.x.pole) - klucz(b.x.pole));
   if (!najlepsze.length) return { typ: 'stoj' };
+  // łatwy: co ~czwarty ruch błądzi — pole wybrane z ziarna i chwili (deterministycznie, bez ruszania losu rundy)
+  if (poziom === 'latwy' && hasz(s.ziarno, s.tura, s.kolej, klucz(g.pole)) % 4 === 0) {
+    const w = najlepsze[hasz(s.ziarno, s.tura, 7, s.kolej) % najlepsze.length];
+    return { typ: 'idz', pole: nazwaPola(w.x.pole) };
+  }
   if (najlepsze[0].d < teraz) return { typ: 'idz', pole: nazwaPola(najlepsze[0].x.pole) };
   // zator (ktoś stoi na jedynej drodze): krok w bok, wybór zależny od tury — dwa boty nie czekają na siebie w nieskończoność
   const bok = najlepsze.filter((o) => o.d === najlepsze[0].d);
   return { typ: 'idz', pole: nazwaPola(bok[(s.tura + s.kolej) % bok.length].x.pole) };
+}
+/** Liczba z kilku liczb (mieszanie jak w mulberry32) — wybory bota bez zmiany losu rundy. */
+function hasz(...l: number[]): number {
+  let h = 0x9e3779b9;
+  for (const x of l) { h = Math.imul(h ^ (x >>> 0), 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; }
+  return h >>> 0;
 }
 function sasiedzi(s: StanAreny, p: Pole): Pole[] {
   const r: Pole[] = [];
@@ -425,13 +523,13 @@ function sasiedzi(s: StanAreny, p: Pole): Pole[] {
   return r;
 }
 /** Odległość (kroki w 4 kierunkach) od każdego pola do najbliższego z `cele` — BFS wstecz, gracze nie blokują. */
-function odleglosci(s: StanAreny, cele: Pole[]): Map<number, number> {
+function odleglosci(s: StanAreny, cele: Pole[], kroki: readonly Krok[] = KROKI): Map<number, number> {
   const d = new Map<number, number>();
   let fala = cele.filter((p) => !zablokowane(s, p));
   for (const p of fala) d.set(klucz(p), 0);
   for (let n = 1; fala.length; n++) {
     const nowa: Pole[] = [];
-    for (const p of fala) for (const [dk, dw] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+    for (const p of fala) for (const [dk, dw] of kroki) {
       const q = { k: p.k + dk, w: p.w + dw };
       if (!naPlanszy(q) || zablokowane(s, q) || d.has(klucz(q))) continue;
       d.set(klucz(q), n); nowa.push(q);
