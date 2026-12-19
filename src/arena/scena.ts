@@ -6,7 +6,8 @@
  * ✨ A2: „Wytwórz przedmiot” = słowo gracza → cechy (zasady, deterministycznie) + bryła Sculty na Ołtarzu przy planszy
  * (słowo rodzaju; nieznane — model gracza z Panelu, inaczej zalążek). Słowo z Ołtarza Mini-Katedry przychodzi z biegu
  * (sessionStorage, przedmiotBiegu.ts). Wygrana przenosi bryłę na Piedestał.
- * Sojusze i Multiplayer to B2/B3 — zakładki widać, są wyłączone.
+ * 🌐 B3: `&siec=1` (gospodarz otwiera salę) / `&sala=a-…[&most=https://…]` (gość) — multiplayer ludzi przez most gospodarza
+ *    (sędzia kolejki, `siec.ts`); rundę liczy każdy u siebie z ziarna, boty gra ekran gospodarza.
  *
  * 🤖 A3: `&towarzysz=1` — pionkiem „ty” gra Towarzysz AI (model z Panelu, arena/towarzysz.ts); człowiek patrzy.
  * 🤝 B2: `&sojusze=1` — sojusze (≥ 3 graczy): propozycja po ruchu, odpowiedź na początku tury adresata, wspólna wiedza
@@ -19,6 +20,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { t } from '../jezyk.ts';
+import { poczekalnia, type Siec } from './siec.ts';
 import { adresBryly } from '../silnik/adresy.ts';
 import { doWysokosci } from '../silnik/pokoj.ts';
 import { materialPowierzchni } from '../silnik/tekstury.ts';
@@ -186,6 +188,23 @@ function kartaZasad(zasady: Zasady, solo: boolean, poziom: Poziom): string {
 }
 
 export async function startAreny(kontener: HTMLElement, parametry: URLSearchParams): Promise<void> {
+  // 🌐 B3: sala sieciowa — najpierw poczekalnia (most gospodarza), potem runda z ziarna i opcji sali
+  let SIEC: Siec | null = null;
+  if (parametry.has('siec') || parametry.has('sala')) {
+    try { SIEC = await poczekalnia(kontener, parametry, parametry.get('postac') ?? 'miniziarna'); }
+    catch (e) {
+      kontener.insertAdjacentHTML('beforeend', `<div style="position:fixed;inset:0;display:grid;place-items:center;background:#0d0a06;color:#f3e6c4;font:16px system-ui;z-index:20"><div>⚠ ${t('Sala areny', 'Arena room')}: ${(e as Error).message.replace(/[<>&]/g, '')}</div></div>`);
+      return;
+    }
+    parametry = new URLSearchParams(parametry);
+    for (const k of ['towarzysz', 'gracze', 'wzorzec']) parametry.delete(k);
+    parametry.set('ziarno', String(SIEC.ziarno)); parametry.set('zasady', SIEC.opcje.zasady); parametry.set('bot', SIEC.opcje.poziom);
+    parametry.set('sojusze', SIEC.opcje.sojusze ? '1' : '0');
+  }
+  /** Id mojego pionka w stanie rundy: „ty” lokalnie, w sali — g1…g4. */
+  const JA = SIEC?.ja ?? 'ty';
+  /** 🌐 B3: ruch z sali nie pasował do mojej planszy — dalej nie gram (widać komunikat). */
+  let rozjazd = false;
   const AI = parametry.has('towarzysz');
   const ziarno = Number(parametry.get('ziarno')) >>> 0 || (Date.now() % 1_000_000);
   const zasady: Zasady = czytajZasady(parametry.get('zasady'));
@@ -194,11 +213,11 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   const RAZEM = !AI && parametry.get('gracze') === 'ai';
   const solo = parametry.get('gracze') === 'solo';
   /** Który pionek gra Towarzysz AI: „ty” (A3, człowiek patrzy), „ai” (B1) albo żaden. */
-  const ID_AI: string | null = AI ? 'ty' : RAZEM ? 'ai' : null;
+  const ID_AI: string | null = AI ? JA : RAZEM ? 'ai' : null;
   // 🤖 A5a: ilu rywali-botów (`&boty=1..3`, do 4 graczy na planszy); w B1 0–2 (domyślnie 0)
-  const ileBotow = solo ? 0 : RAZEM ? Math.min(MAX_GRACZY - 2, Math.max(0, Number(parametry.get('boty')) || 0)) : Math.min(MAX_GRACZY - 1, Math.max(1, Number(parametry.get('boty')) || 1));
+  const ileBotow = SIEC ? SIEC.opcje.boty : solo ? 0 : RAZEM ? Math.min(MAX_GRACZY - 2, Math.max(0, Number(parametry.get('boty')) || 0)) : Math.min(MAX_GRACZY - 1, Math.max(1, Number(parametry.get('boty')) || 1));
   // 🧭 A5a: wzorzec ruchu człowieka w trybie taktycznym (`&wzorzec=1,3,5`); Towarzysz AI dostaje losowy z ziarna
-  const wzorzecZAdresu = zasady === 'taktyczny' && !AI ? czytajWzorzec(parametry.get('wzorzec')) : null;
+  const wzorzecZAdresu = zasady === 'taktyczny' && !AI && !SIEC ? czytajWzorzec(parametry.get('wzorzec')) : null;
   // 🤖 A4: poziom bota (`&bot=latwy|sredni|trudny`, domyślnie średni)
   const poziom: Poziom = czytajPoziom(parametry.get('bot'));
   const postac = (parametry.get('postac') ?? 'miniziarna') as Postac;
@@ -216,7 +235,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   const runda = (wzorzec: number[] | null) => nowaRunda(ziarno, {
     zasady, sojusze: SOJUSZE,
     gracze: [
-      { id: 'ty', nazwa: AI ? t('Towarzysz AI', 'AI Companion') : RAZEM ? t('Człowiek', 'Human') : t('Teogochi', 'Teogochi')   /* B1: model widzi rywala „Człowiek”, nie „Ty” */, postac: mojaPostac, ...(slowoBiegu ? { slowo: slowoBiegu } : {}), ...(wzorzec ? { wzorzec } : {}) },
+      ...(SIEC ? SIEC.gracze.map((g) => ({ id: g.id, nazwa: g.nazwa, postac: (g.postac in POSTACI ? g.postac : 'miniziarna') as Postac })) : [{ id: JA, nazwa: AI ? t('Towarzysz AI', 'AI Companion') : RAZEM ? t('Człowiek', 'Human') : t('Teogochi', 'Teogochi')   /* B1: model widzi rywala „Człowiek”, nie „Ty” */, postac: mojaPostac, ...(slowoBiegu ? { slowo: slowoBiegu } : {}), ...(wzorzec ? { wzorzec } : {}) }]),
       ...(RAZEM ? [{ id: 'ai', nazwa: t('Towarzysz AI', 'AI Companion'), postac: cialoAI }] : []),
       ...Array.from({ length: ileBotow }, (_, i) => ({ id: i ? `bot${i + 1}` : 'bot', nazwa: ileBotow > 1 ? t(`Rywal Bot ${i + 1}`, `Rival Bot ${i + 1}`) : t('Rywal Bot', 'Rival Bot'), postac: POSTACI_BOTOW[i], bot: true, poziom })),
     ],
@@ -226,9 +245,9 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   let stan: StanAreny;
   try { stan = runda(wzorzecZAdresu); } catch (e) { bladWzorca = (e as Error).message; stan = runda(null); }
   /** Człowiek w trybie taktycznym gra dopiero po wyborze wzorca (karta 3×3). */
-  const czekaNaWzorzec = zasady === 'taktyczny' && !AI && (!wzorzecZAdresu || !!bladWzorca);
+  const czekaNaWzorzec = zasady === 'taktyczny' && !AI && !SIEC && (!wzorzecZAdresu || !!bladWzorca);
   const gra = (window as unknown as { __gra: Record<string, unknown> }).__gra;
-  const zglos = () => { gra.arena = { ai: AI, razem: RAZEM, sojusze: SOJUSZE, zwyciezcy: stan.zwyciezcy ?? null, bieg: zBiegu, ruchyModelu, zapasy, ksiega, ziarno, zasady, faza: stan.faza, tura: stan.tura, kolej: aktywny(stan).id, zwyciezca: stan.zwyciezca, gracze: stan.gracze.map((g) => ({ id: g.id, pole: nazwaPola(g.pole), pieczecie: g.pieczecie, ...(stan.sojusze ? { sojusznik: g.sojusznik ?? null, oferta: g.oferta ?? null } : {}), ...(stan.zasady === 'taktyczny' ? { chwala: g.chwala ?? 0, pomocnik: g.pomocnik ? nazwaPola(g.pomocnik) : null } : {}) })), ...(stan.zasady === 'taktyczny' ? { obiekty: (stan.obiekty ?? []).map((o) => `${o.typ}:${o.wlasciciel}:${nazwaPola(o.pole)}`), budowle: (stan.budowle ?? []).map((b) => `${b.rodzaj}:${nazwaPola(b.pole)}`), mozliwe: aktywny(stan).id === 'ty' ? osiagalne(stan).map((o) => nazwaPola(o.pole)) : [], tarcza: !!stan.gracze[0].tarcza } : {}) }; };
+  const zglos = () => { gra.arena = { ...(SIEC ? { sala: SIEC.sala, ja: JA, nr: SIEC.nr, rozjazd } : {}), ai: AI, razem: RAZEM, sojusze: SOJUSZE, zwyciezcy: stan.zwyciezcy ?? null, bieg: zBiegu, ruchyModelu, zapasy, ksiega, ziarno, zasady, faza: stan.faza, tura: stan.tura, kolej: aktywny(stan).id, zwyciezca: stan.zwyciezca, gracze: stan.gracze.map((g) => ({ id: g.id, pole: nazwaPola(g.pole), pieczecie: g.pieczecie, ...(stan.sojusze ? { sojusznik: g.sojusznik ?? null, oferta: g.oferta ?? null } : {}), ...(stan.zasady === 'taktyczny' ? { chwala: g.chwala ?? 0, pomocnik: g.pomocnik ? nazwaPola(g.pomocnik) : null } : {}) })), ...(stan.zasady === 'taktyczny' ? { obiekty: (stan.obiekty ?? []).map((o) => `${o.typ}:${o.wlasciciel}:${nazwaPola(o.pole)}`), budowle: (stan.budowle ?? []).map((b) => `${b.rodzaj}:${nazwaPola(b.pole)}`), mozliwe: aktywny(stan).id === JA ? osiagalne(stan).map((o) => nazwaPola(o.pole)) : [], tarcza: !!stan.gracze[0].tarcza } : {}) }; };
 
   // ── scena ──
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -331,7 +350,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   const modelGracza = (system: string, prompt: string) => { const u = czytajUstawienia(); return zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, system, prompt, AbortSignal.timeout(180_000)); };
   let rzezbi = false;
   async function wyrzezb() {
-    const ja = stan.gracze.find((g) => g.id === 'ty')!;
+    const ja = stan.gracze.find((g) => g.id === JA)!;
     if (rzezbi) return;
     rzezbi = true;
     const w = await oltarz.stworz(SLOWO_SCULTY[ja.przedmiot.rodzaj], MIEJSCE_OLTARZA, 1.0, { model: modelGracza, zalazekBezModelu: true, postep: (x) => { mow(x); rysujHud(); } });
@@ -375,7 +394,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
       ${solo || RAZEM ? '' : `<button data-a="${adres({ boty: String(ileBotow % (MAX_GRACZY - 1) + 1) })}" title="${t('Ilu rywali (do 4 graczy na planszy)', 'How many rivals (up to 4 players on the board)')}">🤖×${ileBotow}</button>`}
       ${solo || (RAZEM && !ileBotow) ? '' : `<button data-a="${adres({ bot: POZIOMY[(POZIOMY.indexOf(poziom) + 1) % POZIOMY.length] })}" title="${t('Poziom bota — klik zmienia (nowa runda na tej samej planszy)', 'Bot level — click to change (new round on the same board)')}">🤖 ${NAZWA_POZIOMU[poziom]}</button>`}
       <button data-a="${adres(SOJUSZE ? { sojusze: '0' } : { sojusze: '1', ...(1 + ileBotow + (RAZEM ? 1 : 0) < 3 ? (RAZEM ? { boty: '1' } : { gracze: 'bot', boty: '2' }) : {}) })}" class="${SOJUSZE ? 'wl' : ''}" title="${t('B2: sojusze w trakcie rundy (co najmniej 3 graczy — w razie potrzeby dochodzą boty)', 'B2: alliances during the round (at least 3 players — bots join if needed)')}">🤝 ${t('SOJUSZE', 'ALLIANCES')}</button>
-      <button disabled title="${t('Krok B3', 'Step B3')}">MULTIPLAYER</button>
+      <button data-a="${adres({ siec: '1' })}" class="${SIEC ? 'wl' : ''}" title="${t('B3: otwórz salę dla ludzi (ta sama sieć albo inne Katedry przez tunel) — z tymi zasadami, botami i sojuszami', 'B3: open a room for humans (same network or other Cathedrals via tunnel) — with these rules, bots and alliances')}">🌐 ${SIEC ? `${t('SALA', 'ROOM')} ${SIEC.sala}` : 'MULTIPLAYER'}</button>
       <span class="sep"></span>
       <button data-a="${adres({ ziarno: String((ziarno * 48271 + 11) % 2147483647) })}" title="${t('Nowe ziarno = nowa plansza i zagadka', 'New seed = new board and riddle')}">↻ ${t('NOWA RUNDA', 'NEW ROUND')}</button>
       <button id="arena-pokaz-zasady" title="${t('Zasady tego trybu', 'Rules of this mode')}">❔</button>
@@ -436,7 +455,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   /** 🤝 B2: komu zaproponować sojusz (jeden kandydat — od razu). */
   function pokazSojusz() {
     const k = kandydaciSojuszu(stan);
-    if (!k.length || aktywny(stan).id !== 'ty' || AI) return;
+    if (!k.length || aktywny(stan).id !== JA || AI) return;
     if (k.length === 1) return void zagraj({ typ: 'sojusz', z: k[0].id });
     const of = el('arena-oferta');
     of.dataset.wybor = '1';
@@ -450,7 +469,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   function pokazGierke() {
     if (czekaNaGierke) return;
     const obok = budowleObok(stan);
-    if (!obok.length || aktywny(stan).id !== 'ty' || AI) return;
+    if (!obok.length || aktywny(stan).id !== JA || AI) return;
     const k = el('arena-gierka');
     czekaNaGierke = true; rysujHud();
     const zamknij = () => { k.style.display = 'none'; k.innerHTML = ''; czekaNaGierke = false; };
@@ -517,7 +536,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   let trybTaktyki: Taktyka | null = null;
   /** Pola (nazwy), na które człowiek może teraz postawić `co` — z `dozwolone` (jedno źródło prawdy: zasady). */
   function miejscaTaktykiGracza(co: Taktyka): string[] {
-    if (aktywny(stan).id !== 'ty' || AI || czekaNaWzorzec || stan.faza !== 'akcja') return [];
+    if (aktywny(stan).id !== JA || AI || czekaNaWzorzec || stan.faza !== 'akcja') return [];
     return dozwolone(stan).flatMap((r) => (co === 'pomocnik' ? r.typ === 'pomocnik' : r.typ === 'postaw' && r.co === co) ? [(r as { pole: string }).pole] : []);
   }
   const KOLORY_GRACZY = ['#7fe3ff', '#ff8a7a', '#b7f07a', '#ffd27a'];
@@ -547,7 +566,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   function rysujObiekty() {
     const widoczne = new Map<string, { pole: Pole; zrob: () => THREE.Object3D }>();
     for (const o of stan.obiekty ?? []) {
-      if (o.typ === 'pulapka' && !swoi(stan, o.wlasciciel, 'ty')) continue;   // 🤝 pułapki sojusznika widać
+      if (o.typ === 'pulapka' && !swoi(stan, o.wlasciciel, JA)) continue;   // 🤝 pułapki sojusznika widać
       const kol = kolorGracza(o.wlasciciel);
       widoczne.set(`o${o.id}`, { pole: o.pole, zrob: () => (o.typ === 'pulapka' ? pulapka3d(kol) : wiezyczka3d(kol)) });
     }
@@ -560,9 +579,9 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     }
   }
   function rysujHud() {
-    const ja = stan.gracze.find((g) => g.id === 'ty')!;
+    const ja = stan.gracze.find((g) => g.id === JA)!;
     const akt = aktywny(stan);
-    const mojaKolej = akt.id === 'ty' && stan.faza !== 'koniec' && !AI && !czekaNaWzorzec;
+    const mojaKolej = akt.id === JA && stan.faza !== 'koniec' && !AI && !czekaNaWzorzec;
     const ozn = (c: Cecha) => {
       const znam = ja.wie[c];
       if (!znam) return 'nie';
@@ -584,10 +603,10 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     el('arena-zagadka').querySelector('button[data-slowo]')?.addEventListener('click', pokazSlowo);
     przyciskSlowa().disabled = !(mojaKolej && moznaWytworzyc(stan));
     el('arena-stado').innerHTML = `<h3>${t('Stado Teogochi / Sojusze', 'Teogochi herd / Alliances')}</h3>` + stan.gracze.map((g) => `
-      <div class="g ${g === akt ? 'akt' : ''}">${g.bot ? '🤖' : g.id === ID_AI ? '🧠' : '🐾'} <b>${g.nazwa}</b> · ${nazwaPola(g.pole)}${g.sojusznik ? ` <span class="soj" title="${t('sojusz', 'alliance')}">🤝 ${stan.gracze.find((x) => x.id === g.sojusznik)?.nazwa ?? ''}</span>` : ''}${g.oferta ? ` <span class="soj">✉️ ${t('oferta od', 'offer from')} ${stan.gracze.find((x) => x.id === g.oferta)?.nazwa ?? ''}</span>` : ''}
+      <div class="g ${g === akt ? 'akt' : ''}">${g.bot ? '🤖' : g.id === ID_AI ? '🧠' : SIEC && g.id !== JA ? '👤' : '🐾'} <b>${g.nazwa}</b> · ${nazwaPola(g.pole)}${g.sojusznik ? ` <span class="soj" title="${t('sojusz', 'alliance')}">🤝 ${stan.gracze.find((x) => x.id === g.sojusznik)?.nazwa ?? ''}</span>` : ''}${g.oferta ? ` <span class="soj">✉️ ${t('oferta od', 'offer from')} ${stan.gracze.find((x) => x.id === g.oferta)?.nazwa ?? ''}</span>` : ''}
       ${stan.zasady === 'taktyczny' ? `<span class="chwala" title="${t('Chwała', 'Glory')}">🏅 ${g.chwala ?? 0}</span>` : ''}
-      <small>${t('pieczęcie', 'seals')} ${g.pieczecie}/3${stan.zasady === 'taktyczny' ? ` · 🪤${g.zapas?.pulapka ?? 0} 🗼${g.zapas?.wiezyczka ?? 0}${g.tarcza ? ' 🛡️' : ''}` : ''}${g.bonus ? ` · +${g.bonus}` : ''}${g.czeka ? ` · ${t('w pułapce', 'trapped')}` : ''}${g.bot || (RAZEM && g.id === ID_AI) ? '' : ` · ${opisPrzedmiotu(g.przedmiot)}`}</small>${g.wzorzec && !(czekaNaWzorzec && g.id === 'ty') ? siatkaWzorca(g.wzorzec) : ''}</div>`).join('')
-      + (RAZEM || AI ? '' : `<div class="g" style="opacity:.5">🧭 ${t('AI + Człowiek', 'AI + Human')} <small>${t('przycisk u góry', 'button at the top')}</small></div>`);
+      <small>${t('pieczęcie', 'seals')} ${g.pieczecie}/3${stan.zasady === 'taktyczny' ? ` · 🪤${g.zapas?.pulapka ?? 0} 🗼${g.zapas?.wiezyczka ?? 0}${g.tarcza ? ' 🛡️' : ''}` : ''}${g.bonus ? ` · +${g.bonus}` : ''}${g.czeka ? ` · ${t('w pułapce', 'trapped')}` : ''}${(SIEC ? !swoi(stan, g.id, JA) : g.bot || (RAZEM && g.id === ID_AI)) ? '' : ` · ${opisPrzedmiotu(g.przedmiot)}`}</small>${g.wzorzec && !(czekaNaWzorzec && g.id === JA) ? siatkaWzorca(g.wzorzec) : ''}</div>`).join('')
+      + (RAZEM || AI || SIEC ? '' : `<div class="g" style="opacity:.5">🧭 ${t('AI + Człowiek', 'AI + Human')} <small>${t('przycisk u góry', 'button at the top')}</small></div>`);
     el('arena-dziennik').innerHTML = `<h3>${t('Kronika rundy', 'Round chronicle')}</h3>` + dziennik.slice(-14).map((d) => `<p>${d}</p>`).join('');
     el('arena-dziennik').scrollTop = 1e6;
     const moge = new Set(mojaKolej ? dozwolone(stan).map((r) => r.typ) : []);
@@ -644,7 +663,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
       el('arena-koniec').style.display = 'block';
       const r = rekordSolo();
       const rank = stan.zasady === 'taktyczny' ? `<p class="rekord">${rankingChwaly(stan).map((r, i) => `${i + 1}. ${r.nazwa} — 🏅 ${r.chwala}`).join('<br>')}</p>` : '';
-      el('arena-koniec').innerHTML = `<h3>${stan.zwyciezca === 'ty' ? t('Wygrana', 'Victory') : stan.zwyciezcy?.includes('ty') ? t('🤝 Wspólna wygrana', '🤝 Shared victory') : RAZEM && stan.zwyciezca === 'ai' ? t('Wygrywa Towarzysz AI', 'The AI Companion wins') : stan.zwyciezca ? t('Porażka', 'Defeat') : t('Remis', 'Draw')}</h3><p>${stan.koniecPowod}</p>${rank}
+      el('arena-koniec').innerHTML = `<h3>${stan.zwyciezca === JA ? t('Wygrana', 'Victory') : stan.zwyciezcy?.includes(JA) ? t('🤝 Wspólna wygrana', '🤝 Shared victory') : RAZEM && stan.zwyciezca === 'ai' ? t('Wygrywa Towarzysz AI', 'The AI Companion wins') : stan.zwyciezca ? t('Porażka', 'Defeat') : t('Remis', 'Draw')}</h3><p>${stan.koniecPowod}</p>${rank}
         ${r ? `<p class="rekord">${r.nowy ? t(`🏅 Nowy rekord tej planszy: ${r.tury} tur!`, `🏅 New record for this board: ${r.tury} turns!`) : t(`Rekord tej planszy: ${r.tury} tur (teraz ${stan.tura}).`, `Record for this board: ${r.tury} turns (now ${stan.tura}).`)}</p>` : ''}
         <button onclick="location.search='${adres({ ziarno: String((ziarno * 48271 + 11) % 2147483647) }).slice(1)}'">↻ ${t('Nowa runda', 'New round')}</button>`;
     }
@@ -655,15 +674,15 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   let rekord: { tury: number; nowy: boolean } | null | undefined;
   function rekordSolo(): { tury: number; nowy: boolean } | null {
     if (rekord !== undefined) return rekord;
-    if (!solo || AI || stan.zwyciezca !== 'ty') return (rekord = null);
+    if (!solo || AI || stan.zwyciezca !== JA) return (rekord = null);
     rekord = zapiszRekord(`${zasady}:${ziarno}`, stan.tura);
     return rekord;
   }
   const przyciskSlowa = () => hud.querySelector<HTMLButtonElement>('button[data-r="slowo"]')!;
   // ✨ Mini-Katedra: Słowo — karta z podglądem cech na żywo
   function pokazSlowo() {
-    const ja = stan.gracze.find((g) => g.id === 'ty')!;
-    if (aktywny(stan).id !== 'ty' || !moznaWytworzyc(stan) || AI) return;
+    const ja = stan.gracze.find((g) => g.id === JA)!;
+    if (aktywny(stan).id !== JA || !moznaWytworzyc(stan) || AI) return;
     const k = el('arena-slowo');
     k.style.display = 'block';
     k.innerHTML = `<h3>✨ ${t('Mini-Katedra: Słowo — wytwórz przedmiot', 'Mini-Cathedral: Word — craft the item')}</h3>
@@ -685,7 +704,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
       k.style.display = 'none';
       const przed = stan;
       await zagraj({ typ: 'wytworz', slowo: pole.value });
-      if (stan !== przed && stan.gracze.find((g) => g.id === 'ty')!.wytworzyl) void wyrzezb();
+      if (stan !== przed && stan.gracze.find((g) => g.id === JA)!.wytworzyl) void wyrzezb();
     });
     odswiez(); pole.focus(); pole.select();
   }
@@ -717,17 +736,30 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
         const u = Math.min(1, (performance.now() - t0) / 230);
         p.grupa.position.lerpVectors(z, dok, u);
         if (u >= 1) break;
-        await new Promise(requestAnimationFrame);
+        await klatka();
       }
     }
   }
-  async function zagraj(r: Ruch) {
+  /** Następna klatka albo najwyżej 100 ms — w ukrytym / zasłoniętym oknie rAF stoi (nawet gdy `document.hidden` mówi
+   *  „widoczne”), a sala B3 nie może czekać z ruchami innych na powrót gracza do okna. */
+  const klatka = () => new Promise<void>((r) => { const z = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(z); r(); }); });
+  async function zagraj(r: Ruch, zdalny = false) {
     if (zajety || stan.faza === 'koniec') return;
     const przed = stan;
     const droga = r.typ === 'idz' ? osiagalne(stan).find((o) => nazwaPola(o.pole) === r.pole)?.droga : null;
     const w = wykonaj(stan, r);
-    if (!w.ok) { mow(`⚠ ${w.blad}`); rysujHud(); return; }
+    if (!w.ok) {
+      if (zdalny) { rozjazd = true; mow(t(`⚠ Rozjazd z salą: ruch nr ${SIEC?.nr} (${opiszRuchAreny(r)}) nie pasuje do tej planszy — ${w.blad}`, `⚠ Out of sync with the room: move #${SIEC?.nr} (${opiszRuchAreny(r)}) does not fit this board — ${w.blad}`)); }
+      else mow(`⚠ ${w.blad}`);
+      rysujHud(); return;
+    }
     zajety = true;
+    // 🌐 B3: mój ruch (albo bota / nieobecnego — gospodarz) najpierw do sędziego; zagram go dopiero, gdy przyjmie
+    if (SIEC && !zdalny) {
+      const bl = await SIEC.wyslij(r, aktywny(w.stan).id, w.stan.faza === 'koniec');
+      if (bl) { zajety = false; mow(`⚠ ${bl}`); rysujHud(); return; }
+    }
+    if (SIEC) SIEC.nr++;
     const kto = aktywny(przed).id;
     // 🪤 pułapka na drodze: animacja kończy się tam, gdzie pionek stanął
     const stoi = w.stan.gracze.find((g) => g.id === kto)!.pole;
@@ -735,9 +767,9 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     if (droga) await przesun(kto, doPulapki > 0 ? droga.slice(0, doPulapki + 1) : droga);
     stan = w.stan;
     for (const z of w.zdarzenia) mow(z.tekst);
-    ostatnio.push(`${kto === (ID_AI ?? 'ty') ? '' : `${aktywny(przed).nazwa}: `}${opiszRuchAreny(r)} → ${w.zdarzenia.map((z) => z.tekst).join(' ').replace(/<[^>]+>/g, '').slice(0, 160) || 'ok'}`);
+    ostatnio.push(`${kto === (ID_AI ?? JA) ? '' : `${aktywny(przed).nazwa}: `}${opiszRuchAreny(r)} → ${w.zdarzenia.map((z) => z.tekst).join(' ').replace(/<[^>]+>/g, '').slice(0, 160) || 'ok'}`);
     if (ostatnio.length > 12) ostatnio.shift();
-    if (AI && kto === 'ty' && r.typ === 'wytworz') void wyrzezb();
+    if (AI && kto === JA && r.typ === 'wytworz') void wyrzezb();
     // 🎭 ruchy postaci z wydarzeń: oberwanie > radość > skok (ostatnie słowo ma ważniejsze)
     const WAGA: Partial<Record<Akcja, number>> = { skacze: 1, cieszy: 2, oberwal: 3 };
     const ruchy = new Map<string, Akcja>();
@@ -754,7 +786,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     for (const g of stan.gracze) pionki.get(g.id)!.grupa.position.copy(XZ(g.pole)).setY(0.06);
     rysujHud();
     zajety = false;
-    if (stan.zwyciezca === 'ty') naPiedestal();
+    if (stan.zwyciezca === JA) naPiedestal();
     if (stan.faza === 'koniec') void koniecWBiegu();
     tura();
   }
@@ -767,16 +799,38 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
       const u = Math.min(1, (performance.now() - t0) / 1600), e = u * u * (3 - 2 * u);
       b.position.lerpVectors(z, dok, e); b.position.y += Math.sin(u * Math.PI) * 1.6;
       if (u >= 1) break;
-      await new Promise(requestAnimationFrame);
+      await klatka();
     }
   }
   async function tura() {
-    if (stan.faza === 'koniec') return;
+    if (stan.faza === 'koniec' || rozjazd) return;
     const a = aktywny(stan);
     if (a.id === ID_AI) return void turaTowarzysza();
-    if (!a.bot) return;
+    // 🌐 B3: boty i gracza, który wyszedł z sali, gra ekran gospodarza; reszta ekranów czeka na ruch od sędziego
+    const zaNieobecnego = !!SIEC?.gospodarz && !!SIEC.gracze.find((g) => g.id === a.id)?.wyszedl;
+    if (!a.bot && !zaNieobecnego) return;
+    if (SIEC && !SIEC.gospodarz) return;
+    const przed = stan;
     await czekaj(stan.faza === 'rzut' ? 700 : 450);
+    if (stan !== przed || zajety) return;   // ktoś zagrał w międzyczasie — nowa tura sama się zgłosi
     await zagraj(ruchBota(stan));
+  }
+  /** 🌐 B3: ruchy innych z sali, po kolei od numeru, który już mam (co 0,7 s; to też meldunek „jestem”). */
+  async function sluchajSali(S: Siec) {
+    for (;;) {
+      await czekaj(700);
+      if (rozjazd) return;
+      try {
+        const ruchy = await S.pobierz();
+        for (const m of ruchy) {
+          if (m.nr !== S.nr) continue;
+          while (zajety) await czekaj(80);
+          await zagraj(m.ruch as unknown as Ruch, true);
+          if (rozjazd) return;
+        }
+        if (S.gospodarz) void tura();
+      } catch (e) { mow(`⚠ ${t('Sala', 'Room')}: ${(e as Error).message}`); await czekaj(3000); }
+    }
   }
 
   // ── 🤖 Towarzysz AI (A3) ──
@@ -823,13 +877,13 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   async function koniecWBiegu() {
     if (!AI || !zBiegu || !bieg?.arena || zapisanyWynik) return;
     zapisanyWynik = true;
-    const ja = stan.gracze.find((g) => g.id === 'ty')!;
+    const ja = stan.gracze.find((g) => g.id === JA)!;
     bieg.arena = {
-      ...bieg.arena, faza: 'gotowa', wynik: stan.zwyciezca === 'ty' ? 'wygrana' : stan.zwyciezca ? 'porazka' : 'remis',
+      ...bieg.arena, faza: 'gotowa', wynik: stan.zwyciezca === JA ? 'wygrana' : stan.zwyciezca ? 'porazka' : 'remis',
       tury: stan.tura, cel: tytulCelu(stan.cel), przedmiot: opisPrzedmiotu(ja.przedmiot), ...(ja.slowo ? { slowo: ja.slowo } : {}),
       ruchyModelu, zapasy, powod: (stan.koniecPowod ?? "").replace(/<[^>]+>/g, '').slice(0, 200),
       // 🏅 A5d: tryb taktyczny — Chwała, ranking i budowle do Księgi
-      ...(stan.zasady === 'taktyczny' ? { chwala: ja.chwala ?? 0, miejsce: rankingChwaly(stan).findIndex((g) => g.id === 'ty') + 1, budowle: (ja.budowle ?? []).length, ...(wzorzecWybrany ? { wzorzec: wzorzecWybrany } : {}) } : {}),
+      ...(stan.zasady === 'taktyczny' ? { chwala: ja.chwala ?? 0, miejsce: rankingChwaly(stan).findIndex((g) => g.id === JA) + 1, budowle: (ja.budowle ?? []).length, ...(wzorzecWybrany ? { wzorzec: wzorzecWybrany } : {}) } : {}),
     };
     bieg.koniec = `${bieg.koniec ? `${bieg.koniec} ` : ''}${t(`♟️ Arena: ${({ wygrana: 'wygrana', porazka: 'porażka', remis: 'remis' })[bieg.arena.wynik!]}.`, `♟️ Arena: ${({ wygrana: 'victory', porazka: 'defeat', remis: 'draw' })[bieg.arena.wynik!]}.`)}`;
     zapiszBieg(bieg);
@@ -852,7 +906,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   hud.querySelectorAll<HTMLButtonElement>('button[data-r]').forEach((b) => b.addEventListener('click', () => {
     const r = b.dataset.r!;
     trybTaktyki = null;
-    if (czekaNaWzorzec || czekaNaGierke || aktywny(stan).id !== 'ty' || AI) return;
+    if (czekaNaWzorzec || czekaNaGierke || aktywny(stan).id !== JA || AI) return;
     if (r === 'piec') return pokazPiec();
     if (r === 'budowla') return pokazGierke();
     if (r === 'sojusz') return pokazSojusz();
@@ -875,7 +929,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   });
   /** Klik w pole planszy (mysz albo `__gra.klikPola('C3')` — testy w przeglądarce, ta sama droga co mysz). */
   function klikPola(p: Pole) {
-    if (aktywny(stan).id !== 'ty' || AI || czekaNaWzorzec || czekaNaGierke) return;
+    if (aktywny(stan).id !== JA || AI || czekaNaWzorzec || czekaNaGierke) return;
     if (trybTaktyki) {
       const co = trybTaktyki;
       if (!miejscaTaktykiGracza(co).includes(nazwaPola(p))) return;
@@ -886,7 +940,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   }
   gra.klikPola = (nazwa: string) => { const k = KOLUMNY.indexOf(String(nazwa).toUpperCase()[0]), w = Number(String(nazwa).slice(1)) - 1; if (k >= 0 && w >= 0 && w < BOK) klikPola({ k, w }); };
   addEventListener('keydown', (e) => {
-    if (aktywny(stan).id !== 'ty' || AI || czekaNaWzorzec) return;
+    if (aktywny(stan).id !== JA || AI || czekaNaWzorzec) return;
     if (czekaNaGierke) return;
     if (e.code === 'Space' && stan.faza === 'rzut') { e.preventDefault(); zagraj({ typ: 'rzut' }); }
     if (e.code === 'Enter' && stan.faza === 'akcja') zagraj({ typ: 'koniec' });
@@ -904,7 +958,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     promien.intensity = 16 + Math.sin(czas * 2.1) * 3;
     zar.intensity = 5 + Math.sin(czas * 9) * 1.2 + Math.sin(czas * 23) * 0.6;
     kule.forEach((k, i) => { k.position.y = 1.5 + Math.sin(czas * 1.4 + i) * 0.05; (k.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.1 + Math.sin(czas * 2 + i) * 0.4; });
-    const ja0 = stan.gracze.find((g) => g.id === 'ty');
+    const ja0 = stan.gracze.find((g) => g.id === JA);
     budowle3d.forEach((x, i) => {
       const bylem = !!ja0?.budowle?.includes(i);
       if (x.b.rodzaj === 'astrolabium') x.obrot.rotation.y = czas * 0.5;
@@ -974,4 +1028,8 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   rysujHud();
   if (slowoBiegu) void wyrzezb();
   setTimeout(() => tura(), AI ? 1500 : 0);
+  if (SIEC) {
+    mow(t(`🌐 Sala ${SIEC.sala}: grasz jako <b>${stan.gracze.find((g) => g.id === JA)?.nazwa}</b>. Ruchy idą przez most gospodarza${SIEC.gospodarz ? ' (Twój — boty grają z tego ekranu)' : ''}.`, `🌐 Room ${SIEC.sala}: you play as <b>${stan.gracze.find((g) => g.id === JA)?.nazwa}</b>. Moves go through the host’s bridge${SIEC.gospodarz ? ' (yours — bots play from this screen)' : ''}.`));
+    void sluchajSali(SIEC);
+  }
 }
