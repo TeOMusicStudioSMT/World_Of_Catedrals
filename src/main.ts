@@ -152,6 +152,8 @@ async function startGracza(pokojId: string) {
 async function start() {
   await wczytajKatalog();
   if (PROBA !== null) return startProby(PROBA);
+  // ♟️ ACH SQUER (A1): arena 8×8 — osobna scena, ładowana dopiero na życzenie
+  if (parametry.get('arena') === '1') return (await import('./arena/scena.ts')).startAreny($('gra'), parametry);
   // 🌌 RooM Companion: goły adres gry = ekran startowy (linki z ?swiat= idą prosto do pokoju, jak dotąd)
   if (!parametry.has('swiat') && !parametry.has('pokoj') && !KADR) return pokazStart($('start'));
   const swiatId = parametry.get('swiat') ?? 'one-jo-puso';

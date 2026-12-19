@@ -1,0 +1,171 @@
+// ♟️ ACH SQUER (A0): zasady areny — ziarno, plansza, ruchy, pieczęcie po kolei, Piec, Kula, Piedestał, boty do końca.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const GRA = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+globalThis.location ??= { search: '', hash: '', pathname: '/' };
+const A = await import(pathToFileURL(path.join(GRA, 'src/arena/zasady.ts')).href);
+const { nowaRunda, wykonaj, dozwolone, ruchBota, osiagalne, aktywny, nazwaPola, pole, PIEDESTAL, STARTY, zablokowane, obok, opisStanu, czyPrzedmiot, tytulCelu } = A;
+
+const dwoch = (o = {}) => ({ gracze: [{ id: 'ty', nazwa: 'Ty', postac: 'miniziarna' }, { id: 'bot', nazwa: 'Bot', postac: 'babelmgla', bot: true }], ...o });
+const k = (p) => nazwaPola(p);
+const zrob = (s, r) => { const w = wykonaj(s, r); assert.equal(w.ok, true, w.blad); return w.stan; };
+
+/** Wszyscy grają botem aż do końca (albo limitu kroków). */
+function graj(s, max = 5000) {
+  for (let i = 0; i < max && s.faza !== 'koniec'; i++) {
+    const r = ruchBota(s);
+    assert.ok(dozwolone(s).some((d) => JSON.stringify(d) === JSON.stringify(r)), `bot chce niedozwolony ruch ${JSON.stringify(r)} w fazie ${s.faza}`);
+    s = zrob(s, r);
+  }
+  return s;
+}
+
+test('pola: nazwy A1–H8 tam i z powrotem', () => {
+  assert.deepEqual(pole('c1'), { k: 2, w: 0 });
+  assert.equal(k({ k: 7, w: 7 }), 'H8');
+  assert.equal(pole('I9'), null);
+  assert.deepEqual(PIEDESTAL.map(k), ['D4', 'E4', 'D5', 'E5']);
+});
+
+test('to samo ziarno = ta sama runda; plansza poprawna dla 300 ziaren', () => {
+  assert.deepEqual(nowaRunda(42, dwoch()), nowaRunda(42, dwoch()));
+  assert.notDeepEqual(nowaRunda(42, dwoch()).pieczecie, nowaRunda(43, dwoch()).pieczecie);
+  for (let z = 1; z <= 300; z++) {
+    const s = nowaRunda(z, dwoch());
+    const wszystkie = [...s.pieczecie, s.piec, ...s.kule, ...PIEDESTAL, ...STARTY].map(k);
+    assert.equal(new Set(wszystkie).size, wszystkie.length, `ziarno ${z}: pola się nakładają ${wszystkie}`);
+    assert.ok(czyPrzedmiot(s.cel));
+    assert.ok(s.gracze.every((g) => czyPrzedmiot(g.przedmiot)));
+    assert.deepEqual(s.gracze[0].wie, { rodzaj: s.cel.rodzaj, zywiol: s.cel.zywiol });   // materiał trzeba odkryć
+    assert.ok(![...STARTY, ...s.pieczecie].some((p) => obok(p, s.piec)), `ziarno ${z}: piec obok startu/pieczęci`);
+  }
+});
+
+test('adventure: rzut, ruch tylko w zasięgu, nie przez Piedestał ani Piec, zły ruch nie zmienia stanu', () => {
+  let s = nowaRunda(7, dwoch());
+  assert.deepEqual(dozwolone(s), [{ typ: 'rzut' }]);
+  assert.equal(wykonaj(s, { typ: 'idz', pole: 'C2' }).ok, false);
+  s = zrob(s, { typ: 'rzut' });
+  assert.ok(s.rzut >= 1 && s.rzut <= 6);
+  for (const o of osiagalne(s)) {
+    assert.ok(o.droga.length - 1 <= s.zostalo);
+    assert.ok(!zablokowane(s, o.pole));
+    assert.ok(o.droga.every((p) => !zablokowane(s, p)));
+  }
+  const przed = structuredClone(s);
+  assert.equal(wykonaj(s, { typ: 'idz', pole: 'H8' }).ok, false);
+  assert.deepEqual(s, przed);
+  const cel = osiagalne(s)[0];
+  s = zrob(s, { typ: 'idz', pole: k(cel.pole) });
+  assert.equal(s.faza, 'akcja');
+  s = zrob(s, { typ: 'koniec' });
+  assert.equal(aktywny(s).id, 'bot');
+});
+
+test('pieczęcie tylko po kolei: druga przed pierwszą milczy; pierwsza zdradza materiał', () => {
+  let s = nowaRunda(11, dwoch());
+  const g = s.gracze[0];
+  g.pole = s.pieczecie[1]; s.faza = 'ruch'; s.zostalo = 1;
+  // wejście na pieczęć 2 z sąsiada
+  const sasiad = osiagalne(s).find(() => true);
+  s = zrob(s, { typ: 'idz', pole: k(sasiad.pole) });
+  s.faza = 'ruch'; s.zostalo = 1;
+  s = zrob(s, { typ: 'idz', pole: k(s.pieczecie[1]) });
+  assert.equal(s.gracze[0].pieczecie, 0);
+  assert.match(s.dziennik.at(-1).tekst + s.dziennik.at(-2)?.tekst, /milczy|silent/);
+  s.gracze[0].pole = s.pieczecie[0]; s.faza = 'ruch'; s.zostalo = 1;
+  const z1 = osiagalne(s)[0]; s = zrob(s, { typ: 'idz', pole: k(z1.pole) }); s.faza = 'ruch'; s.zostalo = 1;
+  s = zrob(s, { typ: 'idz', pole: k(s.pieczecie[0]) });
+  assert.equal(s.gracze[0].pieczecie, 1);
+  assert.equal(s.gracze[0].wie.material, s.cel.material);
+});
+
+test('Piec: tylko obok, jedna cecha, kończy turę; Piedestał: zamknięty bez pieczęci, zły przedmiot odrzuca, dobry wygrywa', () => {
+  let s = nowaRunda(5, dwoch());
+  s.faza = 'akcja';
+  assert.equal(wykonaj(s, { typ: 'piec', cecha: 'material', wartosc: 'drewno' }).ok, false);   // daleko
+  const obokPieca = [-1, 0, 1].flatMap((dk) => [-1, 0, 1].map((dw) => ({ k: s.piec.k + dk, w: s.piec.w + dw }))).find((p) => (p.k !== s.piec.k || p.w !== s.piec.w) && !zablokowane(s, p));
+  s.gracze[0].pole = obokPieca;
+  const inna = ['zloto', 'srebro', 'krysztal', 'drewno'].find((m) => m !== s.gracze[0].przedmiot.material);
+  s = zrob(s, { typ: 'piec', cecha: 'material', wartosc: inna });
+  assert.equal(s.gracze[0].przedmiot.material, inna);
+  assert.equal(aktywny(s).id, 'bot');
+
+  let p = nowaRunda(5, dwoch());
+  p.faza = 'akcja'; p.gracze[0].pole = pole('C4');   // obok D4
+  assert.equal(wykonaj(p, { typ: 'poloz' }).ok, false);   // bez pieczęci
+  p.gracze[0].pieczecie = 3;
+  p.gracze[0].przedmiot = { ...p.cel, zywiol: p.cel.zywiol === 'woda' ? 'ogien' : 'woda' };
+  const zle = zrob(p, { typ: 'poloz' });
+  assert.equal(zle.faza !== 'koniec', true);
+  assert.deepEqual(zle.gracze[0].sprawdzone, ['rodzaj', 'material']);
+  p.gracze[0].przedmiot = { ...p.cel };
+  const dobre = zrob(p, { typ: 'poloz' });
+  assert.equal(dobre.faza, 'koniec'); assert.equal(dobre.zwyciezca, 'ty');
+  assert.match(dobre.koniecPowod, new RegExp(tytulCelu(p.cel)));
+});
+
+test('Kula: pułapka zabiera turę, nagroda dokłada do rzutu — deterministycznie z ziarna', () => {
+  // szukamy ziarna, w którym wejście na Kulę daje pułapkę / nagrodę, i sprawdzamy skutki
+  const naKule = (z) => {
+    let s = nowaRunda(z, dwoch());
+    const kula = s.kule[0];
+    const sasiad = [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([a, b]) => ({ k: kula.k + a, w: kula.w + b })).find((q) => q.k >= 0 && q.k < 8 && q.w >= 0 && q.w < 8 && !zablokowane(s, q) && !s.gracze.some((g) => g.pole.k === q.k && g.pole.w === q.w) && !s.pieczecie.some((p) => p.k === q.k && p.w === q.w));
+    if (!sasiad) return null;
+    s.gracze[0].pole = sasiad; s.faza = 'ruch'; s.zostalo = 1;
+    return zrob(s, { typ: 'idz', pole: k(kula) });
+  };
+  let pulapka = null, nagroda = null;
+  for (let z = 1; z < 400 && !(pulapka && nagroda); z++) {
+    const s = naKule(z); if (!s) continue;
+    const ost = s.dziennik.at(-1).tekst;
+    if (!pulapka && /pułapka|trap/.test(ost)) pulapka = s;
+    if (!nagroda && /\+2/.test(ost)) nagroda = s;
+  }
+  assert.ok(pulapka && nagroda, 'w 400 ziarnach Kula dała i pułapkę, i nagrodę');
+  let s = zrob(pulapka, { typ: 'koniec' });       // tura bota
+  s = graj1(s);                                   // bot kończy swoją turę → pułapka zabiera turę „ty”, znów bot
+  assert.equal(aktywny(s).id, 'bot');
+  assert.ok(s.dziennik.some((d) => d.rodzaj === 'czeka' && d.gracz === 'ty'));
+  let n = zrob(nagroda, { typ: 'koniec' }); n = graj1(n);
+  assert.equal(aktywny(n).id, 'ty');
+  n = zrob(n, { typ: 'rzut' });
+  assert.equal(n.zostalo, n.rzut + 2);
+  // determinizm: to samo ziarno i te same ruchy = ten sam stan
+  assert.deepEqual(naKule(9), naKule(9));
+});
+/** Jedna pełna tura aktywnego bota. */
+function graj1(s) { for (;;) { const r = ruchBota(s); s = zrob(s, r); if (['koniec', 'piec', 'poloz'].includes(r.typ) || s.faza === 'koniec') return s; } }
+
+test('boty grają do końca: adventure i 1 Ruch / Tura, 1–4 graczy, ktoś wygrywa (uczciwie, bez zaglądania w cel)', () => {
+  for (const zasady of ['adventure', 'ruch']) {
+    let wygrane = 0, remisy = 0, tury = 0;
+    for (let z = 1; z <= 120; z++) {
+      const n = 1 + (z % 4);
+      const gracze = Array.from({ length: n }, (_, i) => ({ id: `b${i}`, nazwa: `Bot ${i}`, postac: 'miniziarna', bot: true }));
+      const s = graj(nowaRunda(z, { gracze, zasady }));
+      assert.equal(s.faza, 'koniec', `${zasady} ziarno ${z}: nie skończyło się`);
+      if (s.zwyciezca) { wygrane++; tury += s.tura; } else remisy++;
+    }
+    assert.ok(wygrane >= 114, `${zasady}: wygrane ${wygrane}/120 (remisy ${remisy})`);
+    console.log(`  ${zasady}: wygrane ${wygrane}/120, średnio ${(tury / wygrane).toFixed(1)} tur`);
+  }
+});
+
+test('ruch bota nie zależy od celu, którego nie zna (podmiana materiału celu przed pieczęcią 1)', () => {
+  const a = nowaRunda(3, dwoch());
+  const b = structuredClone(a); b.cel.material = a.cel.material === 'zloto' ? 'drewno' : 'zloto';
+  let x = a, y = b;
+  for (let i = 0; i < 6; i++) { assert.deepEqual(ruchBota(x), ruchBota(y)); x = zrob(x, ruchBota(x)); y = zrob(y, ruchBota(y)); if (x.gracze.some((g) => g.pieczecie)) break; }
+});
+
+test('opis dla Towarzysza: zagadka, przedmiot, pola', () => {
+  const s = nowaRunda(1, dwoch());
+  const o = opisStanu(s, 'ty');
+  assert.match(o, /materiał: \?/);
+  assert.match(o, /Piedestał: D4–E5/);
+  assert.match(o, new RegExp(`Stoisz na ${k(STARTY[0])}`));
+});

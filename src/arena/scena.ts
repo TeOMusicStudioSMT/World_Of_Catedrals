@@ -1,0 +1,411 @@
+/**
+ * ♟️ ACH SQUER — scena areny (krok A1). Wejście: `?arena=1&ziarno=<liczba>&zasady=adventure|ruch&gracze=bot|solo&postac=<id>`.
+ * Sala z kamienia, plansza 8×8 (A–H, 1–8), Piedestał w środku ze złotą kolumną światła, pieczęcie 1→2→3, Piec Alchemiczny,
+ * dwie Magiczne Kule i pionki-postacie. Zasady — wyłącznie src/arena/zasady.ts (tu nic się nie liczy, tylko rysuje i klika).
+ *
+ * UCZCIWIE (A1): „Wytwórz przedmiot” w Mini-Katedrze Słowo to krok A2 — dziś przedmiot gracza dostaje się z ziarna,
+ * a przycisk mówi to wprost. Sojusze i Multiplayer to B2/B3 — zakładki widać, są wyłączone.
+ */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { t } from '../jezyk.ts';
+import { adresBryly } from '../silnik/adresy.ts';
+import { doWysokosci } from '../silnik/pokoj.ts';
+import { materialPowierzchni } from '../silnik/tekstury.ts';
+import { zalozBohatera, POSTACI, type Postac } from '../silnik/bohater.ts';
+import {
+  BOK, KOLUMNY, PIEDESTAL, CECHY, NAZWY_CECH, NAZWA_CECHY, SLOWA, K,
+  nowaRunda, wykonaj, dozwolone, osiagalne, aktywny, ruchBota, nazwaPola, tytulCelu, opisPrzedmiotu,
+  type StanAreny, type Ruch, type Pole, type Zasady, type Cecha,
+} from './zasady.ts';
+
+const XZ = (p: Pole) => new THREE.Vector3(p.k - (BOK - 1) / 2, 0, (BOK - 1) / 2 - p.w);
+const ZLOTO = '#ffd27a';
+
+function napis(tekst: string, kolor = ZLOTO, rozmiar = 96): THREE.Texture {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const g = c.getContext('2d')!;
+  g.font = `700 ${rozmiar}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.shadowColor = kolor; g.shadowBlur = 18; g.fillStyle = kolor; g.fillText(tekst, 64, 70);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
+}
+
+/** Bryła z katalogu: do wysokości `h`, ale nie szersza niż `szer` (płaski podest dopasowany do wysokości rósł na pół planszy). */
+async function bryla(id: string, h: number, szer: number, zapas: () => THREE.Object3D): Promise<THREE.Object3D> {
+  try {
+    const g = await new GLTFLoader().loadAsync(adresBryly(`skladnica:bryly/${id}/model.glb`));
+    g.scene.traverse((o) => { o.castShadow = true; o.receiveShadow = true; });
+    const b = doWysokosci(g.scene, h);
+    const r = new THREE.Box3().setFromObject(b).getSize(new THREE.Vector3());
+    const w = Math.max(r.x, r.z);
+    if (w > szer) b.scale.multiplyScalar(szer / w);
+    return b;
+  } catch { return zapas(); }
+}
+
+const STYL = `
+#arena-hud { position: fixed; inset: 0; pointer-events: none; font-family: Georgia, 'Times New Roman', serif; color: #f3e6c8; }
+#arena-hud .pan { position: absolute; pointer-events: auto; background: linear-gradient(180deg, rgba(28,20,12,.92), rgba(12,9,6,.92));
+  border: 1px solid #a07a3c; border-radius: 10px; box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 8px 30px rgba(0,0,0,.6), inset 0 0 18px rgba(255,200,120,.08); }
+#arena-hud h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .12em; color: ${ZLOTO}; text-transform: uppercase; }
+#arena-hud button { font: inherit; font-size: 12px; cursor: pointer; color: #f3e6c8; background: linear-gradient(180deg, #4a361d, #2a1d0f); border: 1px solid #b8893f;
+  border-radius: 7px; padding: 6px 10px; letter-spacing: .05em; white-space: nowrap; }
+#arena-hud button:hover:not(:disabled) { filter: brightness(1.25); }
+#arena-hud button:disabled { opacity: .38; cursor: default; }
+#arena-hud button.wl { background: linear-gradient(180deg, #8a6424, #4a3312); color: #fff4d6; box-shadow: 0 0 12px rgba(255,200,100,.45); }
+#arena-tryby { top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; align-items: center; font-size: 12px; white-space: nowrap; }
+#arena-tryby button { padding: 5px 8px; font-size: 11px; }
+#arena-tryby span.sep { width: 1px; height: 22px; background: #6b5128; margin: 0 4px; }
+#arena-tryby b { color: ${ZLOTO}; margin: 0 6px 0 4px; font-size: 11px; letter-spacing: .14em; }
+#arena-tura { top: 54px; white-space: nowrap; left: 50%; transform: translateX(-50%); padding: 6px 16px; font-size: 13px; display: flex; gap: 18px; }
+#arena-zagadka { top: 100px; left: 12px; width: 260px; padding: 12px; font-size: 13px; line-height: 1.45; }
+#arena-zagadka .cel { font-size: 18px; color: #fff0c8; margin: 2px 0 8px; }
+#arena-zagadka table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 12.5px; }
+#arena-zagadka td { padding: 2px 4px; border-bottom: 1px solid rgba(160,122,60,.25); }
+#arena-zagadka td.ok { color: #9be39b; } #arena-zagadka td.zle { color: #ff9f8a; } #arena-zagadka td.nie { color: #8f8574; }
+#arena-zagadka .uwaga { font-size: 11px; color: #b9a98a; margin-top: 6px; }
+#arena-prawa { position: absolute; top: 100px; right: 12px; width: 250px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+#arena-prawa .pan { position: static; }
+#arena-stado { padding: 12px; font-size: 13px; }
+#arena-stado .g { padding: 6px 8px; border-radius: 7px; margin-bottom: 5px; border: 1px solid transparent; }
+#arena-stado .g.akt { border-color: ${ZLOTO}; background: rgba(255,210,120,.08); }
+#arena-stado .g small { display: block; color: #b9a98a; font-size: 11px; }
+#arena-dziennik { max-height: 30vh; overflow: auto; padding: 10px 12px; font-size: 12px; line-height: 1.45; }
+#arena-dziennik p { margin: 0 0 4px; } #arena-dziennik p:last-child { color: #fff0c8; }
+#arena-dol { bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 7px; align-items: center; flex-wrap: wrap; justify-content: center; width: max-content; max-width: min(620px, calc(100vw - 560px)); min-width: 300px; }
+#arena-kosc { width: 38px; height: 38px; display: grid; place-items: center; font-size: 22px; font-weight: 700; color: #2a1d0f;
+  background: radial-gradient(circle at 35% 30%, #fff8e6, #e8cf9a); border-radius: 9px; box-shadow: 0 0 14px rgba(255,210,120,.5); }
+#arena-piec { bottom: 84px; left: 50%; transform: translateX(-50%); padding: 12px; font-size: 13px; display: none; }
+#arena-piec .r { display: flex; gap: 6px; align-items: center; margin: 4px 0; flex-wrap: wrap; }
+#arena-piec .r b { width: 70px; color: ${ZLOTO}; font-weight: 400; }
+#arena-koniec { top: 40%; left: 50%; transform: translate(-50%, -50%); padding: 22px 30px; text-align: center; font-size: 18px; display: none; }
+`;
+
+export async function startAreny(kontener: HTMLElement, parametry: URLSearchParams): Promise<void> {
+  const ziarno = Number(parametry.get('ziarno')) >>> 0 || (Date.now() % 1_000_000);
+  const zasady: Zasady = parametry.get('zasady') === 'ruch' ? 'ruch' : 'adventure';
+  const solo = parametry.get('gracze') === 'solo';
+  const postac = (parametry.get('postac') ?? 'miniziarna') as Postac;
+  const mojaPostac: Postac = postac in POSTACI ? postac : 'miniziarna';
+  document.title = t('Kratko-Achy: Eskapada · RooM Companion', 'Ach Squer: Escapade · RooM Companion');
+  for (const id of ['hud', 'pomoc', 'odnowa']) { const e = document.getElementById(id); if (e) e.style.display = 'none'; }
+
+  let stan: StanAreny = nowaRunda(ziarno, {
+    zasady,
+    gracze: [
+      { id: 'ty', nazwa: t('Teogochi', 'Teogochi'), postac: mojaPostac },
+      ...(solo ? [] : [{ id: 'bot', nazwa: t('Rywal Bot', 'Rival Bot'), postac: 'babelmgla', bot: true }]),
+    ],
+  });
+  const gra = (window as unknown as { __gra: Record<string, unknown> }).__gra;
+  const zglos = () => { gra.arena = { ziarno, zasady, faza: stan.faza, tura: stan.tura, kolej: aktywny(stan).id, zwyciezca: stan.zwyciezca, gracze: stan.gracze.map((g) => ({ id: g.id, pole: nazwaPola(g.pole), pieczecie: g.pieczecie })) }; };
+
+  // ── scena ──
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  kontener.append(renderer.domElement);
+  const scena = new THREE.Scene();
+  scena.background = new THREE.Color('#07060a');
+  scena.fog = new THREE.FogExp2('#07060a', 0.035);
+  const kamera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 200);
+  kamera.position.set(0, 10.5, 8.6);
+  const sterowanie = new OrbitControls(kamera, renderer.domElement);
+  sterowanie.target.set(0, 0, 0.9);
+  sterowanie.maxPolarAngle = 1.25; sterowanie.minDistance = 6; sterowanie.maxDistance = 22; sterowanie.enableDamping = true;
+  addEventListener('resize', () => { kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+  scena.add(new THREE.HemisphereLight('#ffe9c4', '#1a1410', 0.55));
+  const slonce = new THREE.DirectionalLight('#ffe2b0', 1.4);
+  slonce.position.set(-6, 12, 5); slonce.castShadow = true; slonce.shadow.mapSize.set(2048, 2048);
+  Object.assign(slonce.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
+  scena.add(slonce);
+  const promien = new THREE.PointLight('#ffd27a', 18, 9, 1.6); promien.position.set(0, 2.2, 0); scena.add(promien);
+
+  // posadzka sali i ściany z kamienia, kolumny wokół
+  const posadzka = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), materialPowierzchni('kamien', '#5d554a', 11));
+  posadzka.rotation.x = -Math.PI / 2; posadzka.position.y = -0.02; posadzka.receiveShadow = true; scena.add(posadzka);
+  const matKol = materialPowierzchni('kamien', '#8a7f6e', 12);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const kol = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 7, 16), matKol);
+    kol.position.set(Math.cos(a) * 9.5, 3.5, Math.sin(a) * 9.5); kol.castShadow = true; kol.receiveShadow = true; scena.add(kol);
+    if (i % 3 === 0) { const s = new THREE.PointLight('#ffb35c', 6, 7, 2); s.position.set(Math.cos(a) * 8.6, 2.6, Math.sin(a) * 8.6); scena.add(s);
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshBasicMaterial({ color: '#ffcf7a' })); p.position.copy(s.position); scena.add(p); }
+  }
+
+  // plansza: rama, pola, litery i cyfry
+  const rama = new THREE.Mesh(new THREE.BoxGeometry(BOK + 0.9, 0.22, BOK + 0.9), new THREE.MeshStandardMaterial({ color: '#3a2a16', roughness: 0.55, metalness: 0.35 }));
+  rama.position.y = -0.1; rama.receiveShadow = true; scena.add(rama);
+  const matJasne = materialPowierzchni('marmur', '#e7dfcf', 13), matCiemne = new THREE.MeshStandardMaterial({ color: '#2b2622', roughness: 0.45, metalness: 0.1 });
+  const pola: THREE.Mesh[] = [];
+  const poswiata: THREE.Mesh[] = [];
+  for (let k = 0; k < BOK; k++) for (let w = 0; w < BOK; w++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.06, 0.98), (k + w) % 2 ? matJasne : matCiemne);
+    m.position.copy(XZ({ k, w })).setY(0.03); m.receiveShadow = true; m.userData.pole = { k, w }; scena.add(m); pola.push(m);
+    const ps = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ color: '#7fd8ff', transparent: true, opacity: 0, depthWrite: false }));
+    ps.rotation.x = -Math.PI / 2; ps.position.copy(XZ({ k, w })).setY(0.065); ps.userData.pole = { k, w }; scena.add(ps); poswiata.push(ps);
+  }
+  for (let i = 0; i < BOK; i++) {
+    for (const [tekst, x, z] of [[KOLUMNY[i], i - 3.5, 4.25], [KOLUMNY[i], i - 3.5, -4.25], [String(i + 1), -4.25, 3.5 - i], [String(i + 1), 4.25, 3.5 - i]] as [string, number, number][]) {
+      const n = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: napis(tekst, '#e8c47c'), transparent: true, depthWrite: false }));
+      n.rotation.x = -Math.PI / 2; n.position.set(x, 0.02, z); scena.add(n);
+    }
+  }
+
+  // Piedestał z kolumną światła
+  const srodek = new THREE.Group(); scena.add(srodek);
+  const plyta = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.98, 0.16, 32), materialPowierzchni('marmur', '#efe6d2', 14));
+  plyta.position.y = 0.1; plyta.castShadow = true; plyta.receiveShadow = true; srodek.add(plyta);
+  bryla('okragly-podest', 0.5, 1.7, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 0.8, 24), materialPowierzchni('marmur', '#efe6d2', 15)); m.position.y = 0.4; return m; })
+    .then((b) => { b.position.y = 0.22; srodek.add(b); });
+  const wiazka = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.55, 9, 32, 1, true), new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  wiazka.position.y = 5.3; srodek.add(wiazka);
+  const krysztal = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), new THREE.MeshStandardMaterial({ color: '#ffe6a6', emissive: '#ffb84a', emissiveIntensity: 1.6, metalness: 0.4, roughness: 0.2 }));
+  krysztal.position.y = 1.25; srodek.add(krysztal);
+
+  // pieczęcie 1→2→3
+  const pieczecie = stan.pieczecie.map((p, i) => {
+    const g = new THREE.Group(); g.position.copy(XZ(p)); scena.add(g);
+    const krag = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.44, 40), new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    krag.rotation.x = -Math.PI / 2; krag.position.y = 0.07; g.add(krag);
+    const nr = new THREE.Sprite(new THREE.SpriteMaterial({ map: napis(String(i + 1)), depthWrite: false }));
+    nr.scale.setScalar(0.62); nr.position.y = 0.6; g.add(nr);
+    const sw = new THREE.PointLight('#ffcf6a', 2.5, 2.2, 2); sw.position.y = 0.5; g.add(sw);
+    return { g, krag, nr };
+  });
+  // Piec i Kule
+  bryla('piec-z-alembikiem', 1.4, 0.95, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 1.2, 12), new THREE.MeshStandardMaterial({ color: '#6b3f22' })); m.position.y = 0.6; return m; })
+    .then((b) => { b.position.copy(XZ(stan.piec)).setY(0.06); scena.add(b); });
+  const zar = new THREE.PointLight('#ff7a2a', 6, 3, 2); zar.position.copy(XZ(stan.piec)).setY(0.6); scena.add(zar);
+  const kule = stan.kule.map((p) => {
+    const g = new THREE.Group(); g.position.copy(XZ(p)).setY(0.06); scena.add(g);
+    bryla('kolumna-z-kula', 1.25, 0.7, () => new THREE.Group()).then((b) => g.add(b));
+    const kula = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 16), new THREE.MeshStandardMaterial({ color: '#a8e0ff', emissive: '#5ab8ff', emissiveIntensity: 1.3, transparent: true, opacity: 0.85 }));
+    kula.position.y = 1.5; g.add(kula);
+    const sw = new THREE.PointLight('#7cc8ff', 3, 2.6, 2); sw.position.y = 1.4; g.add(sw);
+    return kula;
+  });
+
+  // pionki
+  const pionki = new Map<string, { grupa: THREE.Group; krok?: (dt: number, v: number) => void }>();
+  for (const g of stan.gracze) {
+    const grupa = new THREE.Group(); grupa.position.copy(XZ(g.pole)).setY(0.06); scena.add(grupa);
+    const kolor = g.bot ? '#ff8a7a' : '#8fe0a0';
+    const pod = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 32), new THREE.MeshBasicMaterial({ color: kolor, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+    pod.rotation.x = -Math.PI / 2; pod.position.y = 0.02; grupa.add(pod);
+    const cialo = new THREE.Group(); cialo.scale.setScalar(0.62); grupa.add(cialo);
+    const wpis: { grupa: THREE.Group; krok?: (dt: number, v: number) => void } = { grupa };
+    pionki.set(g.id, wpis);
+    zalozBohatera(cialo, (g.postac in POSTACI ? g.postac : 'miniziarna') as Postac).then((b) => {
+      if (b) { wpis.krok = (dt, v) => b.krok(dt, v); return; }
+      const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.6, 6, 12), new THREE.MeshStandardMaterial({ color: kolor }));
+      m.position.y = 0.55; m.castShadow = true; cialo.add(m);
+    });
+  }
+
+  // ── HUD ──
+  const styl = document.createElement('style'); styl.textContent = STYL; document.head.append(styl);
+  const hud = document.createElement('div'); hud.id = 'arena-hud'; document.body.append(hud);
+  const adres = (zm: Record<string, string>) => { const p = new URLSearchParams(location.search); for (const [k, v] of Object.entries(zm)) p.set(k, v); return `?${p}`; };
+  hud.innerHTML = `
+    <div id="arena-tryby" class="pan"><b>${t('TRYBY', 'MODES')}</b>
+      <button data-a="${adres({ zasady: 'adventure' })}" class="${zasady === 'adventure' ? 'wl' : ''}">ADVENTURE</button>
+      <button data-a="${adres({ zasady: 'ruch' })}" class="${zasady === 'ruch' ? 'wl' : ''}">${t('1 RUCH / TURA', '1 MOVE / TURN')}</button>
+      <span class="sep"></span>
+      <button data-a="${adres({ gracze: 'solo' })}" class="${solo ? 'wl' : ''}">SOLO</button>
+      <button data-a="${adres({ gracze: 'bot' })}" class="${!solo ? 'wl' : ''}">VS BOT</button>
+      <button disabled title="${t('Krok B2', 'Step B2')}">${t('SOJUSZE', 'ALLIANCES')}</button>
+      <button disabled title="${t('Krok B3', 'Step B3')}">MULTIPLAYER</button>
+      <span class="sep"></span>
+      <button data-a="${adres({ ziarno: String((ziarno * 48271 + 11) % 2147483647) })}" title="${t('Nowe ziarno = nowa plansza i zagadka', 'New seed = new board and riddle')}">↻ ${t('NOWA RUNDA', 'NEW ROUND')}</button>
+    </div>
+    <div id="arena-tura" class="pan"></div>
+    <div id="arena-zagadka" class="pan"></div>
+    <div id="arena-prawa"><div id="arena-stado" class="pan"></div><div id="arena-dziennik" class="pan"></div></div>
+    <div id="arena-piec" class="pan"></div>
+    <div id="arena-koniec" class="pan"></div>
+    <div id="arena-dol" class="pan">
+      <div id="arena-kosc">–</div>
+      <button data-r="rzut">🎲 ${t('RZUĆ KOŚCIĄ', 'ROLL THE DIE')}</button>
+      <button data-r="stoj">⏸ ${t('ZOSTAŃ', 'STAY')}</button>
+      <button data-r="piec">🔥 ${t('PIEC ALCHEMICZNY', 'ALCHEMICAL FURNACE')}</button>
+      <button data-r="poloz">🏛️ ${t('POŁÓŻ NA PIEDESTALE', 'PLACE ON PEDESTAL')}</button>
+      <button data-r="koniec">➡ ${t('KONIEC TURY', 'END TURN')}</button>
+      <button data-r="kula">🔮 ${t('MAGICZNA KULA', 'MAGIC ORB')}</button>
+      <button data-r="slowo">✨ ${t('MINI-KATEDRA: SŁOWO', 'MINI-CATHEDRAL: WORD')}</button>
+    </div>`;
+  const el = (id: string) => document.getElementById(id)!;
+  hud.querySelectorAll<HTMLButtonElement>('button[data-a]').forEach((b) => b.addEventListener('click', () => { location.search = b.dataset.a!.slice(1); }));
+  const startSesji = performance.now();
+  const dziennik: string[] = [...stan.dziennik.map((d) => d.tekst)];
+  const mow = (tekst: string) => { dziennik.push(tekst); if (dziennik.length > 60) dziennik.shift(); };
+
+  function rysujHud() {
+    const ja = stan.gracze.find((g) => g.id === 'ty')!;
+    const akt = aktywny(stan);
+    const mojaKolej = akt.id === 'ty' && stan.faza !== 'koniec';
+    const ozn = (c: Cecha) => {
+      const znam = ja.wie[c];
+      if (!znam) return 'nie';
+      return ja.przedmiot[c] === znam ? 'ok' : 'zle';
+    };
+    el('arena-tura').innerHTML = `<span>${t('TURA', 'TURN')} <b style="color:${ZLOTO}">${stan.tura}</b></span>
+      <span>${t('KOLEJ', 'TURN OF')}: <b>${akt.nazwa}</b></span>
+      <span>${t('FAZA', 'PHASE')}: ${({ rzut: t('rzut', 'roll'), ruch: t(`ruch (${stan.zostalo})`, `move (${stan.zostalo})`), akcja: t('akcja', 'action'), koniec: t('koniec', 'over') })[stan.faza]}</span>
+      <span>${t('SESJA', 'SESSION')} <b id="arena-czas">0:00</b></span><span style="opacity:.6">#${ziarno}</span>`;
+    el('arena-zagadka').innerHTML = `<h3>${t('Zagadka rundy (Mini-Katedra: Słowo)', 'Round riddle (Mini-Cathedral: Word)')}</h3>
+      <div>${t('Wytwórz przedmiot:', 'Craft the item:')}</div><div class="cel">„${tytulCelu(stan.cel)}”</div>
+      <table><tr><td></td><td>${t('cel', 'target')}</td><td>${t('Twój', 'yours')}</td></tr>
+      ${NAZWY_CECH.map((c) => `<tr><td>${NAZWA_CECHY[c]}</td><td class="${ja.wie[c] ? '' : 'nie'}">${ja.wie[c] ? SLOWA[ja.wie[c]!] : '?'}</td><td class="${ozn(c)}">${SLOWA[ja.przedmiot[c]]}</td></tr>`).join('')}</table>
+      <div>${t('Pieczęcie', 'Seals')}: ${[0, 1, 2].map((i) => (i < ja.pieczecie ? '◆' : '◇')).join(' ')} · ${t('następna', 'next')}: ${ja.pieczecie < 3 ? `${ja.pieczecie + 1} (${nazwaPola(stan.pieczecie[ja.pieczecie])})` : t('Piedestał D4–E5', 'Pedestal D4–E5')}</div>
+      ${ja.sprawdzone ? `<div>${t('Ostatnie sprawdzenie', 'Last check')}: ${ja.sprawdzone.length}/3</div>` : ''}
+      <div class="uwaga">1 · ${t('Runa Materiału', 'Rune of Material')} &nbsp; 2 · ${t('Odbicie', 'Reflection')} &nbsp; 3 · ${t('Pieczęć Piedestału', 'Pedestal Seal')} · Piec: ${nazwaPola(stan.piec)} · ${t('Kule', 'Orbs')}: ${stan.kule.map(nazwaPola).join(', ')}</div>`;
+    el('arena-stado').innerHTML = `<h3>${t('Stado Teogochi / Sojusze', 'Teogochi herd / Alliances')}</h3>` + stan.gracze.map((g) => `
+      <div class="g ${g === akt ? 'akt' : ''}">${g.bot ? '🤖' : '🐾'} <b>${g.nazwa}</b> · ${nazwaPola(g.pole)}
+      <small>${t('pieczęcie', 'seals')} ${g.pieczecie}/3${g.bonus ? ` · +${g.bonus}` : ''}${g.czeka ? ` · ${t('w pułapce', 'trapped')}` : ''}${g.bot ? '' : ` · ${opisPrzedmiotu(g.przedmiot)}`}</small></div>`).join('')
+      + `<div class="g" style="opacity:.5">🧭 Companion <small>${t('Towarzysz AI na arenie — krok A3', 'AI Companion in the arena — step A3')}</small></div>`;
+    el('arena-dziennik').innerHTML = `<h3>${t('Kronika rundy', 'Round chronicle')}</h3>` + dziennik.slice(-14).map((d) => `<p>${d}</p>`).join('');
+    el('arena-dziennik').scrollTop = 1e6;
+    const moge = new Set(mojaKolej ? dozwolone(stan).map((r) => r.typ) : []);
+    const przycisk = (r: string) => hud.querySelector<HTMLButtonElement>(`button[data-r="${r}"]`)!;
+    przycisk('rzut').disabled = !moge.has('rzut');
+    przycisk('stoj').disabled = !moge.has('stoj');
+    przycisk('piec').disabled = !moge.has('piec');
+    przycisk('poloz').disabled = !moge.has('poloz');
+    przycisk('koniec').disabled = !moge.has('koniec');
+    przycisk('rzut').classList.toggle('wl', moge.has('rzut'));
+    el('arena-kosc').textContent = stan.rzut ? String(stan.rzut) : (stan.zasady === 'ruch' ? '1' : '–');
+    if (!moge.has('piec')) el('arena-piec').style.display = 'none';
+    // podświetlenie pól, na które można wejść
+    const cel = new Set(mojaKolej ? osiagalne(stan).map((o) => nazwaPola(o.pole)) : []);
+    for (const ps of poswiata) (ps.material as THREE.MeshBasicMaterial).opacity = cel.has(nazwaPola(ps.userData.pole)) ? 0.38 : 0;
+    pieczecie.forEach((p, i) => {
+      const zdobyta = i < ja.pieczecie, nast = i === ja.pieczecie;
+      (p.krag.material as THREE.MeshBasicMaterial).color.set(zdobyta ? '#7fe39b' : nast ? '#ffd27a' : '#8a6a3a');
+      p.nr.material.opacity = zdobyta ? 0.45 : 1;
+    });
+    if (stan.faza === 'koniec') {
+      el('arena-koniec').style.display = 'block';
+      el('arena-koniec').innerHTML = `<h3>${stan.zwyciezca === 'ty' ? t('Wygrana', 'Victory') : stan.zwyciezca ? t('Porażka', 'Defeat') : t('Remis', 'Draw')}</h3><p>${stan.koniecPowod}</p>
+        <button onclick="location.search='${adres({ ziarno: String((ziarno * 48271 + 11) % 2147483647) }).slice(1)}'">↻ ${t('Nowa runda', 'New round')}</button>`;
+    }
+    zglos();
+  }
+
+  // Piec: wybór cechy
+  function pokazPiec() {
+    const ja = aktywny(stan);
+    const p = el('arena-piec');
+    p.style.display = 'block';
+    p.innerHTML = `<h3>🔥 ${t('Piec Alchemiczny — przekuj jedną cechę (kończy turę)', 'Alchemical Furnace — reforge one trait (ends the turn)')}</h3>` +
+      NAZWY_CECH.map((c) => `<div class="r"><b>${NAZWA_CECHY[c]}</b>${(CECHY[c] as readonly string[]).map((w) => `<button data-c="${c}" data-w="${w}" ${ja.przedmiot[c] === w ? 'disabled' : ''}>${SLOWA[w]}</button>`).join('')}</div>`).join('') +
+      `<div class="r"><button data-x="1">✕ ${t('zamknij', 'close')}</button></div>`;
+    p.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
+      p.style.display = 'none';
+      if (b.dataset.c) zagraj({ typ: 'piec', cecha: b.dataset.c as Cecha, wartosc: b.dataset.w! });
+    }));
+  }
+
+  // ── ruchy i animacja ──
+  let zajety = false;
+  const czekaj = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  async function przesun(id: string, droga: Pole[]) {
+    const p = pionki.get(id)!;
+    for (const pole of droga.slice(1)) {
+      const z = p.grupa.position.clone(), dok = XZ(pole).setY(0.06);
+      p.grupa.rotation.y = Math.atan2(dok.x - z.x, dok.z - z.z) + Math.PI;
+      const t0 = performance.now();
+      for (;;) {
+        const u = Math.min(1, (performance.now() - t0) / 230);
+        p.grupa.position.lerpVectors(z, dok, u);
+        if (u >= 1) break;
+        await new Promise(requestAnimationFrame);
+      }
+    }
+  }
+  async function zagraj(r: Ruch) {
+    if (zajety || stan.faza === 'koniec') return;
+    const przed = stan;
+    const droga = r.typ === 'idz' ? osiagalne(stan).find((o) => nazwaPola(o.pole) === r.pole)?.droga : null;
+    const w = wykonaj(stan, r);
+    if (!w.ok) { mow(`⚠ ${w.blad}`); rysujHud(); return; }
+    zajety = true;
+    const kto = aktywny(przed).id;
+    if (droga) await przesun(kto, droga);
+    stan = w.stan;
+    for (const z of w.zdarzenia) mow(z.tekst);
+    // skrót Kuli albo pole po drodze mogły przenieść pionek gdzie indziej
+    for (const g of stan.gracze) pionki.get(g.id)!.grupa.position.copy(XZ(g.pole)).setY(0.06);
+    rysujHud();
+    zajety = false;
+    tura();
+  }
+  async function tura() {
+    if (stan.faza === 'koniec') return;
+    const a = aktywny(stan);
+    if (!a.bot) return;
+    await czekaj(stan.faza === 'rzut' ? 700 : 450);
+    await zagraj(ruchBota(stan));
+  }
+
+  hud.querySelectorAll<HTMLButtonElement>('button[data-r]').forEach((b) => b.addEventListener('click', () => {
+    const r = b.dataset.r!;
+    if (r === 'piec') return pokazPiec();
+    if (r === 'kula') { mow(t(`🔮 Magiczna Kula budzi się sama: ${stan.zasady === 'ruch' ? 'w trybie 1 Ruch / Tura przy każdym kroku (rzadko), na polach Kul (zawsze)' : 'na polach Kul'} — podpowiedź, nagroda, skrót albo pułapka. Wszystko z ziarna rundy.`, `🔮 The Magic Orb wakes by itself: ${stan.zasady === 'ruch' ? 'in 1 Move / Turn on every step (rarely), on Orb squares (always)' : 'on Orb squares'} — a hint, a reward, a shortcut or a trap. All from the round seed.`)); return rysujHud(); }
+    if (r === 'slowo') { mow(t('✨ Wytwarzanie przedmiotu w Mini-Katedrze Słowo (Sculta) to krok A2 — dziś Twój przedmiot przyszedł z ziarna rundy, a zmienia go Piec.', '✨ Crafting the item in the Mini-Cathedral Word (Sculta) is step A2 — today your item comes from the round seed, and the Furnace changes it.')); return rysujHud(); }
+    zagraj({ typ: r } as Ruch);
+  }));
+
+  // klik w pole
+  const rc = new THREE.Raycaster(), mysz = new THREE.Vector2();
+  let wcisniete: { x: number; y: number } | null = null;
+  renderer.domElement.addEventListener('pointerdown', (e) => { wcisniete = { x: e.clientX, y: e.clientY }; });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (!wcisniete || Math.hypot(e.clientX - wcisniete.x, e.clientY - wcisniete.y) > 6) return;
+    mysz.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    rc.setFromCamera(mysz, kamera);
+    const traf = rc.intersectObjects(pola)[0];
+    if (!traf || aktywny(stan).bot) return;
+    const p = traf.object.userData.pole as Pole;
+    if (stan.faza === 'ruch') zagraj({ typ: 'idz', pole: nazwaPola(p) });
+  });
+  addEventListener('keydown', (e) => {
+    if (aktywny(stan).bot) return;
+    if (e.code === 'Space' && stan.faza === 'rzut') { e.preventDefault(); zagraj({ typ: 'rzut' }); }
+    if (e.code === 'Enter' && stan.faza === 'akcja') zagraj({ typ: 'koniec' });
+  });
+
+  // ── pętla ──
+  const zegar = new THREE.Clock();
+  const poprzednie = new Map<string, THREE.Vector3>();
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(zegar.getDelta(), 0.1), czas = zegar.elapsedTime;
+    sterowanie.update();
+    krysztal.rotation.y = czas * 0.8; krysztal.position.y = 1.25 + Math.sin(czas * 1.6) * 0.06;
+    (wiazka.material as THREE.MeshBasicMaterial).opacity = 0.18 + Math.sin(czas * 1.3) * 0.05;
+    promien.intensity = 16 + Math.sin(czas * 2.1) * 3;
+    zar.intensity = 5 + Math.sin(czas * 9) * 1.2 + Math.sin(czas * 23) * 0.6;
+    kule.forEach((k, i) => { k.position.y = 1.5 + Math.sin(czas * 1.4 + i) * 0.05; (k.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.1 + Math.sin(czas * 2 + i) * 0.4; });
+    pieczecie.forEach((p, i) => { p.krag.rotation.z = czas * (0.6 + i * 0.1); p.nr.position.y = 0.6 + Math.sin(czas * 2 + i) * 0.05; });
+    for (const [id, p] of pionki) {
+      const st = poprzednie.get(id) ?? p.grupa.position.clone();
+      const v = dt > 0 ? st.distanceTo(p.grupa.position) / dt : 0;
+      poprzednie.set(id, p.grupa.position.clone());
+      p.krok?.(dt, v);
+    }
+    const c = document.getElementById('arena-czas');
+    if (c) { const s = Math.floor((performance.now() - startSesji) / 1000); c.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+    renderer.render(scena, kamera);
+  });
+
+  void PIEDESTAL; void K;
+  gra.stan = 'gotowa';
+  rysujHud();
+  tura();
+}
