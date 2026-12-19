@@ -35,6 +35,7 @@ import { kartaOgledzin, daSiePodniesc } from './silnik/ogledziny.ts';
 import { wybierzCialo } from './towarzysz/cialo.ts';
 import { czytajUstawienia, czytajKlucz } from './towarzysz/ustawienia.ts';
 import { zapytajModel } from './towarzysz/agent/model.ts';
+import { zapamietajSlowo } from './arena/przedmiotBiegu.ts';
 import { zasil, zbierzOdkrycia } from './towarzysz/punkty.ts';
 import { aura as auraNasiona } from './towarzysz/drzewko.ts';
 import { pokazStart, adresGry, KLUCZ_OSTATNIEGO } from './start/ekranStartowy.ts';
@@ -367,7 +368,10 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       if (PROBA !== null) { komunikat(t('Ołtarz Słowa śpi w próbie Stada.', 'The Altar of the Word sleeps in the Herd trial.')); return; }
       karta.slowo(el.id, oltarz.slowa(), async (slowo, postep) => {
         const w = await oltarz.stworz(slowo, a.miejsce, a.wysokosc, { model: modelRzezbiarza, postep });
-        return w.ok && a.po ? { ...w, komunikat: `${w.komunikat} ${a.po}` } : w;
+        // ♟️ ACH SQUER: słowo z cechami przedmiotu idzie z graczem na arenę (sessionStorage biegu)
+        const naArene = w.ok && !AGENT && zapamietajSlowo(slowo) ? t(' ♟️ Ten przedmiot zabierzesz na arenę Kratko-Achy.', ' ♟️ You will take this item to the Ach Squer arena.') : '';
+        const w2 = naArene ? { ...w, komunikat: w.komunikat + naArene } : w;
+        return w2.ok && a.po ? { ...w2, komunikat: `${w2.komunikat} ${a.po}` } : w2;
       });
     }
     else if (a.rodzaj === 'kreator') karta.wlasna(el.id, (k, z) => kartaKreatora(k, z, { graj: (p) => void grajPokoj(p), udostepnij,

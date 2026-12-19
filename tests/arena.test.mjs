@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const GRA = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.location ??= { search: '', hash: '', pathname: '/' };
 const A = await import(pathToFileURL(path.join(GRA, 'src/arena/zasady.ts')).href);
-const { nowaRunda, wykonaj, dozwolone, ruchBota, osiagalne, aktywny, nazwaPola, pole, PIEDESTAL, STARTY, zablokowane, obok, opisStanu, czyPrzedmiot, tytulCelu } = A;
+const { nowaRunda, wykonaj, dozwolone, ruchBota, osiagalne, aktywny, nazwaPola, pole, PIEDESTAL, STARTY, zablokowane, obok, opisStanu, czyPrzedmiot, tytulCelu, przedmiotZeSlowa, moznaWytworzyc, SLOWO_SCULTY, CECHY } = A;
 
 const dwoch = (o = {}) => ({ gracze: [{ id: 'ty', nazwa: 'Ty', postac: 'miniziarna' }, { id: 'bot', nazwa: 'Bot', postac: 'babelmgla', bot: true }], ...o });
 const k = (p) => nazwaPola(p);
@@ -17,7 +17,8 @@ const zrob = (s, r) => { const w = wykonaj(s, r); assert.equal(w.ok, true, w.bla
 function graj(s, max = 5000) {
   for (let i = 0; i < max && s.faza !== 'koniec'; i++) {
     const r = ruchBota(s);
-    assert.ok(dozwolone(s).some((d) => JSON.stringify(d) === JSON.stringify(r)), `bot chce niedozwolony ruch ${JSON.stringify(r)} w fazie ${s.faza}`);
+    const jak = (d) => d.typ === 'wytworz' ? 'wytworz' : JSON.stringify(d);
+    assert.ok(dozwolone(s).some((d) => jak(d) === jak(r)), `bot chce niedozwolony ruch ${JSON.stringify(r)} w fazie ${s.faza}`);
     s = zrob(s, r);
   }
   return s;
@@ -46,7 +47,7 @@ test('to samo ziarno = ta sama runda; plansza poprawna dla 300 ziaren', () => {
 
 test('adventure: rzut, ruch tylko w zasięgu, nie przez Piedestał ani Piec, zły ruch nie zmienia stanu', () => {
   let s = nowaRunda(7, dwoch());
-  assert.deepEqual(dozwolone(s), [{ typ: 'rzut' }]);
+  assert.deepEqual(dozwolone(s), [{ typ: 'rzut' }, { typ: 'wytworz', slowo: '' }]);
   assert.equal(wykonaj(s, { typ: 'idz', pole: 'C2' }).ok, false);
   s = zrob(s, { typ: 'rzut' });
   assert.ok(s.rzut >= 1 && s.rzut <= 6);
@@ -168,4 +169,60 @@ test('opis dla Towarzysza: zagadka, przedmiot, pola', () => {
   assert.match(o, /materiał: \?/);
   assert.match(o, /Piedestał: D4–E5/);
   assert.match(o, new RegExp(`Stoisz na ${k(STARTY[0])}`));
+});
+
+// ── A2: Mini-Katedra: Słowo ──
+const SUROWY = { rodzaj: 'klucz', material: 'drewno', zywiol: 'woda' };
+
+test('słowo → cechy: PL z odmianą i ogonkami, EN, tytuły zagadek; milczące cechy zostają', () => {
+  assert.deepEqual(przedmiotZeSlowa('srebrna lampa wiatru', SUROWY).przedmiot, { rodzaj: 'lampa', material: 'srebro', zywiol: 'powietrze' });
+  assert.deepEqual(przedmiotZeSlowa('Złota Korona Płomienia', SUROWY).przedmiot, { rodzaj: 'korona', material: 'zloto', zywiol: 'ogien' });
+  assert.deepEqual(przedmiotZeSlowa('Crystal Chalice of the Spring', SUROWY).przedmiot, { rodzaj: 'kielich', material: 'krysztal', zywiol: 'woda' });
+  assert.deepEqual(przedmiotZeSlowa('kryształowa róża ziemi', SUROWY).przedmiot, { rodzaj: 'roza', material: 'krysztal', zywiol: 'ziemia' });
+  assert.deepEqual(przedmiotZeSlowa('Miecz Nasiona', SUROWY), { przedmiot: { rodzaj: 'miecz', material: 'drewno', zywiol: 'ziemia' }, rozpoznane: ['rodzaj', 'zywiol'] });
+  assert.deepEqual(przedmiotZeSlowa('nic tu nie ma', SUROWY).rozpoznane, []);
+  // pierwsze trafienie w cesze wygrywa
+  assert.equal(przedmiotZeSlowa('złoty srebrny klucz', SUROWY).przedmiot.material, 'zloto');
+  // każde id cechy rozpoznaje samo siebie (bot mówi id) i każdy rodzaj ma słowo dla Sculty
+  for (const c of ['rodzaj', 'material', 'zywiol']) for (const w of CECHY[c]) assert.equal(przedmiotZeSlowa(w, SUROWY).przedmiot[c], w, w);
+  for (const r of CECHY.rodzaj) assert.ok(SLOWO_SCULTY[r]);
+  // każdy tytuł zagadki wytwarza rodzaj i żywioł celu
+  for (let z = 1; z <= 60; z++) { const s = nowaRunda(z, dwoch()); const p = przedmiotZeSlowa(tytulCelu(s.cel), SUROWY).przedmiot; assert.equal(p.rodzaj, s.cel.rodzaj); assert.equal(p.zywiol, s.cel.zywiol); }
+});
+
+test('wytwórz: raz na rundę, na początku tury, nie kończy tury; słowo bez cech odrzucone', () => {
+  let s = nowaRunda(4, dwoch());
+  assert.ok(moznaWytworzyc(s));
+  assert.equal(wykonaj(s, { typ: 'wytworz', slowo: 'piękny dzień' }).ok, false);
+  s = zrob(s, { typ: 'wytworz', slowo: 'srebrna lampa wiatru' });
+  assert.deepEqual(s.gracze[0].przedmiot, { rodzaj: 'lampa', material: 'srebro', zywiol: 'powietrze' });
+  assert.equal(s.gracze[0].slowo, 'srebrna lampa wiatru');
+  assert.equal(aktywny(s).id, 'ty'); assert.equal(s.faza, 'rzut');
+  assert.equal(wykonaj(s, { typ: 'wytworz', slowo: 'złoty klucz' }).ok, false);   // drugi raz
+  s = zrob(s, { typ: 'rzut' });
+  // adventure: po rzucie już nie (bot ma swoje — jego tura)
+  let b = nowaRunda(4, dwoch()); b = zrob(b, { typ: 'rzut' });
+  assert.equal(wykonaj(b, { typ: 'wytworz', slowo: 'złoty klucz' }).ok, false);
+  // 1 Ruch / Tura: przed krokiem tak, po kroku nie
+  let r = nowaRunda(4, dwoch({ zasady: 'ruch' }));
+  assert.ok(moznaWytworzyc(r));
+  r = zrob(r, { typ: 'idz', pole: k(osiagalne(r)[0].pole) });
+  assert.equal(moznaWytworzyc(r), false);
+});
+
+test('przedmiot z Mini-Katedry: słowo z biegu daje startowy przedmiot, a plansza zostaje ta sama', () => {
+  const bez = nowaRunda(9, dwoch());
+  const z = nowaRunda(9, { gracze: [{ id: 'ty', nazwa: 'Ty', postac: 'miniziarna', slowo: 'złoty miecz' }, { id: 'bot', nazwa: 'Bot', postac: 'babelmgla', bot: true }] });
+  assert.deepEqual(z.pieczecie, bez.pieczecie); assert.deepEqual(z.cel, bez.cel); assert.deepEqual(z.gracze[1].przedmiot, bez.gracze[1].przedmiot);
+  assert.deepEqual(z.gracze[0].przedmiot, { ...bez.gracze[0].przedmiot, rodzaj: 'miecz', material: 'zloto' });
+  assert.equal(z.gracze[0].slowo, 'złoty miecz'); assert.equal(z.gracze[0].wytworzyl, false);   // z biegu nie zjada słowa rundy
+});
+
+test('bot wytwarza przedmiot z tego, co wie (rodzaj i żywioł z tytułu)', () => {
+  const s = nowaRunda(12, { gracze: [{ id: 'b', nazwa: 'B', postac: 'x', bot: true, przedmiot: { rodzaj: 'klucz', material: 'drewno', zywiol: 'woda' } }] });
+  if (s.cel.rodzaj === 'klucz' && s.cel.zywiol === 'woda') return;
+  const r = ruchBota(s);
+  assert.equal(r.typ, 'wytworz');
+  const po = zrob(s, r);
+  assert.equal(po.gracze[0].przedmiot.rodzaj, s.cel.rodzaj); assert.equal(po.gracze[0].przedmiot.zywiol, s.cel.zywiol);
 });

@@ -20,7 +20,8 @@ import { SYSTEM_RZEZBIARZA, pytanieOPrzepis, czytajPrzepis } from './przepisSlow
 export interface WynikSlowa { ok: boolean; slowo?: string; komunikat: string; ms?: number; zPamieci?: boolean; slowa?: string[]; zrodlo?: string }
 /** Model AI gracza: (system, polecenie) → surowy tekst odpowiedzi; błąd = wyjątek z powodem. */
 export type ModelRzezbiarza = (system: string, prompt: string) => Promise<string>;
-export interface OpcjeSlowa { model?: ModelRzezbiarza; postep?: (tekst: string) => void }
+/** `zalazekBezModelu`: nieznane słowo bez modelu gracza = od razu zalążek (arena ACH SQUER — przedmiot ma cechy, bryła to oprawa). */
+export interface OpcjeSlowa { model?: ModelRzezbiarza; postep?: (tekst: string) => void; zalazekBezModelu?: boolean }
 interface OdpowiedzMostu { adres?: string; slowo?: string; ms?: number; zPamieci?: boolean; zrodlo?: string; pominiete?: number; message?: string; slowa?: string[]; nowe?: boolean; bledy?: string[] }
 export interface OltarzSlowa {
   stworz(slowo: string, miejsce: Wektor3, wysokosc: number, opcje?: OpcjeSlowa): Promise<WynikSlowa>;
@@ -28,6 +29,8 @@ export interface OltarzSlowa {
   krok(dt: number, czas: number): void;
   /** Słowo bryły, która teraz stoi (do testów). */
   obecne(): string | null;
+  /** Grupa bryły, która teraz stoi (arena przenosi ją na Piedestał). */
+  grupa(): THREE.Group | null;
 }
 
 const CZAS_WZROSTU = 1.2;
@@ -91,6 +94,12 @@ export function utworzOltarzSlowa(scena: THREE.Scene): OltarzSlowa {
           o = z;
         }
       }
+      if (o.r.status === 404 && o.j.nowe && !opcje.model && opcje.zalazekBezModelu) {
+        opcje.postep?.(t('💎 Ołtarz kładzie zalążek…', '💎 The altar lays a seed crystal…'));
+        const z = await wyslij({ slowo, zalazek: true });
+        if (!z) return milczy;
+        o = z;
+      }
       const { r, j } = o;
       if (r.status === 403) return { ok: false, komunikat: t('Ołtarz słucha tylko na komputerze Katedry.', 'The altar listens only on the Cathedral computer.') };
       if (!r.ok || !j.adres) return { ok: false, komunikat: [uwaga, j.message || t(`Ołtarz milczy (${r.status}).`, `The altar is silent (${r.status}).`)].filter(Boolean).join(' '), slowa: j.slowa };
@@ -128,5 +137,6 @@ export function utworzOltarzSlowa(scena: THREE.Scene): OltarzSlowa {
       biezaca.swiatlo.intensity = p < 1 ? 6 * Math.sin(p * Math.PI) + 1.2 * p : 1.2 + Math.sin(czas * 2) * 0.25;
     },
     obecne: () => biezaca?.slowo ?? null,
+    grupa: () => biezaca?.grupa ?? null,
   };
 }

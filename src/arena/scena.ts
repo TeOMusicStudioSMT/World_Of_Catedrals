@@ -3,8 +3,10 @@
  * Sala z kamienia, plansza 8×8 (A–H, 1–8), Piedestał w środku ze złotą kolumną światła, pieczęcie 1→2→3, Piec Alchemiczny,
  * dwie Magiczne Kule i pionki-postacie. Zasady — wyłącznie src/arena/zasady.ts (tu nic się nie liczy, tylko rysuje i klika).
  *
- * UCZCIWIE (A1): „Wytwórz przedmiot” w Mini-Katedrze Słowo to krok A2 — dziś przedmiot gracza dostaje się z ziarna,
- * a przycisk mówi to wprost. Sojusze i Multiplayer to B2/B3 — zakładki widać, są wyłączone.
+ * ✨ A2: „Wytwórz przedmiot” = słowo gracza → cechy (zasady, deterministycznie) + bryła Sculty na Ołtarzu przy planszy
+ * (słowo rodzaju; nieznane — model gracza z Panelu, inaczej zalążek). Słowo z Ołtarza Mini-Katedry przychodzi z biegu
+ * (sessionStorage, przedmiotBiegu.ts). Wygrana przenosi bryłę na Piedestał.
+ * Sojusze i Multiplayer to B2/B3 — zakładki widać, są wyłączone.
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -14,9 +16,14 @@ import { adresBryly } from '../silnik/adresy.ts';
 import { doWysokosci } from '../silnik/pokoj.ts';
 import { materialPowierzchni } from '../silnik/tekstury.ts';
 import { zalozBohatera, POSTACI, type Postac } from '../silnik/bohater.ts';
+import { utworzOltarzSlowa } from '../silnik/oltarzSlowa.ts';
+import { czytajUstawienia, czytajKlucz } from '../towarzysz/ustawienia.ts';
+import { zapytajModel } from '../towarzysz/agent/model.ts';
+import { czytajSlowo } from './przedmiotBiegu.ts';
 import {
   BOK, KOLUMNY, PIEDESTAL, CECHY, NAZWY_CECH, NAZWA_CECHY, SLOWA, K,
   nowaRunda, wykonaj, dozwolone, osiagalne, aktywny, ruchBota, nazwaPola, tytulCelu, opisPrzedmiotu,
+  przedmiotZeSlowa, moznaWytworzyc, SLOWO_SCULTY, MAX_SLOWA,
   type StanAreny, type Ruch, type Pole, type Zasady, type Cecha,
 } from './zasady.ts';
 
@@ -79,6 +86,14 @@ const STYL = `
 #arena-piec { bottom: 84px; left: 50%; transform: translateX(-50%); padding: 12px; font-size: 13px; display: none; }
 #arena-piec .r { display: flex; gap: 6px; align-items: center; margin: 4px 0; flex-wrap: wrap; }
 #arena-piec .r b { width: 70px; color: ${ZLOTO}; font-weight: 400; }
+#arena-slowo { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 40px)); padding: 16px; font-size: 13px; display: none; }
+#arena-slowo input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 8px 10px; margin: 6px 0 8px; color: #fff4d6;
+  background: rgba(0,0,0,.45); border: 1px solid #b8893f; border-radius: 7px; }
+#arena-slowo .podglad td { padding: 2px 8px 2px 0; } #arena-slowo .podglad td.nowe { color: #ffe08a; } #arena-slowo .podglad td.stare { color: #8f8574; }
+#arena-slowo .r { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+#arena-slowo .uwaga { font-size: 11px; color: #b9a98a; }
+#arena-zagadka .slowo { font-size: 12px; color: #e8d6a8; font-style: italic; margin: 4px 0; }
+#arena-zagadka button { margin-top: 8px; width: 100%; }
 #arena-koniec { top: 40%; left: 50%; transform: translate(-50%, -50%); padding: 22px 30px; text-align: center; font-size: 18px; display: none; }
 `;
 
@@ -91,10 +106,11 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   document.title = t('Kratko-Achy: Eskapada · RooM Companion', 'Ach Squer: Escapade · RooM Companion');
   for (const id of ['hud', 'pomoc', 'odnowa']) { const e = document.getElementById(id); if (e) e.style.display = 'none'; }
 
+  const slowoBiegu = czytajSlowo();
   let stan: StanAreny = nowaRunda(ziarno, {
     zasady,
     gracze: [
-      { id: 'ty', nazwa: t('Teogochi', 'Teogochi'), postac: mojaPostac },
+      { id: 'ty', nazwa: t('Teogochi', 'Teogochi'), postac: mojaPostac, ...(slowoBiegu ? { slowo: slowoBiegu } : {}) },
       ...(solo ? [] : [{ id: 'bot', nazwa: t('Rywal Bot', 'Rival Bot'), postac: 'babelmgla', bot: true }]),
     ],
   });
@@ -192,6 +208,26 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     return kula;
   });
 
+  // ✨ Ołtarz Słowa przy planszy (lewy przedni róg — prawy zasłania Kronika): tu rośnie bryła przedmiotu gracza
+  const MIEJSCE_OLTARZA: [number, number, number] = [-5.6, 0.62, 2.9];
+  const cokol = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 0.6, 24), materialPowierzchni('marmur', '#efe6d2', 16));
+  cokol.position.set(MIEJSCE_OLTARZA[0], 0.3, MIEJSCE_OLTARZA[2]); cokol.castShadow = true; cokol.receiveShadow = true; scena.add(cokol);
+  const podpisOltarza = new THREE.Sprite(new THREE.SpriteMaterial({ map: napis('✨', '#ffe6a6', 80), depthWrite: false }));
+  podpisOltarza.scale.setScalar(0.5); podpisOltarza.position.set(MIEJSCE_OLTARZA[0], 2.1, MIEJSCE_OLTARZA[2]); scena.add(podpisOltarza);
+  const oltarz = utworzOltarzSlowa(scena);
+  const modelGracza = (system: string, prompt: string) => { const u = czytajUstawienia(); return zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, system, prompt, AbortSignal.timeout(180_000)); };
+  let rzezbi = false;
+  async function wyrzezb() {
+    const ja = stan.gracze.find((g) => g.id === 'ty')!;
+    if (rzezbi) return;
+    rzezbi = true;
+    const w = await oltarz.stworz(SLOWO_SCULTY[ja.przedmiot.rodzaj], MIEJSCE_OLTARZA, 1.0, { model: modelGracza, zalazekBezModelu: true, postep: (x) => { mow(x); rysujHud(); } });
+    rzezbi = false;
+    mow(w.ok ? w.komunikat : t(`🗿 Bryły nie będzie (${w.komunikat}) — przedmiot i tak ma swoje cechy.`, `🗿 No shape this time (${w.komunikat}) — the item still has its traits.`));
+    gra.slowoBryla = oltarz.obecne();
+    rysujHud();
+  }
+
   // pionki
   const pionki = new Map<string, { grupa: THREE.Group; krok?: (dt: number, v: number) => void }>();
   for (const g of stan.gracze) {
@@ -230,6 +266,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     <div id="arena-prawa"><div id="arena-stado" class="pan"></div><div id="arena-dziennik" class="pan"></div></div>
     <div id="arena-piec" class="pan"></div>
     <div id="arena-koniec" class="pan"></div>
+    <div id="arena-slowo" class="pan"></div>
     <div id="arena-dol" class="pan">
       <div id="arena-kosc">–</div>
       <button data-r="rzut">🎲 ${t('RZUĆ KOŚCIĄ', 'ROLL THE DIE')}</button>
@@ -265,7 +302,11 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
       ${NAZWY_CECH.map((c) => `<tr><td>${NAZWA_CECHY[c]}</td><td class="${ja.wie[c] ? '' : 'nie'}">${ja.wie[c] ? SLOWA[ja.wie[c]!] : '?'}</td><td class="${ozn(c)}">${SLOWA[ja.przedmiot[c]]}</td></tr>`).join('')}</table>
       <div>${t('Pieczęcie', 'Seals')}: ${[0, 1, 2].map((i) => (i < ja.pieczecie ? '◆' : '◇')).join(' ')} · ${t('następna', 'next')}: ${ja.pieczecie < 3 ? `${ja.pieczecie + 1} (${nazwaPola(stan.pieczecie[ja.pieczecie])})` : t('Piedestał D4–E5', 'Pedestal D4–E5')}</div>
       ${ja.sprawdzone ? `<div>${t('Ostatnie sprawdzenie', 'Last check')}: ${ja.sprawdzone.length}/3</div>` : ''}
+      ${ja.slowo ? `<div class="slowo">✨ ${t('słowo', 'word')}: „${ja.slowo}”${ja.wytworzyl ? '' : t(' (z Mini-Katedry)', ' (from the Mini-Cathedral)')}</div>` : ''}
+      <button data-slowo="1" ${mojaKolej && moznaWytworzyc(stan) ? 'class="wl"' : 'disabled'}>✨ ${ja.wytworzyl ? t('PRZEDMIOT WYTWORZONY', 'ITEM CRAFTED') : t('WYTWÓRZ PRZEDMIOT', 'CRAFT THE ITEM')}</button>
       <div class="uwaga">1 · ${t('Runa Materiału', 'Rune of Material')} &nbsp; 2 · ${t('Odbicie', 'Reflection')} &nbsp; 3 · ${t('Pieczęć Piedestału', 'Pedestal Seal')} · Piec: ${nazwaPola(stan.piec)} · ${t('Kule', 'Orbs')}: ${stan.kule.map(nazwaPola).join(', ')}</div>`;
+    el('arena-zagadka').querySelector('button[data-slowo]')?.addEventListener('click', pokazSlowo);
+    przyciskSlowa().disabled = !(mojaKolej && moznaWytworzyc(stan));
     el('arena-stado').innerHTML = `<h3>${t('Stado Teogochi / Sojusze', 'Teogochi herd / Alliances')}</h3>` + stan.gracze.map((g) => `
       <div class="g ${g === akt ? 'akt' : ''}">${g.bot ? '🤖' : '🐾'} <b>${g.nazwa}</b> · ${nazwaPola(g.pole)}
       <small>${t('pieczęcie', 'seals')} ${g.pieczecie}/3${g.bonus ? ` · +${g.bonus}` : ''}${g.czeka ? ` · ${t('w pułapce', 'trapped')}` : ''}${g.bot ? '' : ` · ${opisPrzedmiotu(g.przedmiot)}`}</small></div>`).join('')
@@ -296,6 +337,37 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
         <button onclick="location.search='${adres({ ziarno: String((ziarno * 48271 + 11) % 2147483647) }).slice(1)}'">↻ ${t('Nowa runda', 'New round')}</button>`;
     }
     zglos();
+  }
+
+  const przyciskSlowa = () => hud.querySelector<HTMLButtonElement>('button[data-r="slowo"]')!;
+  // ✨ Mini-Katedra: Słowo — karta z podglądem cech na żywo
+  function pokazSlowo() {
+    const ja = stan.gracze.find((g) => g.id === 'ty')!;
+    if (aktywny(stan).id !== 'ty' || !moznaWytworzyc(stan)) return;
+    const k = el('arena-slowo');
+    k.style.display = 'block';
+    k.innerHTML = `<h3>✨ ${t('Mini-Katedra: Słowo — wytwórz przedmiot', 'Mini-Cathedral: Word — craft the item')}</h3>
+      <div>${t('Wypowiedz przedmiot słowami: rodzaj, materiał, żywioł. Raz na rundę; potem zmienia go już tylko Piec.', 'Speak the item in words: kind, material, element. Once per round; after that only the Furnace changes it.')}</div>
+      <input maxlength="${MAX_SLOWA}" placeholder="${t('np. srebrna lampa wiatru', 'e.g. silver lamp of the wind')}" value="${(ja.slowo ?? '').replace(/"/g, '&quot;')}">
+      <table class="podglad"></table>
+      <div class="uwaga">${t('Rozpoznaję: ', 'I know: ')}${(['rodzaj', 'material', 'zywiol'] as Cecha[]).map((c) => `${NAZWA_CECHY[c]} — ${(CECHY[c] as readonly string[]).map((w) => SLOWA[w]).join(', ')}`).join(' · ')}</div>
+      <div class="r"><button data-x="1">✕ ${t('anuluj', 'cancel')}</button><button data-ok="1" class="wl">✨ ${t('WYTWÓRZ', 'CRAFT')}</button></div>`;
+    const pole = k.querySelector('input')!, podglad = k.querySelector('.podglad')!, ok = k.querySelector<HTMLButtonElement>('button[data-ok]')!;
+    const odswiez = () => {
+      const w = przedmiotZeSlowa(pole.value, ja.przedmiot);
+      podglad.innerHTML = NAZWY_CECH.map((c) => `<tr><td>${NAZWA_CECHY[c]}</td><td class="${w.rozpoznane.includes(c) ? 'nowe' : 'stare'}">${SLOWA[w.przedmiot[c]]}${w.rozpoznane.includes(c) ? '' : t(' (bez zmian)', ' (unchanged)')}</td></tr>`).join('');
+      ok.disabled = !w.rozpoznane.length;
+    };
+    pole.addEventListener('input', odswiez);
+    pole.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && !ok.disabled) ok.click(); if (e.key === 'Escape') k.style.display = 'none'; });
+    k.querySelector('button[data-x]')!.addEventListener('click', () => { k.style.display = 'none'; });
+    ok.addEventListener('click', async () => {
+      k.style.display = 'none';
+      const przed = stan;
+      await zagraj({ typ: 'wytworz', slowo: pole.value });
+      if (stan !== przed && stan.gracze.find((g) => g.id === 'ty')!.wytworzyl) void wyrzezb();
+    });
+    odswiez(); pole.focus(); pole.select();
   }
 
   // Piec: wybór cechy
@@ -344,7 +416,20 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     for (const g of stan.gracze) pionki.get(g.id)!.grupa.position.copy(XZ(g.pole)).setY(0.06);
     rysujHud();
     zajety = false;
+    if (stan.zwyciezca === 'ty') naPiedestal();
     tura();
+  }
+  /** 🏆 Wygrana: bryła przedmiotu płynie z Ołtarza na Piedestał. */
+  async function naPiedestal() {
+    const b = oltarz.grupa();
+    if (!b) return;
+    const z = b.position.clone(), dok = new THREE.Vector3(0, 0.72, 0), t0 = performance.now();
+    for (;;) {
+      const u = Math.min(1, (performance.now() - t0) / 1600), e = u * u * (3 - 2 * u);
+      b.position.lerpVectors(z, dok, e); b.position.y += Math.sin(u * Math.PI) * 1.6;
+      if (u >= 1) break;
+      await new Promise(requestAnimationFrame);
+    }
   }
   async function tura() {
     if (stan.faza === 'koniec') return;
@@ -358,7 +443,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     const r = b.dataset.r!;
     if (r === 'piec') return pokazPiec();
     if (r === 'kula') { mow(t(`🔮 Magiczna Kula budzi się sama: ${stan.zasady === 'ruch' ? 'w trybie 1 Ruch / Tura przy każdym kroku (rzadko), na polach Kul (zawsze)' : 'na polach Kul'} — podpowiedź, nagroda, skrót albo pułapka. Wszystko z ziarna rundy.`, `🔮 The Magic Orb wakes by itself: ${stan.zasady === 'ruch' ? 'in 1 Move / Turn on every step (rarely), on Orb squares (always)' : 'on Orb squares'} — a hint, a reward, a shortcut or a trap. All from the round seed.`)); return rysujHud(); }
-    if (r === 'slowo') { mow(t('✨ Wytwarzanie przedmiotu w Mini-Katedrze Słowo (Sculta) to krok A2 — dziś Twój przedmiot przyszedł z ziarna rundy, a zmienia go Piec.', '✨ Crafting the item in the Mini-Cathedral Word (Sculta) is step A2 — today your item comes from the round seed, and the Furnace changes it.')); return rysujHud(); }
+    if (r === 'slowo') return pokazSlowo();
     zagraj({ typ: r } as Ruch);
   }));
 
@@ -387,6 +472,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   renderer.setAnimationLoop(() => {
     const dt = Math.min(zegar.getDelta(), 0.1), czas = zegar.elapsedTime;
     sterowanie.update();
+    oltarz.krok(dt, czas);
     krysztal.rotation.y = czas * 0.8; krysztal.position.y = 1.25 + Math.sin(czas * 1.6) * 0.06;
     (wiazka.material as THREE.MeshBasicMaterial).opacity = 0.18 + Math.sin(czas * 1.3) * 0.05;
     promien.intensity = 16 + Math.sin(czas * 2.1) * 3;
@@ -406,6 +492,8 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
 
   void PIEDESTAL; void K;
   gra.stan = 'gotowa';
+  if (slowoBiegu) mow(t(`✨ Przedmiot z Mini-Katedry („${slowoBiegu}”): ${opisPrzedmiotu(stan.gracze[0].przedmiot)}.`, `✨ Item from the Mini-Cathedral (“${slowoBiegu}”): ${opisPrzedmiotu(stan.gracze[0].przedmiot)}.`));
   rysujHud();
+  if (slowoBiegu) void wyrzezb();
   tura();
 }

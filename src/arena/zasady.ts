@@ -58,6 +58,35 @@ const DOPELNIACZ: Record<string, string> = { ogien: t('Płomienia', 'of Flame'),
 export const tytulCelu = (c: Przedmiot) => `${SLOWA[c.rodzaj]} ${DOPELNIACZ[c.zywiol]}`;
 export const opisPrzedmiotu = (p: Przedmiot) => `${SLOWA[p.rodzaj]} · ${SLOWA[p.material]} · ${SLOWA[p.zywiol]}`;
 export const zgodne = (a: Przedmiot, b: Przedmiot) => NAZWY_CECH.filter((c) => a[c] === b[c]);
+/**
+ * ✨ Mini-Katedra: Słowo (A2) — przedmiot z wolnego słowa gracza, deterministycznie, bez modelu: każde słowo frazy
+ * (bez ogonków, małe litery) porównane z rdzeniami cech PL i EN („srebrna lampa wiatru”, „Silver Lantern of the Wind”).
+ * Pierwsze trafienie w cesze wygrywa; cechy, o których słowo milczy, zostają z `zapas` (obecny przedmiot).
+ */
+const RDZENIE: Record<string, RegExp> = {
+  klucz: /^(klucz|key)/, korona: /^(koron|crown|diadem)/, kielich: /^(kielich|chalice|puchar|cup|grail|graal)/,
+  lampa: /^(lamp|latarn|lantern|kaganek|kagan)/, miecz: /^(miecz|sword|ostrz|blade)/, roza: /^(roz(a|y|e|any|ana|ane|ami)?$|rose)/,
+  zloto: /^(zlot|zloc|gold)/, srebro: /^(srebr|silver)/, krysztal: /^(kryszta|crystal)/, drewno: /^(drewn|drzew|wood|debow|oak)/,
+  ogien: /^(ogien|ogni|ognist|plomie|plomien|fire|flame|zar$|zaru$)/, woda: /^(wod|zrodl|spring|water|rzek|river|morsk|sea$)/,
+  ziemia: /^(ziem|nasion|nasien|seed|earth|ziarn|grain)/, powietrze: /^(powietrz|wiatr|wind|air$|chmur|cloud|oddech)/,
+};
+const bezOgonkow = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+export const MAX_SLOWA = 80;
+export function przedmiotZeSlowa(slowo: string, zapas: Przedmiot): { przedmiot: Przedmiot; rozpoznane: Cecha[] } {
+  const p: Przedmiot = { ...zapas };
+  const rozpoznane: Cecha[] = [];
+  for (const wyraz of bezOgonkow(String(slowo).slice(0, MAX_SLOWA)).split(/[^a-z]+/).filter(Boolean)) {
+    for (const c of NAZWY_CECH) {
+      if (rozpoznane.includes(c)) continue;
+      const w = (CECHY[c] as readonly string[]).find((x) => RDZENIE[x].test(wyraz));
+      if (w) { p[c] = w; rozpoznane.push(c); break; }
+    }
+  }
+  return { przedmiot: p, rozpoznane };
+}
+/** Słowo, które rzeźbi Sculta dla rodzaju (most zna m.in. klucz, kielich, latarnia; reszta — model gracza albo zalążek). */
+export const SLOWO_SCULTY: Record<string, string> = { klucz: 'klucz', korona: 'korona', kielich: 'kielich', lampa: 'latarnia', miecz: 'miecz', roza: 'róża' };
+
 export function czyPrzedmiot(p: unknown): p is Przedmiot {
   const x = p as Record<string, unknown> | null;
   return !!x && NAZWY_CECH.every((c) => (CECHY[c] as readonly string[]).includes(String(x[c])));
@@ -88,6 +117,8 @@ export interface Gracz {
   /** co wie o celu */ wie: Partial<Przedmiot>;
   /** Odbicie i Piedestał: które cechy jego przedmiotu pasowały w chwili sprawdzenia */ sprawdzone: Cecha[] | null;
   bonus: number; czeka: number;
+  /** ✨ wytworzył już przedmiot ze słowa w tej rundzie (raz na rundę); `slowo` = jego słowo albo słowo z Mini-Katedry */
+  wytworzyl: boolean; slowo: string | null;
 }
 export interface Zdarzenie { gracz: string | null; rodzaj: string; tekst: string }
 export interface StanAreny {
@@ -101,7 +132,7 @@ export interface StanAreny {
   zwyciezca: string | null; koniecPowod: string | null;
   dziennik: Zdarzenie[];
 }
-export interface OpcjeRundy { zasady?: Zasady; gracze: { id: string; nazwa: string; postac: string; bot?: boolean; przedmiot?: Przedmiot }[] }
+export interface OpcjeRundy { zasady?: Zasady; gracze: { id: string; nazwa: string; postac: string; bot?: boolean; przedmiot?: Przedmiot; slowo?: string }[] }
 
 const zajetePrzez = (s: StanAreny, p: Pole) => s.gracze.find((g) => rowne(g.pole, p)) ?? null;
 /** Pole, na które się nie wchodzi: Piedestał i Piec. */
@@ -128,11 +159,16 @@ export function nowaRunda(ziarno: number, o: OpcjeRundy): StanAreny {
   const piec = wybierz(wolne().filter((p) => dystMety(p) >= 2 && p.k > 0 && p.k < BOK - 1 && p.w > 0 && p.w < BOK - 1 && ![...STARTY, ...pieczecie].some((q) => obok(p, q))));
   zajete.add(klucz(piec));
   const kule = [wybierz(wolne().filter((p) => p.k < 4)), wybierz(wolne().filter((p) => p.k >= 4))];
-  const gracze: Gracz[] = o.gracze.map((g, i) => ({
-    id: g.id, nazwa: g.nazwa, postac: g.postac, bot: !!g.bot, pole: STARTY[i],
-    przedmiot: czyPrzedmiot(g.przedmiot) ? { ...g.przedmiot } : { rodzaj: wybierz(CECHY.rodzaj), material: wybierz(CECHY.material), zywiol: wybierz(CECHY.zywiol) },
-    pieczecie: 0, wie: { rodzaj: cel.rodzaj, zywiol: cel.zywiol }, sprawdzone: null, bonus: 0, czeka: 0,
-  }));
+  const gracze: Gracz[] = o.gracze.map((g, i) => {
+    // surowy przedmiot losowany ZAWSZE (ta sama liczba losowań = ta sama runda, z przedmiotem z Mini-Katedry czy bez)
+    const surowy: Przedmiot = { rodzaj: wybierz(CECHY.rodzaj), material: wybierz(CECHY.material), zywiol: wybierz(CECHY.zywiol) };
+    const slowo = typeof g.slowo === 'string' && g.slowo.trim() ? g.slowo.trim().slice(0, MAX_SLOWA) : null;
+    const przedmiot = czyPrzedmiot(g.przedmiot) ? { ...g.przedmiot } : slowo ? przedmiotZeSlowa(slowo, surowy).przedmiot : surowy;
+    return {
+      id: g.id, nazwa: g.nazwa, postac: g.postac, bot: !!g.bot, pole: STARTY[i], przedmiot,
+      pieczecie: 0, wie: { rodzaj: cel.rodzaj, zywiol: cel.zywiol }, sprawdzone: null, bonus: 0, czeka: 0, wytworzyl: false, slowo,
+    };
+  });
   const zasady: Zasady = o.zasady === 'ruch' ? 'ruch' : 'adventure';
   const s: StanAreny = {
     wersja: 1, ziarno: ziarno >>> 0, zasady, cel, pieczecie, piec, kule, gracze, kolej: 0, tura: 1,
@@ -148,6 +184,8 @@ export type Ruch =
   | { typ: 'rzut' }
   | { typ: 'idz'; pole: string }
   | { typ: 'stoj' }
+  /** ✨ Mini-Katedra: Słowo — raz na rundę, na początku własnej tury (przed rzutem / przed krokiem); nie kończy tury */
+  | { typ: 'wytworz'; slowo: string }
   | { typ: 'piec'; cecha: Cecha; wartosc: string }
   | { typ: 'poloz' }
   | { typ: 'koniec' };
@@ -182,13 +220,18 @@ export function osiagalne(s: StanAreny): { pole: Pole; droga: Pole[] }[] {
 }
 export const obokPieca = (s: StanAreny, g: Gracz) => obok(g.pole, s.piec);
 export const obokPiedestalu = (g: Gracz) => PIEDESTAL.some((p) => obok(g.pole, p));
+/** Czy aktywny gracz może teraz wytworzyć przedmiot ze słowa. */
+export const moznaWytworzyc = (s: StanAreny) => s.faza !== 'koniec' && !aktywny(s).wytworzyl
+  && (s.faza === 'rzut' || (s.zasady === 'ruch' && s.faza === 'ruch' && s.rzut === null));
 
 /** Wszystkie dozwolone ruchy aktywnego gracza (UI, Towarzysz, testy). */
 export function dozwolone(s: StanAreny): Ruch[] {
   if (s.faza === 'koniec') return [];
   const g = aktywny(s);
-  if (s.faza === 'rzut') return [{ typ: 'rzut' }];
-  if (s.faza === 'ruch') return [...osiagalne(s).map((x) => ({ typ: 'idz', pole: nazwaPola(x.pole) }) as Ruch), { typ: 'stoj' }];
+  // ✨ „wytworz” przyjmuje dowolne słowo — tu stoi jako wzór z pustym słowem (UI i Towarzysz wpisują własne)
+  const slowo: Ruch[] = moznaWytworzyc(s) ? [{ typ: 'wytworz', slowo: '' }] : [];
+  if (s.faza === 'rzut') return [{ typ: 'rzut' }, ...slowo];
+  if (s.faza === 'ruch') return [...osiagalne(s).map((x) => ({ typ: 'idz', pole: nazwaPola(x.pole) }) as Ruch), { typ: 'stoj' }, ...slowo];
   const r: Ruch[] = [];
   if (obokPieca(s, g)) for (const c of NAZWY_CECH) for (const w of CECHY[c]) if (g.przedmiot[c] !== w) r.push({ typ: 'piec', cecha: c, wartosc: w });
   if (obokPiedestalu(g) && g.pieczecie >= 3) r.push({ typ: 'poloz' });
@@ -271,6 +314,15 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
   }
 
   switch (ruch.typ) {
+    case 'wytworz': {
+      if (!moznaWytworzyc(s)) return { ok: false, blad: g.wytworzyl ? t('Przedmiot ze słowa wytwarza się raz na rundę — teraz zmienia go już tylko Piec.', 'An item is crafted from a word once per round — now only the Furnace changes it.') : t('Słowo — na początku Twojej tury, przed ruchem.', 'The word — at the start of your turn, before moving.') };
+      const tekst = String(ruch.slowo ?? '').trim().slice(0, MAX_SLOWA);
+      const w = przedmiotZeSlowa(tekst, g.przedmiot);
+      if (!w.rozpoznane.length) return { ok: false, blad: t(`Słowo „${tekst}” nic nie mówi o przedmiocie — nazwij rodzaj, materiał albo żywioł (np. „srebrna lampa wiatru”).`, `The word “${tekst}” says nothing about an item — name a kind, material or element (e.g. “silver lamp of the wind”).`) };
+      g.przedmiot = w.przedmiot; g.wytworzyl = true; g.slowo = tekst; g.sprawdzone = null;
+      mow('wytworz', t(`✨ ${g.nazwa} wypowiada „${tekst}” — Mini-Katedra wytwarza: ${opisPrzedmiotu(g.przedmiot)}.`, `✨ ${g.nazwa} speaks “${tekst}” — the Mini-Cathedral crafts: ${opisPrzedmiotu(g.przedmiot)}.`));
+      break;
+    }
     case 'rzut': {
       if (s.faza !== 'rzut') return { ok: false, blad: t('Teraz nie rzuca się kością.', 'This is not the time to roll.') };
       const oczka = 1 + L.int(K);
@@ -344,6 +396,8 @@ export function ruchBota(s: StanAreny): Ruch {
   const g = aktywny(s);
   const zle = NAZWY_CECH.filter((c) => g.wie[c] !== undefined && g.przedmiot[c] !== g.wie[c]);
   const znaWszystko = NAZWY_CECH.every((c) => g.wie[c] !== undefined);
+  // ✨ raz na rundę: słowo z tego, co bot wie (materiał zgaduje z obecnego przedmiotu) — tylko gdy coś zmieni
+  if (moznaWytworzyc(s) && zle.length) return { typ: 'wytworz', slowo: NAZWY_CECH.map((c) => g.wie[c] ?? g.przedmiot[c]).join(' ') };
   if (s.faza === 'rzut') return { typ: 'rzut' };
   if (s.faza === 'akcja') {
     if (zle.length && obokPieca(s, g)) return { typ: 'piec', cecha: zle[0], wartosc: g.wie[zle[0]]! };
