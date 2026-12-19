@@ -60,7 +60,7 @@ export interface StanBiegu {
 export interface ArenaBiegu {
   faza: 'czeka' | 'gra' | 'gotowa';
   ziarno: number;
-  zasady: 'adventure' | 'ruch';
+  zasady: ZasadyBiegu;
   /** Ostatni pokój biegu — finał Księgi podpisuje się nim (świat, pokój, odcinek, odkrycia). */
   swiat?: string; pokoj?: string; nazwaPokoju?: string; eskapada?: string | null; odkrycia?: number;
   wynik?: 'wygrana' | 'porazka' | 'remis';
@@ -68,17 +68,25 @@ export interface ArenaBiegu {
   /** Ruchy, które wybrał model, i te, które za niego zagrała Wyrocznia (zła odpowiedź dwa razy / milczenie). */
   ruchyModelu?: number; zapasy?: number;
   powod?: string;
+  /** 🏅 A5d (tryb taktyczny): Chwała Towarzysza, miejsce w rankingu, odwiedzone budowle, wzorzec „3 z 9” (strzałki). */
+  chwala?: number; miejsce?: number; budowle?: number; wzorzec?: string;
 }
+export type ZasadyBiegu = 'adventure' | 'ruch' | 'taktyczny';
+/** Tryb areny z adresu biegu (`&zasady=ruch|taktyczny`); inny — Adventure. */
+export const zasadyBiegu = (v: string | null): ZasadyBiegu => v === 'ruch' || v === 'taktyczny' ? v : 'adventure';
 
 /** ♟️ Bieg z areną (`?towarzysz=1&ach=1`): ziarno planszy z punktu startu (ta sama trasa = ta sama arena). */
-export function arenaBiegu(start: { swiat: string; pokoj: string }, zasady: 'adventure' | 'ruch' = 'adventure'): ArenaBiegu {
+export function arenaBiegu(start: { swiat: string; pokoj: string }, zasady: ZasadyBiegu = 'adventure'): ArenaBiegu {
   return { faza: 'czeka', ziarno: ziarnoZ(`arena|${start.swiat}/${start.pokoj}|${Date.now() >>> 10}`) % 1_000_000 || 1, zasady };
 }
 
 /** 📜 Fakt areny do Księgi (czyste — test): jedna linijka, bez wnętrzności stanu. */
 export function faktArenyKsiegi(a: ArenaBiegu | undefined): FaktyBiegu['arena'] | undefined {
   if (!a || a.faza !== 'gotowa' || !a.wynik) return undefined;
-  return { wynik: a.wynik, zasady: a.zasady, ziarno: a.ziarno, tury: a.tury ?? 0, cel: a.cel ?? '', przedmiot: a.przedmiot ?? '', ruchyModelu: a.ruchyModelu ?? 0, zapasy: a.zapasy ?? 0 };
+  return {
+    wynik: a.wynik, zasady: a.zasady, ziarno: a.ziarno, tury: a.tury ?? 0, cel: a.cel ?? '', przedmiot: a.przedmiot ?? '', ruchyModelu: a.ruchyModelu ?? 0, zapasy: a.zapasy ?? 0,
+    ...(a.zasady === 'taktyczny' ? { chwala: a.chwala ?? 0, miejsce: a.miejsce ?? 0, budowle: a.budowle ?? 0, ...(a.wzorzec ? { wzorzec: a.wzorzec } : {}) } : {}),
+  };
 }
 
 /**
@@ -295,7 +303,7 @@ export function uruchomOgladanie(o: {
     stan.arena = { ...stan.arena, faza: 'gra', swiat: o.swiatId ?? '', pokoj: o.pokoj, nazwaPokoju: o.nazwaPokoju, eskapada: ostatniOdcinek, odkrycia: odkrycia() };
     zapiszBieg(stan);
     ksiega = t('♟️ Druga faza: arena Kratko-Achy…', '♟️ Second phase: the Ach Squer arena…'); rysuj();
-    setTimeout(() => { location.href = adresGry({ arena: '1', towarzysz: '1', ziarno: String(stan.arena!.ziarno), ...(stan.arena!.zasady === 'ruch' ? { zasady: 'ruch' } : {}) }); }, 2500);
+    setTimeout(() => { location.href = adresGry({ arena: '1', towarzysz: '1', ziarno: String(stan.arena!.ziarno), ...(stan.arena!.zasady !== 'adventure' ? { zasady: stan.arena!.zasady } : {}) }); }, 2500);
     return true;
   }
   async function przelaczNagrywanie() {

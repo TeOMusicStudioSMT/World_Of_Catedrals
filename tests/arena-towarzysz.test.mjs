@@ -128,3 +128,49 @@ test('A5b/A5c Towarzysz: pułapka, wieżyczka, pomocnik i budowla z odpowiedzi m
   const d = await T.utworzMozgAreny(async () => '{"mysl":"gierka","ruch":"budowla","nr":1}')(s, 'ty');
   assert.equal(d.zapas, false); assert.equal(d.ruch.typ, 'budowla'); assert.equal(d.ruch.udana, Z.probaBudowli(s, 0));
 });
+
+test('A5d: Towarzysz wybiera wzorzec „3 z 9” (poprawka, Wyrocznia), podpowiedź taktyczna, tryb taktyczny w Księdze', async () => {
+  const T = await imp('src/arena/towarzysz.ts');
+  const O = await imp('src/towarzysz/ogladanie.ts');
+  const gr = [{ id: 'ty', nazwa: 'T', postac: 'x' }, { id: 'bot', nazwa: 'B', postac: 'y', bot: true }];
+  // parser: tablica, napis z liczbami, strzałki, angielskie klucze; złe — null
+  assert.deepEqual(T.czytajWzorzecModelu('{"mysl":"prosto","wzorzec":[5,1,3]}'), { wzorzec: [1, 3, 5], mysl: 'prosto' });
+  assert.deepEqual(T.czytajWzorzecModelu('```json\n{"thought":"x","pattern":"1, 3, 5"}\n```').wzorzec, [1, 3, 5]);
+  assert.deepEqual(T.czytajWzorzecModelu('{"wzorzec":"↑ ← →"}').wzorzec, [1, 3, 5]);
+  assert.equal(T.czytajWzorzecModelu('{"wzorzec":[1,1,3]}').wzorzec, null);
+  assert.equal(T.czytajWzorzecModelu('nie wiem').wzorzec, null);
+  const s = Z.nowaRunda(5, { zasady: 'taktyczny', gracze: gr });
+  // dobry od razu
+  const prompty = [];
+  let w = await T.wybierzWzorzecAI(async (sys, p) => { prompty.push(p); return '{"mysl":"krzyż","wzorzec":[1,3,5]}'; }, s, 0);
+  assert.deepEqual(w, { wzorzec: [1, 3, 5], mysl: 'krzyż', zapas: false });
+  assert.match(prompty[0], /C1/); assert.match(prompty[0], /Piec/);
+  // niegrywalny (same skosy) → poprawka z powodem → dobry
+  const odp = ['{"wzorzec":[0,2,4]}', '{"wzorzec":[1,3,5]}'];
+  prompty.length = 0;
+  w = await T.wybierzWzorzecAI(async (sys, p) => { prompty.push(p); return odp.shift(); }, s, 0);
+  assert.equal(w.zapas, false); assert.deepEqual(w.wzorzec, [1, 3, 5]);
+  assert.match(prompty[1], /Poprzedni wybór był zły|previous choice was wrong/);
+  // dwa razy źle albo cisza → Wyrocznia: grywalny wzorzec z ziarna
+  w = await T.wybierzWzorzecAI(async () => 'bzdura', s, 0);
+  assert.equal(w.zapas, true); assert.ok(Z.wzorzecGrywalny(s, w.wzorzec, Z.STARTY[0]));
+  w = await T.wybierzWzorzecAI(async () => { throw new Error('offline'); }, s, 0);
+  assert.equal(w.zapas, true); assert.match(w.powod, /offline/);
+  assert.equal(T.strzalkiWzorca([1, 3, 5]), '↑ ← →');
+  // podpowiedź taktyczna: tylko w fazie akcji trybu taktycznego, dla gracza na ruchu
+  let st = Z.wykonaj(s, { typ: 'rzut' }).stan;
+  const m = Z.dozwolone(st).find((r) => r.typ === 'idz');
+  if (m) st = Z.wykonaj(st, m).stan;
+  if (st.faza === 'akcja' && Z.aktywny(st).id === 'ty') {
+    const v = T.widokAreny(st, 'ty', []);
+    const tk = Z.moznaTaktyke(st) ? Z.taktykaBota(st, st.gracze[0], 'trudny') : null;
+    assert.equal(/PODPOWIEDŹ|HINT/.test(v), !!tk || Z.budowleObok(st).length > 0);
+  }
+  assert.ok(!/PODPOWIEDŹ|HINT/.test(T.widokAreny(runda(5), 'ai')));   // klasyczny tryb bez podpowiedzi
+  // bieg: tryb z adresu i fakt do Księgi z Chwałą
+  assert.equal(O.zasadyBiegu('taktyczny'), 'taktyczny'); assert.equal(O.zasadyBiegu('x'), 'adventure');
+  const a = O.arenaBiegu({ swiat: 'k', pokoj: 'n' }, 'taktyczny');
+  const f = O.faktArenyKsiegi({ ...a, faza: 'gotowa', wynik: 'wygrana', tury: 14, cel: 'C', przedmiot: 'P', ruchyModelu: 30, zapasy: 1, chwala: 12, miejsce: 1, budowle: 2, wzorzec: '↑ ← →' });
+  assert.deepEqual({ z: f.zasady, c: f.chwala, m: f.miejsce, b: f.budowle, w: f.wzorzec }, { z: 'taktyczny', c: 12, m: 1, b: 2, w: '↑ ← →' });
+  assert.equal(O.faktArenyKsiegi({ ...O.arenaBiegu({ swiat: 'k', pokoj: 'n' }), faza: 'gotowa', wynik: 'remis', chwala: 5 }).chwala, undefined);
+});

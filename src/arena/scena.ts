@@ -24,7 +24,7 @@ import { czytajUstawienia, czytajKlucz } from '../towarzysz/ustawienia.ts';
 import { zapytajModel } from '../towarzysz/agent/model.ts';
 import { czytajSlowo } from './przedmiotBiegu.ts';
 import { najlepszy, zapiszRekord } from './rekordy.ts';
-import { utworzMozgAreny, opiszRuchAreny } from './towarzysz.ts';
+import { utworzMozgAreny, opiszRuchAreny, wybierzWzorzecAI, strzalkiWzorca } from './towarzysz.ts';
 import { czytajBieg, zapiszBieg, finalKsiegi } from '../towarzysz/ogladanie.ts';
 import { POSTACIE, STWORKI_AI } from '../towarzysz/ustawienia.ts';
 import {
@@ -731,6 +731,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
 
   // ── 🤖 Towarzysz AI (A3) ──
   const ostatnio: string[] = [];
+  let wzorzecWybrany = '';
   let ruchyModelu = 0, zapasy = 0, mysli = false, ksiega = '';
   const kontroler = new AbortController();
   addEventListener('pagehide', () => kontroler.abort());
@@ -738,9 +739,23 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     const u = czytajUstawienia();
     return zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, system, prompt, AbortSignal.any([kontroler.signal, AbortSignal.timeout(90_000)]));
   });
+  /** 🧭 A5d: w trybie taktycznym Towarzysz najpierw sam wybiera wzorzec „3 z 9” (ta sama plansza z ziarna, nowy wzorzec). */
+  let wzorzecAI = zasady !== 'taktyczny';
   async function turaTowarzysza() {
     if (mysli || zajety) return;
     mysli = true;
+    if (!wzorzecAI) {
+      wzorzecAI = true;
+      el('arena-tura').insertAdjacentHTML('beforeend', `<span id="arena-mysli">🧭 ${t('Towarzysz wybiera wzorzec ruchu…', 'The Companion is picking a move pattern…')}</span>`);
+      const w = await wybierzWzorzecAI(modelGracza, stan, 0);
+      if (kontroler.signal.aborted) { mysli = false; return; }
+      try { stan = runda(w.wzorzec); } catch { /* wzorzec sprawdzony jako grywalny — zostaje runda z losowym */ }
+      if (w.zapas) { zapasy++; mow(t(`🔮 Wyrocznia wybrała wzorzec za Towarzysza: ${strzalkiWzorca(stan.gracze[0].wzorzec ?? [])} (${w.powod}).`, `🔮 The Oracle picked the pattern for the Companion: ${strzalkiWzorca(stan.gracze[0].wzorzec ?? [])} (${w.powod}).`)); }
+      else { ruchyModelu++; mow(`🧭 ${t('Towarzysz wybiera wzorzec', 'The Companion picks the pattern')} ${strzalkiWzorca(w.wzorzec)}${w.mysl ? ` — <i>„${w.mysl.replace(/[<>&]/g, '')}”</i>` : ''}`); }
+      wzorzecWybrany = strzalkiWzorca(stan.gracze[0].wzorzec ?? []);
+      el('arena-mysli')?.remove();
+      rysujHud();
+    }
     el('arena-tura').insertAdjacentHTML('beforeend', `<span id="arena-mysli">🧠 ${t('Towarzysz myśli…', 'The Companion is thinking…')}</span>`);
     const d = await mozg(stan, 'ty', ostatnio);
     mysli = false;
@@ -761,6 +776,8 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
       ...bieg.arena, faza: 'gotowa', wynik: stan.zwyciezca === 'ty' ? 'wygrana' : stan.zwyciezca ? 'porazka' : 'remis',
       tury: stan.tura, cel: tytulCelu(stan.cel), przedmiot: opisPrzedmiotu(ja.przedmiot), ...(ja.slowo ? { slowo: ja.slowo } : {}),
       ruchyModelu, zapasy, powod: (stan.koniecPowod ?? "").replace(/<[^>]+>/g, '').slice(0, 200),
+      // 🏅 A5d: tryb taktyczny — Chwała, ranking i budowle do Księgi
+      ...(stan.zasady === 'taktyczny' ? { chwala: ja.chwala ?? 0, miejsce: rankingChwaly(stan).findIndex((g) => g.id === 'ty') + 1, budowle: (ja.budowle ?? []).length, ...(wzorzecWybrany ? { wzorzec: wzorzecWybrany } : {}) } : {}),
     };
     bieg.koniec = `${bieg.koniec ? `${bieg.koniec} ` : ''}${t(`♟️ Arena: ${({ wygrana: 'wygrana', porazka: 'porażka', remis: 'remis' })[bieg.arena.wynik!]}.`, `♟️ Arena: ${({ wygrana: 'victory', porazka: 'defeat', remis: 'draw' })[bieg.arena.wynik!]}.`)}`;
     zapiszBieg(bieg);

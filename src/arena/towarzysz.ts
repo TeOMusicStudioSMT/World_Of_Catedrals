@@ -12,6 +12,7 @@ import {
   NAZWY_CECH, CECHY, NAZWA_CECHY, SLOWA, MAX_SLOWA,
   aktywny, dozwolone, osiagalne, wykonaj, ruchBota, opisStanu, nazwaPola, pole, obokPieca, obokPiedestalu,
   PIEDESTAL, krokiWzorca, PROG_CHWALY, rankingChwaly, NAZWA_BUDOWLI, ULEPSZENIE, probaBudowli,
+  taktykaBota, moznaTaktyke, budowleObok, czytajWzorzec, wzorzecGrywalny, losowyWzorzec, krokPola, STARTY,
   type TypObiektu,
   type StanAreny, type Ruch, type Cecha, type Gracz, type Pole,
 } from './zasady.ts';
@@ -104,6 +105,7 @@ export function widokAreny(s: StanAreny, id: string, ostatnio: readonly string[]
     ...widokTaktyki(s, g),
     ...niezgodne(g),
     celDrogi(s, g),
+    ...radaTaktyczna(s, g),
     ...(pola.length ? [`${t('MOŻESZ WEJŚĆ', 'YOU CAN ENTER')}: ${pola.join(', ')}`, `${t('Z TEJ LISTY NAJBLIŻEJ CELU', 'FROM THIS LIST CLOSEST TO THE GOAL')}: ${najblizej(s, g).join(', ')}`] : []),
     `${t('TERAZ MOŻESZ', 'YOU CAN NOW')}: ${[...new Set(wolno.map((r) => nazwaRuchuZasad(r.typ)))].join(', ')}`,
     // 🪤🗼🧚 A5b: pola akcji taktycznych (z zasad, nie z modelu)
@@ -115,6 +117,19 @@ export function widokAreny(s: StanAreny, id: string, ostatnio: readonly string[]
     ...(ostatnio.length ? [t('OSTATNIO:', 'RECENTLY:'), ...ostatnio.slice(-8).map((x) => `- ${x}`)] : []),
   ];
   return linie.join('\n');
+}
+/**
+ * 💡 A5d: podpowiedź taktyczna (tylko faza akcji trybu taktycznego, tylko dla gracza na ruchu): to, co zrobiłby trudny
+ * bot — model może posłuchać albo nie. Mały model lokalny bez niej rzadko używa pułapek, wieżyczek i budowli.
+ */
+function radaTaktyczna(s: StanAreny, g: Gracz): string[] {
+  if (s.zasady !== 'taktyczny' || s.faza !== 'akcja' || aktywny(s).id !== g.id) return [];
+  const r: string[] = [];
+  const tk = moznaTaktyke(s) ? taktykaBota(s, g, 'trudny') : null;
+  if (tk) r.push(t(`PODPOWIEDŹ: ${opiszRuchAreny(tk)} — rywal ma blisko do swojej pieczęci albo Kula czeka na pomocnika (akcja taktyczna nie kończy tury).`, `HINT: ${opiszRuchAreny(tk)} — a rival is close to their seal or an Orb waits for the helper (a tactical action does not end the turn).`));
+  const b = budowleObok(s);
+  if (b.length) r.push(t(`PODPOWIEDŹ: stoisz obok budowli ${b.map((i) => `${i + 1} (${NAZWA_BUDOWLI[s.budowle![i].rodzaj]})`).join(', ')} — {"ruch":"budowla","nr":${b[0] + 1}} daje szansę na +2 Chwały, ale kończy turę.`, `HINT: you stand next to building ${b.map((i) => `${i + 1} (${NAZWA_BUDOWLI[s.budowle![i].rodzaj]})`).join(', ')} — {"move":"building","nr":${b[0] + 1}} may give +2 Glory, but ends the turn.`));
+  return r;
 }
 /** 🏅 A5b: Chwała, zapas, pomocnik, obiekty — tylko to, co gracz widzi (pułapki rywali ukryte). */
 function widokTaktyki(s: StanAreny, g: Gracz): string[] {
@@ -249,6 +264,58 @@ export function czytajRuchAreny(surowy: unknown): OdczytAreny {
     default: return { ok: true, mysl, ruch: { typ } as Ruch };
   }
 }
+
+// ── 🧭 A5d: Towarzysz wybiera własny wzorzec „3 z 9” ──
+const STRZALKA = ['↖', '↑', '↗', '←', '·', '→', '↙', '↓', '↘'];
+const SYSTEM_WZORCA = t(`Jesteś Towarzyszem AI przed rundą planszówki „Kratko-Achy: Eskapada” (plansza 8×8, A1–H8; kolumny A→H w prawo, wiersze 1→8 w górę).
+Wybierasz WZORZEC RUCHU: 3 różne pola z siatki 3×3 wokół pionka. Numery pól siatki:
+0=↖ 1=↑ 2=↗
+3=← 4=· (zostań) 5=→
+6=↙ 7=↓ 8=↘
+Każde wybrane pole działa też w stronę przeciwną (odbicie): ↑ daje też ↓, ↗ daje też ↙. Pole 4 (środek) nie daje kierunku.
+Dobry wzorzec pozwala dojść do pieczęci, Pieca i Piedestału; same skosy nie zmieniają koloru pola i bywają niegrywalne.
+Odpowiedz JEDNYM obiektem JSON: {"mysl": "krótko czemu", "wzorzec": [1, 3, 5]}`,
+`You are the AI Companion before a round of the board game “Ach Squer: Escapade” (an 8×8 board, A1–H8; columns A→H to the right, rows 1→8 upwards).
+You pick a MOVE PATTERN: 3 different squares of the 3×3 grid around the piece. Grid numbers:
+0=↖ 1=↑ 2=↗
+3=← 4=· (stay) 5=→
+6=↙ 7=↓ 8=↘
+Each chosen square also works in the opposite direction (mirror): ↑ also gives ↓, ↗ also gives ↙. Square 4 (centre) gives no direction.
+A good pattern reaches the seals, the Furnace and the Pedestal; diagonals only never change the square colour and may be unplayable.
+Answer with ONE JSON object: {"thought": "briefly why", "pattern": [1, 3, 5]}`);
+export interface WyborWzorca { wzorzec: number[]; mysl: string; zapas: boolean; powod?: string }
+/** Wzorzec z odpowiedzi modelu: tablica albo napis z liczbami 0–8 (także strzałki). */
+export function czytajWzorzecModelu(surowy: string): { wzorzec: number[] | null; mysl: string } {
+  const v = wyciagnijJson(surowy) as Record<string, unknown> | null;
+  const m0 = v?.mysl ?? v?.thought;
+  const mysl = typeof m0 === 'string' ? m0.slice(0, LIMIT_MYSLI).trim() : '';
+  let w0 = v?.wzorzec ?? v?.pattern ?? v?.pola ?? v?.squares;
+  if (typeof w0 === 'string') w0 = [...w0].map((z) => STRZALKA.indexOf(z)).filter((i) => i >= 0).length >= 3 ? [...w0].map((z) => STRZALKA.indexOf(z)).filter((i) => i >= 0) : w0;
+  return { wzorzec: czytajWzorzec(w0), mysl };
+}
+/** Pytanie o wzorzec: plansza + jedna poprawka; zły dwa razy (albo cisza) = losowy grywalny z ziarna (`zapas`). */
+export async function wybierzWzorzecAI(zapytaj: (system: string, prompt: string) => Promise<string>, s: StanAreny, nr = 0): Promise<WyborWzorca> {
+  const g = s.gracze[nr];
+  const prompt = [
+    t(`Startujesz z ${nazwaPola(STARTY[nr])}. Pieczęcie po kolei: ${s.pieczecie.map((p, i) => `${i + 1}=${nazwaPola(p)}`).join(', ')}. Piec: ${nazwaPola(s.piec)}. Piedestał: D4–E5. Kule: ${s.kule.map(nazwaPola).join(', ')}.`,
+      `You start on ${nazwaPola(STARTY[nr])}. Seals in order: ${s.pieczecie.map((p, i) => `${i + 1}=${nazwaPola(p)}`).join(', ')}. Furnace: ${nazwaPola(s.piec)}. Pedestal: D4–E5. Orbs: ${s.kule.map(nazwaPola).join(', ')}.`),
+    ...((s.budowle ?? []).length ? [`${t('Budowle (nie wchodzi się na nie)', 'Buildings (you cannot step on them)')}: ${(s.budowle ?? []).map((b) => `${NAZWA_BUDOWLI[b.rodzaj]} ${nazwaPola(b.pole)}`).join(', ')}.`] : []),
+    t('Twój wzorzec (JSON):', 'Your pattern (JSON):'),
+  ].join('\n');
+  let powod = '';
+  for (let proba = 0; proba < 2; proba++) {
+    let tekst: string;
+    try { tekst = await zapytaj(SYSTEM_WZORCA, proba ? `${prompt}\n${t(`Poprzedni wybór był zły (${powod}). Wybierz inne 3 pola.`, `Your previous choice was wrong (${powod}). Pick 3 other squares.`)}` : prompt); }
+    catch (e) { powod = t(`model nie odpowiedział: ${(e as Error).message}`, `the model did not answer: ${(e as Error).message}`); break; }
+    const r = czytajWzorzecModelu(tekst);
+    if (!r.wzorzec) { powod = t('to nie są 3 różne pola 0–8', 'that is not 3 different squares 0–8'); continue; }
+    if (!wzorzecGrywalny(s, r.wzorzec, STARTY[nr])) { powod = t(`z wzorcem ${r.wzorzec.map((i) => STRZALKA[i]).join('')} nie dojdziesz do wszystkich pieczęci i Piedestału`, `with ${r.wzorzec.map((i) => STRZALKA[i]).join('')} you cannot reach every seal and the Pedestal`); continue; }
+    return { wzorzec: r.wzorzec, mysl: r.mysl, zapas: false };
+  }
+  void g; void krokPola;
+  return { wzorzec: losowyWzorzec(s, s.ziarno, nr), mysl: '', zapas: true, powod };
+}
+export const strzalkiWzorca = (w: readonly number[]) => w.map((i) => STRZALKA[i]).join(' ');
 
 export interface DecyzjaAreny { ruch: Ruch; mysl: string; zapas: boolean; powod?: string }
 

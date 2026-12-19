@@ -792,7 +792,7 @@ export function ruchBota(s: StanAreny): Ruch {
  * Piedestału) — średni tylko, gdy to ≤ 2 pola, trudny zawsze najlepsze miejsce. Pomocnik: idzie do najbliższej Kuli, której
  * jeszcze nie budził. Pułapki rywali są dla bota tak samo niewidoczne jak dla ludzi (nie omija ich).
  */
-function taktykaBota(s: StanAreny, g: Gracz, poziom: Poziom): Ruch | null {
+export function taktykaBota(s: StanAreny, g: Gracz, poziom: Poziom): Ruch | null {
   const celRywala = (r: Gracz) => r.pieczecie < 3 ? [s.pieczecie[r.pieczecie]] : PIEDESTAL;
   const rywale = s.gracze.filter((r) => r.id !== g.id);
   const ocena = (p: Pole) => Math.min(99, ...rywale.flatMap((r) => celRywala(r).map((c) => Math.abs(c.k - p.k) + Math.abs(c.w - p.w))));

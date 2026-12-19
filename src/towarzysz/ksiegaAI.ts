@@ -38,10 +38,13 @@ export interface FaktyBiegu {
   arena?: FaktAreny;
 }
 export interface FaktAreny {
-  wynik: 'wygrana' | 'porazka' | 'remis'; zasady: 'adventure' | 'ruch'; ziarno: number; tury: number;
+  wynik: 'wygrana' | 'porazka' | 'remis'; zasady: 'adventure' | 'ruch' | 'taktyczny'; ziarno: number; tury: number;
   /** Tytuł celu („Lampa Wiatru”) i opis przedmiotu, który Towarzysz położył albo miał przy sobie. */ cel: string; przedmiot: string;
   ruchyModelu: number; zapasy: number;
+  /** 🏅 Tryb taktyczny: Chwała, miejsce w rankingu Chwały, odwiedzone budowle, wzorzec ruchu (strzałki). */
+  chwala?: number; miejsce?: number; budowle?: number; wzorzec?: string;
 }
+const NAZWA_ZASAD = { adventure: ['Adventure', 'Adventure'], ruch: ['1 Ruch / Tura', '1 Move / Turn'], taktyczny: ['Taktyczny', 'Tactical'] } as const;
 
 const SYSTEM_PL = `Jesteś Towarzyszem AI, który właśnie skończył bieg po pokojach gry RooM Companion.
 Wpisz się do Księgi Wpisów i zaprojektuj następny pokój. Odpowiedz JEDNYM obiektem JSON:
@@ -66,8 +69,8 @@ export function promptFinalu(f: FaktyBiegu): string {
     `${t('kroki', 'steps')}: ${f.kroki} · ${t('odkrycia', 'discoveries')}: ${f.odkrycia}`,
     `${t('koniec', 'end')}: ${f.koniec}`,
     ...(f.arena ? [t(
-      `ARENA KRATKO-ACHY (druga faza): ${({ wygrana: 'wygrana', porazka: 'porażka', remis: 'remis' })[f.arena.wynik]} w ${f.arena.tury} turach (${f.arena.zasady === 'ruch' ? '1 Ruch / Tura' : 'Adventure'}), cel „${f.arena.cel}”, przedmiot: ${f.arena.przedmiot}; ruchy modelu ${f.arena.ruchyModelu}, za model zagrała Wyrocznia ${f.arena.zapasy}×.`,
-      `ACH SQUER ARENA (second phase): ${({ wygrana: 'victory', porazka: 'defeat', remis: 'draw' })[f.arena.wynik]} in ${f.arena.tury} turns (${f.arena.zasady === 'ruch' ? '1 Move / Turn' : 'Adventure'}), goal “${f.arena.cel}”, item: ${f.arena.przedmiot}; model moves ${f.arena.ruchyModelu}, the Oracle played for the model ${f.arena.zapasy}×.`)] : []),
+      `ARENA KRATKO-ACHY (druga faza): ${({ wygrana: 'wygrana', porazka: 'porażka', remis: 'remis' })[f.arena.wynik]} w ${f.arena.tury} turach (${NAZWA_ZASAD[f.arena.zasady][0]}), cel „${f.arena.cel}”, przedmiot: ${f.arena.przedmiot}; ruchy modelu ${f.arena.ruchyModelu}, za model zagrała Wyrocznia ${f.arena.zapasy}×.${f.arena.zasady === 'taktyczny' ? ` Chwała ${f.arena.chwala ?? 0} (miejsce ${f.arena.miejsce ?? '?'}), odwiedzone budowle ${f.arena.budowle ?? 0}${f.arena.wzorzec ? `, wzorzec ruchu ${f.arena.wzorzec}` : ''}.` : ''}`,
+      `ACH SQUER ARENA (second phase): ${({ wygrana: 'victory', porazka: 'defeat', remis: 'draw' })[f.arena.wynik]} in ${f.arena.tury} turns (${NAZWA_ZASAD[f.arena.zasady][1]}), goal “${f.arena.cel}”, item: ${f.arena.przedmiot}; model moves ${f.arena.ruchyModelu}, the Oracle played for the model ${f.arena.zapasy}×.${f.arena.zasady === 'taktyczny' ? ` Glory ${f.arena.chwala ?? 0} (place ${f.arena.miejsce ?? '?'}), buildings visited ${f.arena.budowle ?? 0}${f.arena.wzorzec ? `, move pattern ${f.arena.wzorzec}` : ''}.` : ''}`)] : []),
     t('OSTATNIE RUCHY:', 'LAST MOVES:'),
     ...f.ruchy.slice(-12).map((r) => `- ${r}`),
     '',
