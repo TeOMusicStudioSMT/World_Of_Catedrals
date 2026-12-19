@@ -153,6 +153,8 @@ export interface Gracz {
    * Kule już obudzone przez pomocnika (indeksy s.kule) */
   chwala?: number; zapas?: Record<TypObiektu, number>; pomocnik?: Pole | null; taktyka?: boolean; kulePomocnika?: number[];
   /** 🏛️ A5c: budowle już odwiedzone (indeksy s.budowle) i tarcza z Postumentu */ budowle?: number[]; tarcza?: boolean;
+  /** 🤝 B2 (runda z sojuszami): id sojusznika; oferta czekająca na odpowiedź (od kogo); komu już proponował w tej rundzie */
+  sojusznik?: string | null; oferta?: string | null; zaproszeni?: string[];
 }
 export type TypObiektu = 'pulapka' | 'wiezyczka';
 /** Przedmiot taktyczny na planszy. Pułapki rywali są niewidoczne (scena i widoki ich nie pokazują). */
@@ -173,8 +175,10 @@ export interface StanAreny {
   obiekty?: Obiekt[];
   /** A5c: budowle z mini-gierkami (tylko tryb taktyczny) */
   budowle?: Budowla[];
+  /** 🤝 B2: sojusze w tej rundzie; `zwyciezcy` — wspólna wygrana sojuszu (zwycięzca i jego sojusznik) */
+  sojusze?: boolean; zwyciezcy?: string[];
 }
-export interface OpcjeRundy { zasady?: Zasady; gracze: { id: string; nazwa: string; postac: string; bot?: boolean; poziom?: Poziom; wzorzec?: number[]; przedmiot?: Przedmiot; slowo?: string }[] }
+export interface OpcjeRundy { zasady?: Zasady; /** 🤝 B2: sojusze dozwolone (≥ 3 graczy) */ sojusze?: boolean; gracze: { id: string; nazwa: string; postac: string; bot?: boolean; poziom?: Poziom; wzorzec?: number[]; przedmiot?: Przedmiot; slowo?: string }[] }
 
 const zajetePrzez = (s: StanAreny, p: Pole) => s.gracze.find((g) => rowne(g.pole, p)) ?? null;
 /** Pole, na które się nie wchodzi: Piedestał i Piec. */
@@ -297,6 +301,7 @@ export function nowaRunda(ziarno: number, o: OpcjeRundy): StanAreny {
   // 🏛️ budowle (A5c) — z hasza ziarna, bez ruszania losu rundy (reszta rundy jak w innych trybach)
   const budowle = zasady === 'taktyczny' ? rozstawBudowle(ziarno, pieczecie, piec, kule) : undefined;
   // 🧭 tryb taktyczny: wzorzec podany (człowiek) musi być grywalny; brak = losowy grywalny z ziarna (boty, Towarzysz)
+  if (o.sojusze && gracze.length >= 3) for (const g of gracze) Object.assign(g, { sojusznik: null, oferta: null, zaproszeni: [] });
   if (zasady === 'taktyczny') gracze.forEach((g, i) => {
     const podany = o.gracze[i].wzorzec;
     if (podany !== undefined) {
@@ -312,6 +317,7 @@ export function nowaRunda(ziarno: number, o: OpcjeRundy): StanAreny {
     faza: zKoscia(zasady) ? 'rzut' : 'ruch', rzut: null, zostalo: zasady === 'ruch' ? 1 : 0, los: L.stan(),
     zwyciezca: null, koniecPowod: null,
     ...(zasady === 'taktyczny' ? { obiekty: [], budowle } : {}),
+    ...(o.sojusze && gracze.length >= 3 ? { sojusze: true } : {}),
     dziennik: [{ gracz: null, rodzaj: 'zagadka', tekst: t(`Zagadka rundy: wytwórz „${tytulCelu(cel)}”. Z czego? Powie Runa Materiału (pieczęć 1).`, `Round riddle: craft “${tytulCelu(cel)}”. Made of what? The Rune of Material (seal 1) will tell.`) }],
   };
   return s;
@@ -332,7 +338,15 @@ export type Ruch =
   /** 🧚 A5b: postaw pomocnika obok siebie albo przesuń go o 1 pole (akcja taktyczna, nie kończy tury) */
   | { typ: 'pomocnik'; pole: string }
   /** 🏛️ A5c: mini-gierka budowli obok (po ruchu; kończy turę). `udana` — wynik gierki (scena) albo `probaBudowli` (bot, AI) */
-  | { typ: 'budowla'; nr: number; udana: boolean };
+  | { typ: 'budowla'; nr: number; udana: boolean }
+  /** 🤝 B2: propozycja sojuszu (po ruchu, nie kończy tury) — adresat odpowiada na początku swojej tury */
+  | { typ: 'sojusz'; z: string }
+  /** 🤝 B2: odpowiedź na ofertę sojuszu (na początku tury, zanim cokolwiek innego) */
+  | { typ: 'odpowiedz'; tak: boolean }
+  /** 🤝 B2: zamiana przedmiotami z sojusznikiem stojącym obok (po ruchu, kończy turę) */
+  | { typ: 'przekaz' }
+  /** 💔 B2: zerwanie sojuszu (po ruchu) — kara: tracisz następną turę */
+  | { typ: 'zerwij' };
 
 export const aktywny = (s: StanAreny) => s.gracze[s.kolej];
 
@@ -426,10 +440,28 @@ export const obokPiedestalu = (g: Gracz) => PIEDESTAL.some((p) => obok(g.pole, p
 export const moznaWytworzyc = (s: StanAreny) => s.faza !== 'koniec' && !aktywny(s).wytworzyl
   && (s.faza === 'rzut' || (s.zasady === 'ruch' && s.faza === 'ruch' && s.rzut === null));
 
+// ── 🤝 B2: sojusze ──
+/** Sojusznik gracza (obiekt) albo null. */
+export const sojusznikGracza = (s: Pick<StanAreny, 'gracze'>, g: Pick<Gracz, 'sojusznik'>) => (g.sojusznik ? s.gracze.find((x) => x.id === g.sojusznik) ?? null : null);
+/** Czy dwa id to ten sam gracz albo sojusznicy (pułapki i wieżyczki sojusznika nie ranią). */
+export const swoi = (s: Pick<StanAreny, 'gracze'>, a: string, b: string) => a === b || s.gracze.some((g) => g.id === a && g.sojusznik === b);
+/** Początek tury aktywnego gracza (przed rzutem / przed krokiem) — wtedy odpowiada się na ofertę i wypowiada słowo. */
+export const poczatekTury = (s: StanAreny) => s.faza === 'rzut' || (s.zasady === 'ruch' && s.faza === 'ruch' && s.rzut === null);
+/** Komu aktywny gracz może teraz zaproponować sojusz (po ruchu; obaj bez sojusznika, bez czekającej oferty). */
+export function kandydaciSojuszu(s: StanAreny): Gracz[] {
+  const g = aktywny(s);
+  if (!s.sojusze || s.faza !== 'akcja' || g.sojusznik || s.gracze.some((x) => x.oferta === g.id)) return [];
+  return s.gracze.filter((x) => x.id !== g.id && !x.sojusznik && !x.oferta && !(g.zaproszeni ?? []).includes(x.id));
+}
+/** Czy aktywny gracz stoi obok sojusznika (zamiana przedmiotów). */
+export const sojusznikObok = (s: StanAreny) => { const g = aktywny(s), a = sojusznikGracza(s, g); return !!a && obok(g.pole, a.pole); };
+
 /** Wszystkie dozwolone ruchy aktywnego gracza (UI, Towarzysz, testy). */
 export function dozwolone(s: StanAreny): Ruch[] {
   if (s.faza === 'koniec') return [];
   const g = aktywny(s);
+  // 🤝 B2: czekająca oferta sojuszu — najpierw odpowiedź
+  if (g.oferta && poczatekTury(s)) return [{ typ: 'odpowiedz', tak: true }, { typ: 'odpowiedz', tak: false }];
   // ✨ „wytworz” przyjmuje dowolne słowo — tu stoi jako wzór z pustym słowem (UI i Towarzysz wpisują własne)
   const slowo: Ruch[] = moznaWytworzyc(s) ? [{ typ: 'wytworz', slowo: '' }] : [];
   if (s.faza === 'rzut') return [{ typ: 'rzut' }, ...slowo];
@@ -442,6 +474,9 @@ export function dozwolone(s: StanAreny): Ruch[] {
     for (const p of miejscaPomocnika(s)) r.push({ typ: 'pomocnik', pole: nazwaPola(p) });
   }
   for (const nr of budowleObok(s)) r.push({ typ: 'budowla', nr, udana: true });
+  for (const x of kandydaciSojuszu(s)) r.push({ typ: 'sojusz', z: x.id });
+  if (sojusznikObok(s)) r.push({ typ: 'przekaz' });
+  if (s.sojusze && g.sojusznik) r.push({ typ: 'zerwij' });
   r.push({ typ: 'koniec' });
   return r;
 }
@@ -462,6 +497,7 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
   const zd: Zdarzenie[] = [];
   const mow = (rodzaj: string, tekst: string, kto: string | null = g.id) => zd.push({ gracz: kto, rodzaj, tekst });
   const L = { int: (n: number) => { const r = krokLosu(s.los); s.los = r.s; return Math.floor(r.x * n); } };
+  if (g.oferta && poczatekTury(s) && ruch.typ !== 'odpowiedz') return { ok: false, blad: t(`Najpierw odpowiedz na ofertę sojuszu (${s.gracze.find((x) => x.id === g.oferta)?.nazwa ?? '?'}).`, `First answer the alliance offer (${s.gracze.find((x) => x.id === g.oferta)?.nazwa ?? '?'}).`) };
   const losKuli = (tab: [RodzajKuli, number][]) => { let n = L.int(tab.reduce((a, [, w]) => a + w, 0)); for (const [r, w] of tab) { if (n < w) return r; n -= w; } return 'nic' as RodzajKuli; };
 
   function kula(tab: [RodzajKuli, number][]) {
@@ -523,19 +559,27 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
   /** Koniec rundy taktycznej: wygrywa najwięcej Chwały, równa na szczycie = remis. */
   function koniecChwaly(powod: string) {
     const r = rankingChwaly(s);
-    const remis = r.length > 1 && r[0].chwala === r[1].chwala;
+    // 🤝 równa Chwała dwóch sojuszników na szczycie to nie remis — wygrywają razem
+    const naSzczycie = r.filter((x) => x.chwala === r[0].chwala);
+    const remis = naSzczycie.length > 1 && !(naSzczycie.length === 2 && swoi(s, naSzczycie[0].id, naSzczycie[1].id));
     s.faza = 'koniec'; s.zwyciezca = remis ? null : r[0].id;
+    if (!remis) wspolnaWygrana(r[0].id);
     s.koniecPowod = `${powod} ${remis
       ? t(`Remis: ${r.filter((x) => x.chwala === r[0].chwala).map((x) => x.nazwa).join(' i ')} mają po ${r[0].chwala} Chwały.`, `A draw: ${r.filter((x) => x.chwala === r[0].chwala).map((x) => x.nazwa).join(' and ')} have ${r[0].chwala} Glory each.`)
-      : t(`🏆 Wygrywa ${r[0].nazwa} — ${r[0].chwala} Chwały.`, `🏆 ${r[0].nazwa} wins — ${r[0].chwala} Glory.`)}`;
+      : t(`🏆 Wygrywa ${r[0].nazwa} — ${r[0].chwala} Chwały.`, `🏆 ${r[0].nazwa} wins — ${r[0].chwala} Glory.`)}${s.zwyciezcy && s.zwyciezcy.length > 1 ? ` ${t(`🤝 Razem z sojusznikiem: ${s.gracze.find((x) => x.id === s.zwyciezcy![1])!.nazwa}.`, `🤝 Together with the ally: ${s.gracze.find((x) => x.id === s.zwyciezcy![1])!.nazwa}.`)}` : ''}`;
     mow('koniec', s.koniecPowod, null);
+  }
+  /** 🤝 Zwycięzca + jego sojusznik (wspólna wygrana). */
+  function wspolnaWygrana(id: string) {
+    const kto = s.gracze.find((x) => x.id === id);
+    s.zwyciezcy = kto?.sojusznik ? [id, kto.sojusznik] : [id];
   }
   /** 🪤 Droga przez pułapkę rywala: stop na niej, tura stracona, Chwała dla właściciela. Zwraca pole zatrzymania albo null. */
   function pulapkaNaDrodze(droga: Pole[]): Pole | null {
     if (s.zasady !== 'taktyczny') return null;
     for (const p of droga.slice(1)) {
       const o = pulapkaNa(s, p);
-      if (!o || o.wlasciciel === g.id) continue;
+      if (!o || swoi(s, o.wlasciciel, g.id)) continue;   // swoja albo sojusznika — przechodzi się
       s.obiekty = s.obiekty!.filter((x) => x !== o);
       if (g.tarcza) {
         g.tarcza = false;
@@ -555,7 +599,7 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
     if (s.zasady !== 'taktyczny') return;
     for (const o of [...(s.obiekty ?? [])]) {
       if (s.faza === 'koniec') return;
-      if (o.typ !== 'wiezyczka' || o.wlasciciel === g.id || !obok(o.pole, g.pole)) continue;
+      if (o.typ !== 'wiezyczka' || swoi(s, o.wlasciciel, g.id) || !obok(o.pole, g.pole)) continue;
       if (g.tarcza) {
         g.tarcza = false;
         mow('tarcza', t(`🛡️ Tarcza ${g.nazwa} odbija strzał wieżyczki z ${nazwaPola(o.pole)}.`, `🛡️ ${g.nazwa}'s shield deflects the turret shot from ${nazwaPola(o.pole)}.`));
@@ -661,7 +705,9 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
         break;
       }
       if (z.length === 3) {
-        s.faza = 'koniec'; s.zwyciezca = g.id; s.koniecPowod = t(`🏆 ${g.nazwa} kładzie „${tytulCelu(s.cel)}” (${SLOWA[s.cel.material]}) na Piedestale!`, `🏆 ${g.nazwa} places “${tytulCelu(s.cel)}” (${SLOWA[s.cel.material]}) on the Pedestal!`);
+        s.faza = 'koniec'; s.zwyciezca = g.id; wspolnaWygrana(g.id);
+        const soj = sojusznikGracza(s, g);
+        s.koniecPowod = t(`🏆 ${g.nazwa} kładzie „${tytulCelu(s.cel)}” (${SLOWA[s.cel.material]}) na Piedestale!${soj ? ` 🤝 Wspólna wygrana z ${soj.nazwa}.` : ''}`, `🏆 ${g.nazwa} places “${tytulCelu(s.cel)}” (${SLOWA[s.cel.material]}) on the Pedestal!${soj ? ` 🤝 A shared victory with ${soj.nazwa}.` : ''}`);
         mow('wygrana', s.koniecPowod);
         break;
       }
@@ -724,12 +770,57 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
       if ((s.faza as Faza) !== 'koniec') nastepny();
       break;
     }
+    case 'sojusz': {
+      if (!s.sojusze) return { ok: false, blad: t('W tej rundzie nie ma sojuszy.', 'There are no alliances in this round.') };
+      if (s.faza !== 'akcja') return { ok: false, blad: t('Sojusz proponuje się po ruchu.', 'You propose an alliance after moving.') };
+      const x = s.gracze.find((q) => q.id === ruch.z || q.nazwa.toLowerCase() === String(ruch.z).toLowerCase());
+      if (!x || x.id === g.id) return { ok: false, blad: t('Nie ma takiego gracza.', 'No such player.') };
+      if (g.sojusznik) return { ok: false, blad: t('Masz już sojusznika — najpierw zerwij.', 'You already have an ally — break up first.') };
+      if (!kandydaciSojuszu(s).includes(x)) return { ok: false, blad: x.sojusznik ? t(`${x.nazwa} ma już sojusznika.`, `${x.nazwa} already has an ally.`) : t(`${x.nazwa} nie przyjmie teraz oferty (czeka inna albo już proponowałeś).`, `${x.nazwa} cannot take an offer now (another is pending or you already proposed).`) };
+      x.oferta = g.id; g.zaproszeni = [...(g.zaproszeni ?? []), x.id];
+      mow('sojusz', t(`🤝 ${g.nazwa} proponuje sojusz: ${x.nazwa} (odpowiedź na początku jego tury).`, `🤝 ${g.nazwa} offers an alliance to ${x.nazwa} (the answer comes at the start of their turn).`));
+      break;
+    }
+    case 'odpowiedz': {
+      if (!g.oferta) return { ok: false, blad: t('Nikt nie proponuje Ci sojuszu.', 'Nobody offers you an alliance.') };
+      const od = s.gracze.find((q) => q.id === g.oferta)!;
+      g.oferta = null;
+      if (ruch.tak && !g.sojusznik && !od.sojusznik) {
+        g.sojusznik = od.id; od.sojusznik = g.id;
+        mow('sojusz', t(`🤝 ${g.nazwa} i ${od.nazwa} zawierają sojusz — wspólna wiedza o celu, swoje pułapki i wieżyczki ich nie ranią, wygrana jednego to wygrana obu.`, `🤝 ${g.nazwa} and ${od.nazwa} form an alliance — shared knowledge of the target, their traps and turrets spare each other, one's victory is both's.`));
+      } else mow('sojusz', t(`✋ ${g.nazwa} odrzuca sojusz z ${od.nazwa}.`, `✋ ${g.nazwa} declines the alliance with ${od.nazwa}.`));
+      break;
+    }
+    case 'przekaz': {
+      if (s.faza !== 'akcja') return { ok: false, blad: t('Przedmiot przekazuje się po ruchu.', 'You hand over the item after moving.') };
+      const a = sojusznikGracza(s, g);
+      if (!a) return { ok: false, blad: t('Nie masz sojusznika.', 'You have no ally.') };
+      if (!obok(g.pole, a.pole)) return { ok: false, blad: t(`${a.nazwa} stoi za daleko — stań obok.`, `${a.nazwa} is too far — stand next to them.`) };
+      [g.przedmiot, a.przedmiot] = [a.przedmiot, g.przedmiot]; g.sprawdzone = null; a.sprawdzone = null;
+      mow('przekaz', t(`🔁 ${g.nazwa} i ${a.nazwa} zamieniają się przedmiotami.`, `🔁 ${g.nazwa} and ${a.nazwa} swap items.`));
+      nastepny();
+      break;
+    }
+    case 'zerwij': {
+      if (s.faza !== 'akcja') return { ok: false, blad: t('Sojusz zrywa się po ruchu.', 'You break an alliance after moving.') };
+      const a = sojusznikGracza(s, g);
+      if (!a) return { ok: false, blad: t('Nie masz sojusznika.', 'You have no ally.') };
+      g.sojusznik = null; a.sojusznik = null; g.czeka += 1;
+      mow('zerwij', t(`💔 ${g.nazwa} zrywa sojusz z ${a.nazwa} — kara: traci następną turę.`, `💔 ${g.nazwa} breaks the alliance with ${a.nazwa} — penalty: loses the next turn.`));
+      nastepny();
+      break;
+    }
     case 'koniec': {
       if (s.faza !== 'akcja') return { ok: false, blad: t('Najpierw ruch.', 'Move first.') };
       nastepny();
       break;
     }
     default: return { ok: false, blad: t('Nieznany ruch.', 'Unknown move.') };
+  }
+  // 🤝 wspólny cel: sojusznicy wiedzą to samo o celu (Runa Materiału, podpowiedzi Kul)
+  if (s.sojusze) for (const x of s.gracze) {
+    const a = sojusznikGracza(s, x);
+    if (a) for (const c of NAZWY_CECH) if (x.wie[c] === undefined && a.wie[c] !== undefined) x.wie[c] = a.wie[c];
   }
   s.dziennik = [...s.dziennik, ...zd].slice(-80);
   return { ok: true, stan: s, zdarzenia: zd };
@@ -745,12 +836,20 @@ export function ruchBota(s: StanAreny): Ruch {
   const zle = NAZWY_CECH.filter((c) => g.wie[c] !== undefined && g.przedmiot[c] !== g.wie[c]);
   const znaWszystko = NAZWY_CECH.every((c) => g.wie[c] !== undefined);
   const poziom = g.poziom ?? 'sredni';
+  // 🤝 B2: czekająca oferta — odmawia tylko samotny lider (nie dzieli się wygraną); łatwy przyjmuje zawsze
+  if (g.oferta && poczatekTury(s)) {
+    const wynik = (x: Gracz) => (s.zasady === 'taktyczny' ? (x.chwala ?? 0) : x.pieczecie);
+    return { typ: 'odpowiedz', tak: poziom === 'latwy' || wynik(g) <= Math.max(...s.gracze.filter((x) => x.id !== g.id).map(wynik)) };
+  }
   // ✨ raz na rundę: słowo z tego, co bot wie (materiał zgaduje z obecnego przedmiotu) — tylko gdy coś zmieni; łatwy nie zna słów
   // trudny czeka ze słowem, aż zna cały cel (Runa Materiału) — wtedy jedno słowo naprawia wszystko, bez drogi do Pieca
   if (poziom !== 'latwy' && moznaWytworzyc(s) && zle.length && (poziom !== 'trudny' || znaWszystko)) return { typ: 'wytworz', slowo: NAZWY_CECH.map((c) => g.wie[c] ?? g.przedmiot[c]).join(' ') };
   if (s.faza === 'rzut') return { typ: 'rzut' };
   if (s.faza === 'akcja') {
     if (g.pieczecie >= 3 && !zle.length && znaWszystko && obokPiedestalu(g)) return { typ: 'poloz' };
+    // 🤝 B2: dobry przedmiot dla sojusznika bliżej mety; propozycja sojuszu (średni i trudny, od 3. tury)
+    const r = sojuszBota(s, g, poziom, zle.length);
+    if (r) return r;
     // 🏅 A5b: akcja taktyczna przed Piecem (Piec kończy turę); łatwy jej nie zna
     if (poziom !== 'latwy' && moznaTaktyke(s)) { const r = taktykaBota(s, g, poziom); if (r) return r; }
     // 🏛️ budowla obok (kończy turę) — chyba że trzeba przekuć w Piecu, który też stoi obok
@@ -811,6 +910,24 @@ export function taktykaBota(s: StanAreny, g: Gracz, poziom: Poziom): Ruch | null
   if (!kroki.length || (poziom === 'sredni' && !g.pomocnik && dl(kroki[0]) > 3)) return null;
   if (g.pomocnik && dl(kroki[0]) >= dl(skad)) return null;
   return { typ: 'pomocnik', pole: nazwaPola(kroki[0]) };
+}
+/**
+ * 🤝 B2: sojusz bota. Zamiana: mój przedmiot pasuje do wszystkiego, co wiem, a sojusznik obok ma więcej pieczęci i gorszy
+ * przedmiot. Propozycja (średni, trudny; od 3. tury): temu, kto ma najwięcej pieczęci — raz na rundę na gracza.
+ */
+function sojuszBota(s: StanAreny, g: Gracz, poziom: Poziom, mojeZle: number): Ruch | null {
+  if (!s.sojusze) return null;
+  const a = sojusznikGracza(s, g);
+  if (a && sojusznikObok(s) && !mojeZle && NAZWY_CECH.every((c) => g.wie[c] !== undefined) && a.pieczecie > g.pieczecie
+    && NAZWY_CECH.some((c) => a.przedmiot[c] !== g.wie[c])) return { typ: 'przekaz' };
+  if (poziom === 'latwy' || s.tura < 3) return null;
+  // koalicja przeciw liderowi: proponuje ten, kto jest z tyłu, i temu, kto też nie prowadzi
+  const wynik = (x: Gracz) => (s.zasady === 'taktyczny' ? (x.chwala ?? 0) : x.pieczecie);
+  const lider = Math.max(...s.gracze.map(wynik));
+  if (wynik(g) >= lider) return null;
+  const k = kandydaciSojuszu(s).filter((x) => wynik(x) < lider)
+    .sort((x, y) => wynik(y) - wynik(x) || hasz(s.ziarno, 77, s.gracze.indexOf(x)) - hasz(s.ziarno, 77, s.gracze.indexOf(y)));
+  return k.length ? { typ: 'sojusz', z: k[0].id } : null;
 }
 /** Liczba z kilku liczb (mieszanie jak w mulberry32) — wybory bota bez zmiany losu rundy. */
 function hasz(...l: number[]): number {

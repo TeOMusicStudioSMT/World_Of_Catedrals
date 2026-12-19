@@ -198,3 +198,25 @@ test('B1 AI + Człowiek: Towarzysz jako drugi pionek „ai” obok człowieka i 
     assert.ok(ruchyAI > 5);
   }
 });
+
+test('B2 Towarzysz: ruchy sojuszu z odpowiedzi modelu i widok SOJUSZ / OFERTA', async () => {
+  const T = await imp('src/arena/towarzysz.ts');
+  assert.deepEqual(T.czytajRuchAreny('{"ruch":"sojusz","z":"Rywal Bot"}').ruch, { typ: 'sojusz', z: 'Rywal Bot' });
+  assert.deepEqual(T.czytajRuchAreny('{"move":"ally","with":"Human"}').ruch, { typ: 'sojusz', z: 'Human' });
+  assert.deepEqual(T.czytajRuchAreny('{"ruch":"przyjmij"}').ruch, { typ: 'odpowiedz', tak: true });
+  assert.deepEqual(T.czytajRuchAreny('{"move":"decline"}').ruch, { typ: 'odpowiedz', tak: false });
+  assert.deepEqual(T.czytajRuchAreny('{"ruch":"odpowiedz","tak":false}').ruch, { typ: 'odpowiedz', tak: false });
+  assert.deepEqual(T.czytajRuchAreny('{"ruch":"przekaz"}').ruch, { typ: 'przekaz' });
+  assert.deepEqual(T.czytajRuchAreny('{"move":"break"}').ruch, { typ: 'zerwij' });
+  assert.equal(T.czytajRuchAreny('{"ruch":"sojusz"}').ok, false);
+  const s = Z.nowaRunda(6, { sojusze: true, gracze: [{ id: 'ai', nazwa: 'Towarzysz AI', postac: 'x' }, { id: 'ty', nazwa: 'Człowiek', postac: 'y' }, { id: 'bot', nazwa: 'Bot', postac: 'z', bot: true }] });
+  assert.match(T.widokAreny(s, 'ai'), /SOJUSZ: brak|ALLIANCE: none/);
+  s.gracze[0].oferta = 'ty';
+  const v = T.widokAreny(s, 'ai');
+  assert.match(v, /OFERTA SOJUSZU od Człowiek|ALLIANCE OFFER from Człowiek/);
+  assert.match(v, /TERAZ MOŻESZ: przyjmij\|odrzuc|YOU CAN NOW: accept\|decline/);
+  s.gracze[0].oferta = null; s.gracze[0].sojusznik = 'bot'; s.gracze[2].sojusznik = 'ai';
+  assert.match(T.widokAreny(s, 'ai'), /SOJUSZ: z Bot|ALLIANCE: with Bot/);
+  assert.match(T.widokAreny(s, 'ai'), /Bot \(bot\) \(SOJUSZNIK\)|\(ALLY\)/);
+  assert.equal(T.opiszRuchAreny({ typ: 'odpowiedz', tak: true }), 'przyjmij()');
+});

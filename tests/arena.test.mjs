@@ -475,3 +475,74 @@ test('A5c budowle: rozstawienie, mini-gierka, ulepszenia, tarcza, raz na rundę'
   assert.ok(ile('latwy') < ile('sredni') && ile('sredni') < ile('trudny'));
   assert.equal(A.probaBudowli(s0, 1, 'sredni'), A.probaBudowli(structuredClone(s0), 1, 'sredni'));
 });
+
+test('B2 sojusze: oferta, odpowiedź na początku tury, wspólna wiedza, swoje pułapki, zamiana, zerwanie z karą, wspólna wygrana', async () => {
+  const Z = await import(pathToFileURL(path.join(GRA, 'src/arena/zasady.ts')).href);
+  const gr = [{ id: 'a', nazwa: 'A', postac: 'x' }, { id: 'b', nazwa: 'B', postac: 'x' }, { id: 'c', nazwa: 'C', postac: 'x' }];
+  // bez flagi albo przy 2 graczach — brak sojuszy
+  assert.equal(Z.nowaRunda(3, { gracze: gr }).sojusze, undefined);
+  assert.equal(Z.nowaRunda(3, { sojusze: true, gracze: gr.slice(0, 2) }).sojusze, undefined);
+  let s = Z.nowaRunda(3, { sojusze: true, zasady: 'taktyczny', gracze: gr });
+  const krok = (r) => { const w = Z.wykonaj(s, r); assert.ok(w.ok, `${JSON.stringify(r)}: ${w.blad}`); s = w.stan; return w; };
+  // A: rzut, stoi, propozycja (tura trwa) — druga propozycja w tej turze niedozwolona
+  krok({ typ: 'rzut' }); krok({ typ: 'stoj' });
+  assert.deepEqual(Z.dozwolone(s).filter((r) => r.typ === 'sojusz').map((r) => r.z), ['b', 'c']);
+  krok({ typ: 'sojusz', z: 'B' });   // także po nazwie
+  assert.equal(s.gracze[1].oferta, 'a');
+  assert.equal(Z.dozwolone(s).some((r) => r.typ === 'sojusz'), false);
+  krok({ typ: 'koniec' });
+  // B: na początku tury musi odpowiedzieć
+  assert.deepEqual(Z.dozwolone(s).map((r) => r.typ), ['odpowiedz', 'odpowiedz']);
+  assert.equal(Z.wykonaj(s, { typ: 'rzut' }).ok, false);
+  krok({ typ: 'odpowiedz', tak: true });
+  assert.equal(s.gracze[0].sojusznik, 'b'); assert.equal(s.gracze[1].sojusznik, 'a');
+  assert.ok(Z.swoi(s, 'a', 'b') && !Z.swoi(s, 'a', 'c'));
+  // wspólna wiedza: A poznaje materiał → B też (po najbliższym ruchu)
+  s.gracze[0].wie.material = s.cel.material;
+  krok({ typ: 'rzut' });
+  assert.equal(s.gracze[1].wie.material, s.cel.material);
+  // pułapka sojusznika nie zatrzymuje; zamiana przedmiotów obok
+  s.faza = 'akcja';
+  s.gracze[0].pole = { k: 3, w: 1 }; s.gracze[1].pole = { k: 2, w: 1 };
+  const pa = { ...s.gracze[0].przedmiot }, pb = { ...s.gracze[1].przedmiot };
+  s.kolej = 1;
+  assert.ok(Z.dozwolone(s).some((r) => r.typ === 'przekaz'));
+  krok({ typ: 'przekaz' });
+  assert.deepEqual(s.gracze[0].przedmiot, pb); assert.deepEqual(s.gracze[1].przedmiot, pa);
+  // zerwanie: kara tury, sojusz znika
+  s.kolej = 0; s.faza = 'akcja';
+  krok({ typ: 'zerwij' });
+  assert.equal(s.gracze[0].sojusznik, null); assert.equal(s.gracze[1].sojusznik, null); assert.equal(s.gracze[0].czeka, 1);
+  // wspólna wygrana (Adventure): sojusznik zwycięzcy też wygrywa
+  let w = Z.nowaRunda(4, { sojusze: true, gracze: gr });
+  w.gracze[0].sojusznik = 'c'; w.gracze[2].sojusznik = 'a';
+  Object.assign(w.gracze[0], { pieczecie: 3, przedmiot: { ...w.cel }, pole: { k: 2, w: 3 } }); w.faza = 'akcja';
+  w = Z.wykonaj(w, { typ: 'poloz' }).stan;
+  assert.equal(w.zwyciezca, 'a'); assert.deepEqual(w.zwyciezcy, ['a', 'c']);
+  assert.match(w.koniecPowod, /Wspólna wygrana|shared victory/);
+  // taktyczny: równa Chwała dwóch sojuszników na szczycie to wspólna wygrana, nie remis
+  let tk = Z.nowaRunda(5, { sojusze: true, zasady: 'taktyczny', gracze: gr });
+  tk.gracze[0].sojusznik = 'b'; tk.gracze[1].sojusznik = 'a'; tk.gracze[0].chwala = 4; tk.gracze[1].chwala = 4;
+  tk.tura = 60; tk.kolej = 2; tk.faza = 'akcja';
+  tk = Z.wykonaj(tk, { typ: 'koniec' }).stan;
+  assert.equal(tk.faza, 'koniec'); assert.ok(tk.zwyciezca); assert.equal(tk.zwyciezcy.length, 2);
+});
+
+test('B2 sojusze: boty 3–4 naraz kończą rundy bez błędów i limitu tur, koalicja przeciw liderowi', async () => {
+  const Z = await import(pathToFileURL(path.join(GRA, 'src/arena/zasady.ts')).href);
+  let sojuszy = 0, wspolnych = 0;
+  for (const zasady of ['adventure', 'ruch', 'taktyczny']) for (const n of [3, 4]) for (let z = 1; z <= 25; z++) {
+    let s = Z.nowaRunda(z, { zasady, sojusze: true, gracze: Array.from({ length: n }, (_, i) => ({ id: 'b' + i, nazwa: 'B' + i, postac: 'x', bot: true, poziom: ['sredni', 'trudny', 'latwy', 'sredni'][i] })) });
+    for (let i = 0; i < 5000 && s.faza !== 'koniec'; i++) {
+      const w = Z.wykonaj(s, Z.ruchBota(s));
+      assert.ok(w.ok, w.blad);
+      if (w.zdarzenia.some((e) => e.rodzaj === 'sojusz' && /zawieraj/.test(e.tekst))) sojuszy++;
+      s = w.stan;
+    }
+    assert.equal(s.faza, 'koniec');
+    assert.doesNotMatch(s.koniecPowod ?? '', /Minęło/);
+    if (s.zwyciezcy?.length > 1) wspolnych++;
+  }
+  assert.ok(sojuszy > 100, `sojuszy ${sojuszy}`);
+  assert.ok(wspolnych > 5 && wspolnych < 100, `wspólnych ${wspolnych}`);
+});

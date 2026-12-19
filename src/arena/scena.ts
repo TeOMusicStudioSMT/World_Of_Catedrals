@@ -9,6 +9,8 @@
  * Sojusze i Multiplayer to B2/B3 — zakładki widać, są wyłączone.
  *
  * 🤖 A3: `&towarzysz=1` — pionkiem „ty” gra Towarzysz AI (model z Panelu, arena/towarzysz.ts); człowiek patrzy.
+ * 🤝 B2: `&sojusze=1` — sojusze (≥ 3 graczy): propozycja po ruchu, odpowiedź na początku tury adresata, wspólna wiedza
+ *    o celu, swoje pułapki i wieżyczki się nie ranią, zamiana przedmiotów obok, wspólna wygrana, zerwanie = strata tury.
  * 🧭 B1: `&gracze=ai` — AI + Człowiek: człowiek gra pionkiem „ty”, Towarzysz AI drugim pionkiem „ai” (ten sam ekran,
  *    tury na zmianę, rywale; + do 2 botów `&boty=`). Sojusze — B2.
  * W biegu (`?towarzysz=1&ach=1` po pokojach) wynik trafia do biegu, a stąd rusza finał Księgi z polem `arena`.
@@ -35,6 +37,7 @@ import {
   przedmiotZeSlowa, moznaWytworzyc, SLOWO_SCULTY, MAX_SLOWA, POZIOMY, czytajPoziom, MAX_TUR,
   czytajZasady, czytajWzorzec, wzorzecGrywalny, krokiWzorca, krokPola, losowyWzorzec, MAX_GRACZY, STARTY,
   PROG_CHWALY, CHWALA, LADUNKI_WIEZYCZKI, rankingChwaly, budowleObok, NAZWA_BUDOWLI, ULEPSZENIE, type RodzajBudowli,
+  kandydaciSojuszu, swoi,
   type Poziom, type TypObiektu,
   type StanAreny, type Ruch, type Pole, type Zasady, type Cecha,
 } from './zasady.ts';
@@ -107,6 +110,9 @@ const STYL = `
 #arena-gierka .kociol { width: 120px; height: 120px; margin: 12px auto; border-radius: 50%; border: 3px solid #6fe3a0; box-shadow: 0 0 18px rgba(111,227,160,.5) inset; }
 #arena-gierka .runy { font-size: 30px; letter-spacing: .3em; min-height: 44px; margin: 10px 0; color: #bfe6ff; }
 #arena-gierka .wybor button { font-size: 22px; width: 46px; margin: 3px; }
+#arena-oferta { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 40px)); padding: 16px; font-size: 13px; display: none; text-align: center; z-index: 6; }
+#arena-oferta button { margin: 6px 4px; }
+#arena-stado .soj { color: #9fe0ff; }
 #arena-gierka .wynik { font-size: 16px; margin-top: 8px; min-height: 22px; color: #ffe08a; }
 #arena-slowo { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 40px)); padding: 16px; font-size: 13px; display: none; }
 #arena-slowo input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 8px 10px; margin: 6px 0 8px; color: #fff4d6;
@@ -183,6 +189,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   const AI = parametry.has('towarzysz');
   const ziarno = Number(parametry.get('ziarno')) >>> 0 || (Date.now() % 1_000_000);
   const zasady: Zasady = czytajZasady(parametry.get('zasady'));
+  const SOJUSZE = parametry.get('sojusze') === '1';
   // 🧭 B1: AI + Człowiek — Towarzysz AI jako drugi gracz obok człowieka (nie w biegu Towarzysza)
   const RAZEM = !AI && parametry.get('gracze') === 'ai';
   const solo = parametry.get('gracze') === 'solo';
@@ -207,7 +214,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   const slowoBiegu = czytajSlowo();
   const POSTACI_BOTOW = STWORKI_AI.filter((x) => x !== cialoAI).slice(ziarno % 3, ziarno % 3 + 3);
   const runda = (wzorzec: number[] | null) => nowaRunda(ziarno, {
-    zasady,
+    zasady, sojusze: SOJUSZE,
     gracze: [
       { id: 'ty', nazwa: AI ? t('Towarzysz AI', 'AI Companion') : RAZEM ? t('Człowiek', 'Human') : t('Teogochi', 'Teogochi')   /* B1: model widzi rywala „Człowiek”, nie „Ty” */, postac: mojaPostac, ...(slowoBiegu ? { slowo: slowoBiegu } : {}), ...(wzorzec ? { wzorzec } : {}) },
       ...(RAZEM ? [{ id: 'ai', nazwa: t('Towarzysz AI', 'AI Companion'), postac: cialoAI }] : []),
@@ -221,7 +228,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   /** Człowiek w trybie taktycznym gra dopiero po wyborze wzorca (karta 3×3). */
   const czekaNaWzorzec = zasady === 'taktyczny' && !AI && (!wzorzecZAdresu || !!bladWzorca);
   const gra = (window as unknown as { __gra: Record<string, unknown> }).__gra;
-  const zglos = () => { gra.arena = { ai: AI, razem: RAZEM, bieg: zBiegu, ruchyModelu, zapasy, ksiega, ziarno, zasady, faza: stan.faza, tura: stan.tura, kolej: aktywny(stan).id, zwyciezca: stan.zwyciezca, gracze: stan.gracze.map((g) => ({ id: g.id, pole: nazwaPola(g.pole), pieczecie: g.pieczecie, ...(stan.zasady === 'taktyczny' ? { chwala: g.chwala ?? 0, pomocnik: g.pomocnik ? nazwaPola(g.pomocnik) : null } : {}) })), ...(stan.zasady === 'taktyczny' ? { obiekty: (stan.obiekty ?? []).map((o) => `${o.typ}:${o.wlasciciel}:${nazwaPola(o.pole)}`), budowle: (stan.budowle ?? []).map((b) => `${b.rodzaj}:${nazwaPola(b.pole)}`), mozliwe: aktywny(stan).id === 'ty' ? osiagalne(stan).map((o) => nazwaPola(o.pole)) : [], tarcza: !!stan.gracze[0].tarcza } : {}) }; };
+  const zglos = () => { gra.arena = { ai: AI, razem: RAZEM, sojusze: SOJUSZE, zwyciezcy: stan.zwyciezcy ?? null, bieg: zBiegu, ruchyModelu, zapasy, ksiega, ziarno, zasady, faza: stan.faza, tura: stan.tura, kolej: aktywny(stan).id, zwyciezca: stan.zwyciezca, gracze: stan.gracze.map((g) => ({ id: g.id, pole: nazwaPola(g.pole), pieczecie: g.pieczecie, ...(stan.sojusze ? { sojusznik: g.sojusznik ?? null, oferta: g.oferta ?? null } : {}), ...(stan.zasady === 'taktyczny' ? { chwala: g.chwala ?? 0, pomocnik: g.pomocnik ? nazwaPola(g.pomocnik) : null } : {}) })), ...(stan.zasady === 'taktyczny' ? { obiekty: (stan.obiekty ?? []).map((o) => `${o.typ}:${o.wlasciciel}:${nazwaPola(o.pole)}`), budowle: (stan.budowle ?? []).map((b) => `${b.rodzaj}:${nazwaPola(b.pole)}`), mozliwe: aktywny(stan).id === 'ty' ? osiagalne(stan).map((o) => nazwaPola(o.pole)) : [], tarcza: !!stan.gracze[0].tarcza } : {}) }; };
 
   // ── scena ──
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -367,7 +374,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
       ${RAZEM ? `<button data-a="${adres({ boty: String((ileBotow + 1) % (MAX_GRACZY - 1)) })}" title="${t('Boty-rywale obok Towarzysza (0–2)', 'Rival bots next to the Companion (0–2)')}">🤖×${ileBotow}</button>` : ''}
       ${solo || RAZEM ? '' : `<button data-a="${adres({ boty: String(ileBotow % (MAX_GRACZY - 1) + 1) })}" title="${t('Ilu rywali (do 4 graczy na planszy)', 'How many rivals (up to 4 players on the board)')}">🤖×${ileBotow}</button>`}
       ${solo || (RAZEM && !ileBotow) ? '' : `<button data-a="${adres({ bot: POZIOMY[(POZIOMY.indexOf(poziom) + 1) % POZIOMY.length] })}" title="${t('Poziom bota — klik zmienia (nowa runda na tej samej planszy)', 'Bot level — click to change (new round on the same board)')}">🤖 ${NAZWA_POZIOMU[poziom]}</button>`}
-      <button disabled title="${t('Krok B2', 'Step B2')}">${t('SOJUSZE', 'ALLIANCES')}</button>
+      <button data-a="${adres(SOJUSZE ? { sojusze: '0' } : { sojusze: '1', ...(1 + ileBotow + (RAZEM ? 1 : 0) < 3 ? (RAZEM ? { boty: '1' } : { gracze: 'bot', boty: '2' }) : {}) })}" class="${SOJUSZE ? 'wl' : ''}" title="${t('B2: sojusze w trakcie rundy (co najmniej 3 graczy — w razie potrzeby dochodzą boty)', 'B2: alliances during the round (at least 3 players — bots join if needed)')}">🤝 ${t('SOJUSZE', 'ALLIANCES')}</button>
       <button disabled title="${t('Krok B3', 'Step B3')}">MULTIPLAYER</button>
       <span class="sep"></span>
       <button data-a="${adres({ ziarno: String((ziarno * 48271 + 11) % 2147483647) })}" title="${t('Nowe ziarno = nowa plansza i zagadka', 'New seed = new board and riddle')}">↻ ${t('NOWA RUNDA', 'NEW ROUND')}</button>
@@ -382,6 +389,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     <div id="arena-koniec" class="pan"></div>
     <div id="arena-slowo" class="pan"></div>
     <div id="arena-gierka" class="pan"></div>
+    <div id="arena-oferta" class="pan"></div>
     <div id="arena-dol" class="pan">
       <div id="arena-kosc">–</div>
       <button data-r="rzut">🎲 ${t('RZUĆ KOŚCIĄ', 'ROLL THE DIE')}</button>
@@ -389,6 +397,9 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
       <button data-r="piec">🔥 ${t('PIEC ALCHEMICZNY', 'ALCHEMICAL FURNACE')}</button>
       <button data-r="poloz">🏛️ ${t('POŁÓŻ NA PIEDESTALE', 'PLACE ON PEDESTAL')}</button>
       ${zasady === 'taktyczny' ? `<button data-r="budowla" title="${t('Mini-gierka budowli obok (kończy turę)', 'The mini-game of the building next to you (ends the turn)')}">🎪 ${t('BUDOWLA', 'BUILDING')}</button>` : ''}
+      ${SOJUSZE ? `<button data-r="sojusz" title="${t('Zaproponuj sojusz (po ruchu, tura trwa dalej)', 'Offer an alliance (after moving, the turn goes on)')}">🤝 ${t('SOJUSZ', 'ALLY')}</button>
+      <button data-r="przekaz" title="${t('Zamień się przedmiotami z sojusznikiem obok (kończy turę)', 'Swap items with the ally next to you (ends the turn)')}">🔁 ${t('PRZEKAŻ', 'HAND OVER')}</button>
+      <button data-r="zerwij" title="${t('Zerwij sojusz — kara: tracisz następną turę', 'Break the alliance — penalty: you lose your next turn')}">💔 ${t('ZERWIJ', 'BREAK')}</button>` : ''}
       <button data-r="koniec">➡ ${t('KONIEC TURY', 'END TURN')}</button>
       ${zasady === 'taktyczny' ? `<button data-t="pulapka" title="${t('Ukryta pułapka na sąsiednim polu', 'A hidden trap on a neighbouring square')}">🪤 <span></span></button>
       <button data-t="wiezyczka" title="${t('Wieżyczka na sąsiednim polu', 'A turret on a neighbouring square')}">🗼 <span></span></button>
@@ -422,6 +433,20 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   });
   let czekaNaGierke = false;
   /** Mini-gierka budowli obok: człowiek gra, wynik → ruch `budowla`. Kilka budowli obok — wybór. */
+  /** 🤝 B2: komu zaproponować sojusz (jeden kandydat — od razu). */
+  function pokazSojusz() {
+    const k = kandydaciSojuszu(stan);
+    if (!k.length || aktywny(stan).id !== 'ty' || AI) return;
+    if (k.length === 1) return void zagraj({ typ: 'sojusz', z: k[0].id });
+    const of = el('arena-oferta');
+    of.dataset.wybor = '1';
+    of.innerHTML = `<h3>🤝 ${t('Z kim sojusz?', 'Ally with whom?')}</h3>${k.map((x) => `<button data-z="${x.id}">${x.nazwa} · ${t('pieczęcie', 'seals')} ${x.pieczecie}/3${stan.zasady === 'taktyczny' ? ` · 🏅 ${x.chwala ?? 0}` : ''}</button>`).join('<br>')}<br><button data-z="">✕ ${t('Anuluj', 'Cancel')}</button>`;
+    of.style.display = 'block';
+    of.querySelectorAll<HTMLButtonElement>('button[data-z]').forEach((b) => b.addEventListener('click', () => {
+      of.style.display = 'none'; delete of.dataset.wybor;
+      if (b.dataset.z) void zagraj({ typ: 'sojusz', z: b.dataset.z });
+    }));
+  }
   function pokazGierke() {
     if (czekaNaGierke) return;
     const obok = budowleObok(stan);
@@ -522,7 +547,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   function rysujObiekty() {
     const widoczne = new Map<string, { pole: Pole; zrob: () => THREE.Object3D }>();
     for (const o of stan.obiekty ?? []) {
-      if (o.typ === 'pulapka' && o.wlasciciel !== 'ty') continue;
+      if (o.typ === 'pulapka' && !swoi(stan, o.wlasciciel, 'ty')) continue;   // 🤝 pułapki sojusznika widać
       const kol = kolorGracza(o.wlasciciel);
       widoczne.set(`o${o.id}`, { pole: o.pole, zrob: () => (o.typ === 'pulapka' ? pulapka3d(kol) : wiezyczka3d(kol)) });
     }
@@ -559,7 +584,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     el('arena-zagadka').querySelector('button[data-slowo]')?.addEventListener('click', pokazSlowo);
     przyciskSlowa().disabled = !(mojaKolej && moznaWytworzyc(stan));
     el('arena-stado').innerHTML = `<h3>${t('Stado Teogochi / Sojusze', 'Teogochi herd / Alliances')}</h3>` + stan.gracze.map((g) => `
-      <div class="g ${g === akt ? 'akt' : ''}">${g.bot ? '🤖' : g.id === ID_AI ? '🧠' : '🐾'} <b>${g.nazwa}</b> · ${nazwaPola(g.pole)}
+      <div class="g ${g === akt ? 'akt' : ''}">${g.bot ? '🤖' : g.id === ID_AI ? '🧠' : '🐾'} <b>${g.nazwa}</b> · ${nazwaPola(g.pole)}${g.sojusznik ? ` <span class="soj" title="${t('sojusz', 'alliance')}">🤝 ${stan.gracze.find((x) => x.id === g.sojusznik)?.nazwa ?? ''}</span>` : ''}${g.oferta ? ` <span class="soj">✉️ ${t('oferta od', 'offer from')} ${stan.gracze.find((x) => x.id === g.oferta)?.nazwa ?? ''}</span>` : ''}
       ${stan.zasady === 'taktyczny' ? `<span class="chwala" title="${t('Chwała', 'Glory')}">🏅 ${g.chwala ?? 0}</span>` : ''}
       <small>${t('pieczęcie', 'seals')} ${g.pieczecie}/3${stan.zasady === 'taktyczny' ? ` · 🪤${g.zapas?.pulapka ?? 0} 🗼${g.zapas?.wiezyczka ?? 0}${g.tarcza ? ' 🛡️' : ''}` : ''}${g.bonus ? ` · +${g.bonus}` : ''}${g.czeka ? ` · ${t('w pułapce', 'trapped')}` : ''}${g.bot || (RAZEM && g.id === ID_AI) ? '' : ` · ${opisPrzedmiotu(g.przedmiot)}`}</small>${g.wzorzec && !(czekaNaWzorzec && g.id === 'ty') ? siatkaWzorca(g.wzorzec) : ''}</div>`).join('')
       + (RAZEM || AI ? '' : `<div class="g" style="opacity:.5">🧭 ${t('AI + Człowiek', 'AI + Human')} <small>${t('przycisk u góry', 'button at the top')}</small></div>`);
@@ -572,6 +597,22 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     przycisk('piec').disabled = !moge.has('piec');
     przycisk('poloz').disabled = !moge.has('poloz');
     przycisk('koniec').disabled = !moge.has('koniec');
+    if (SOJUSZE) {
+      for (const r of ['sojusz', 'przekaz', 'zerwij'] as const) przycisk(r).disabled = !moge.has(r) || czekaNaGierke;
+      przycisk('przekaz').classList.toggle('wl', moge.has('przekaz'));
+      // 🤝 oferta sojuszu dla człowieka — karta z odpowiedzią (inne przyciski czekają)
+      const of = el('arena-oferta');
+      if (moge.has('odpowiedz') && !czekaNaGierke) {
+        const od = stan.gracze.find((g) => g.id === ja.oferta);
+        if (of.dataset.od !== ja.oferta) {
+          of.dataset.od = ja.oferta ?? '';
+          of.innerHTML = `<h3>🤝 ${t('Oferta sojuszu', 'Alliance offer')}</h3><p>${t(`<b>${od?.nazwa}</b> proponuje sojusz: wspólna wiedza o celu, swoje pułapki i wieżyczki się nie ranią, wygrana jednego jest wygraną obu. Zerwanie kosztuje turę.`, `<b>${od?.nazwa}</b> offers an alliance: shared knowledge of the target, your traps and turrets spare each other, one's victory is both's. Breaking it costs a turn.`)}</p>
+            <button data-tak="1" class="wl">🤝 ${t('PRZYJMIJ', 'ACCEPT')}</button><button data-tak="0">✋ ${t('ODRZUĆ', 'DECLINE')}</button>`;
+          of.querySelectorAll<HTMLButtonElement>('button[data-tak]').forEach((b) => b.addEventListener('click', () => { of.style.display = 'none'; of.dataset.od = ''; void zagraj({ typ: 'odpowiedz', tak: b.dataset.tak === '1' }); }));
+        }
+        of.style.display = 'block';
+      } else if (!of.dataset.wybor) { of.style.display = 'none'; of.dataset.od = ''; }
+    }
     const pb = hud.querySelector<HTMLButtonElement>('button[data-r="budowla"]');
     if (pb) { pb.disabled = !moge.has('budowla') || czekaNaGierke; pb.classList.toggle('wl', moge.has('budowla') && !czekaNaGierke); }
     przycisk('rzut').classList.toggle('wl', moge.has('rzut'));
@@ -603,7 +644,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
       el('arena-koniec').style.display = 'block';
       const r = rekordSolo();
       const rank = stan.zasady === 'taktyczny' ? `<p class="rekord">${rankingChwaly(stan).map((r, i) => `${i + 1}. ${r.nazwa} — 🏅 ${r.chwala}`).join('<br>')}</p>` : '';
-      el('arena-koniec').innerHTML = `<h3>${stan.zwyciezca === 'ty' ? t('Wygrana', 'Victory') : RAZEM && stan.zwyciezca === 'ai' ? t('Wygrywa Towarzysz AI', 'The AI Companion wins') : stan.zwyciezca ? t('Porażka', 'Defeat') : t('Remis', 'Draw')}</h3><p>${stan.koniecPowod}</p>${rank}
+      el('arena-koniec').innerHTML = `<h3>${stan.zwyciezca === 'ty' ? t('Wygrana', 'Victory') : stan.zwyciezcy?.includes('ty') ? t('🤝 Wspólna wygrana', '🤝 Shared victory') : RAZEM && stan.zwyciezca === 'ai' ? t('Wygrywa Towarzysz AI', 'The AI Companion wins') : stan.zwyciezca ? t('Porażka', 'Defeat') : t('Remis', 'Draw')}</h3><p>${stan.koniecPowod}</p>${rank}
         ${r ? `<p class="rekord">${r.nowy ? t(`🏅 Nowy rekord tej planszy: ${r.tury} tur!`, `🏅 New record for this board: ${r.tury} turns!`) : t(`Rekord tej planszy: ${r.tury} tur (teraz ${stan.tura}).`, `Record for this board: ${r.tury} turns (now ${stan.tura}).`)}</p>` : ''}
         <button onclick="location.search='${adres({ ziarno: String((ziarno * 48271 + 11) % 2147483647) }).slice(1)}'">↻ ${t('Nowa runda', 'New round')}</button>`;
     }
@@ -814,6 +855,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     if (czekaNaWzorzec || czekaNaGierke || aktywny(stan).id !== 'ty' || AI) return;
     if (r === 'piec') return pokazPiec();
     if (r === 'budowla') return pokazGierke();
+    if (r === 'sojusz') return pokazSojusz();
     if (r === 'kula') { mow(t(`🔮 Magiczna Kula budzi się sama: ${stan.zasady === 'ruch' ? 'w trybie 1 Ruch / Tura przy każdym kroku (rzadko), na polach Kul (zawsze)' : 'na polach Kul'} — podpowiedź, nagroda, skrót${stan.zasady === 'taktyczny' ? ', przedmiot taktyczny (🪤/🗼)' : ''} albo pułapka. Wszystko z ziarna rundy.`, `🔮 The Magic Orb wakes by itself: ${stan.zasady === 'ruch' ? 'in 1 Move / Turn on every step (rarely), on Orb squares (always)' : 'on Orb squares'} — a hint, a reward, a shortcut or a trap. All from the round seed.`)); return rysujHud(); }
     if (r === 'slowo') return pokazSlowo();
     zagraj({ typ: r } as Ruch);
@@ -896,6 +938,9 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   mow(solo
     ? t(`🏅 Solo: połóż przedmiot w jak najmniej turach${najlepszy(`${zasady}:${ziarno}`) ? ` — rekord tej planszy ${najlepszy(`${zasady}:${ziarno}`)} tur` : ''}. Limit ${MAX_TUR} tur.`, `🏅 Solo: place the item in as few turns as possible${najlepszy(`${zasady}:${ziarno}`) ? ` — this board's record is ${najlepszy(`${zasady}:${ziarno}`)} turns` : ''}. Limit ${MAX_TUR} turns.`)
     : t(`🤖 Rywal Bot gra na poziomie: ${NAZWA_POZIOMU[poziom].toLowerCase()}. ❔ u góry — zasady trybu.`, `🤖 The Rival Bot plays at level: ${NAZWA_POZIOMU[poziom].toLowerCase()}. ❔ at the top — the mode's rules.`));
+  if (SOJUSZE) mow(stan.sojusze
+    ? t('🤝 Sojusze: po ruchu możesz zaproponować sojusz (🤝). Sojusznicy znają to samo o celu, ich pułapki i wieżyczki się nie ranią, mogą zamienić się przedmiotami (🔁), a wygrana jednego jest wygraną obu. Zerwanie (💔) kosztuje turę.', '🤝 Alliances: after moving you can offer an alliance (🤝). Allies know the same about the target, their traps and turrets spare each other, they can swap items (🔁), and one\'s victory is both\'s. Breaking (💔) costs a turn.')
+    : t('🤝 Sojusze potrzebują co najmniej 3 graczy.', '🤝 Alliances need at least 3 players.'));
   if (RAZEM) mow(t(`🧭 AI + Człowiek: Ty grasz zielonym pionkiem, Towarzysz AI niebieskim (model z Panelu Katedry AI). Tury na zmianę — ${zasady === 'taktyczny' ? 'wygrywa więcej Chwały' : 'kto pierwszy położy właściwy przedmiot na Piedestale'}.`, `🧭 AI + Human: you play the green piece, the AI Companion the blue one (model from the Cathedral AI Panel). Turns alternate — ${zasady === 'taktyczny' ? 'more Glory wins' : 'first to lay the right item on the Pedestal wins'}.`));
   if (AI) mow(zBiegu
     ? t('♟️ Druga faza biegu: Towarzysz AI wchodzi na arenę. Po rundzie — wpis do Księgi.', '♟️ Second phase of the run: the AI Companion enters the arena. After the round — the Book entry.')
