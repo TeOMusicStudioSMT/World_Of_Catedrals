@@ -17,11 +17,26 @@ const gracze = { gracze: [{ id: 'ty', nazwa: 'Ty', postac: 'a' }, { id: 'bot', n
 test('zagadka: dobra przechodzi, zła cecha i zdrada materiału odpadają', () => {
   assert.deepEqual(sprawdzZagadke(dobra, 'z1').zagadka.cel, dobra.cel);
   assert.match(sprawdzZagadke({ ...dobra, cel: { ...dobra.cel, rodzaj: 'topor' } }).bledy.join(), /rodzaj „topor”/);
-  assert.match(sprawdzZagadke({ ...dobra, wiersz: 'Srebrna korona z wody, co lśni w ciemności nocy.' }).bledy.join(), /zdradza materiał/);
-  assert.match(sprawdzZagadke({ ...dobra, wierszEn: 'A silver crown of water that shines in the dark.' }).bledy.join(), /zdradza materiał/);
+  assert.match(sprawdzZagadke({ ...dobra, wiersz: 'Srebrna korona z wody, co lśni w ciemności nocy.' }).bledy.join(), /mówi o tworzywie/);
+  assert.match(sprawdzZagadke({ ...dobra, wierszEn: 'A silver crown of water that shines in the dark.' }).bledy.join(), /mówi o tworzywie/);
   assert.ok(sprawdzZagadke({ ...dobra, wiersz: 'x' }).bledy.length);
   // znaczniki HTML zdjęte (tekst trafia do innerHTML sceny)
   assert.doesNotMatch(sprawdzZagadke({ ...dobra, tytul: 'Korona <b>Źródła</b>' }).zagadka.tytul, /[<>]/);
+});
+
+test('uszczelnienie: fałszywy trop tworzywa, liczby w wróżbie, id z ogonkami, bez fałszywych trafień', () => {
+  // prawdziwe wpisy pierwszej paczki Budowniczego (2026-12-19)
+  const klucz = { tytul: 'Klucz do Zapomnianej Bramy', tytulEn: 'Key to the Forgotten Gate', wiersz: 'Metalowe zęby pilnują dostępu; tylko właściwy kształt otworzy zardzewiałe bramy.', wierszEn: 'Metal teeth guard the entrance; only the right shape will unlock the rusted gates.', cel: { rodzaj: 'klucz', material: 'drewno', zywiol: 'ziemia' } };
+  assert.match(sprawdzZagadke(klucz).bledy.join(), /tworzywie \(„metalowe”\)/);
+  assert.match(sprawdzWrozbe({ rodzaj: 'skrot', pl: 'Cień gwałtownie się wydłuża i przenosi cię dwa pola.', en: 'The shadow stretches and moves you forward two spaces.' }).bledy.join(), /liczbę \(„dwa”\)/);
+  assert.match(sprawdzWrozbe({ rodzaj: 'nagroda', pl: 'Twoje kroki stają się lżejsze o 3.', en: 'Your steps grow lighter.' }).bledy.join(), /liczbę \(„3”\)/);
+  // id z ogonkami przyjęte (model pisał „kryształ”, „ogień”)
+  const z = sprawdzZagadke({ ...dobra, cel: { rodzaj: 'Róża', material: 'kryształ', zywiol: 'ogień' } }).zagadka;
+  assert.deepEqual(z.cel, { rodzaj: 'roza', material: 'krysztal', zywiol: 'ogien' });
+  assert.equal(sprawdzWrozbe({ rodzaj: 'podpowiedź', pl: 'Słyszysz daleki dźwięk dzwonu.', en: 'A distant bell tolls.' }).wrozba.rodzaj, 'podpowiedz');
+  // bez fałszywych trafień: „między”, „rdzeń”, „lead the way”, „Piec” (Piec Alchemiczny ≠ pięć)
+  assert.ok(sprawdzZagadke({ ...dobra, wiersz: 'Między rdzeniem nocy a świtem studnia śpiewa ciszę.', wierszEn: 'Let the spring lead the way between dusk and dawn.' }).zagadka);
+  assert.ok(sprawdzWrozbe({ rodzaj: 'przedmiot', pl: 'Piec wzdycha, a coś błyska w popiele.', en: 'Someone left a gift for you.' }).wrozba);
 });
 
 test('wróżba: rodzaj z listy, długość', () => {
