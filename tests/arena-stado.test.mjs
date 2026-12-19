@@ -39,6 +39,18 @@ test('uszczelnienie: fałszywy trop tworzywa, liczby w wróżbie, id z ogonkami,
   assert.ok(sprawdzWrozbe({ rodzaj: 'przedmiot', pl: 'Piec wzdycha, a coś błyska w popiele.', en: 'Someone left a gift for you.' }).wrozba);
 });
 
+test('wróżba to obraz nastroju: etykiety i nazwy zdarzeń odpadają', () => {
+  // prawdziwe wróżby drugiej paczki Budowniczego (2026-12-19) — przepisane objaśnienia z promptu
+  for (const [rodzaj, pl, en] of [['podpowiedz', 'Szept o celu', 'A hint at your goal'], ['nagroda', 'Premia ruchu', 'A bonus movement'],
+    ['pulapka', 'Utrata tury', 'Loss of a turn'], ['skrot', 'Przeniesienie', 'A relocation'], ['przedmiot', 'Znalezisko', 'A recent find']])
+    assert.ok(sprawdzWrozbe({ rodzaj, pl, en }).bledy.length, `przeszło: ${pl}`);
+  assert.match(sprawdzWrozbe({ rodzaj: 'pulapka', pl: 'Utrata tury', en: 'Loss of a turn' }).bledy.join(), /etykieta, nie zdanie/);
+  assert.match(sprawdzWrozbe({ rodzaj: 'pulapka', pl: 'Posadzka zastawia na ciebie pułapkę.', en: 'The floor sets a quiet snare.' }).bledy.join(), /nazywa zdarzenie/);
+  // dobre z pierwszej paczki przechodzą
+  assert.ok(sprawdzWrozbe({ rodzaj: 'podpowiedz', pl: 'Słyszysz daleki dźwięk dzwonu', en: 'A distant bell tolls from afar' }).wrozba);
+  assert.ok(sprawdzWrozbe({ rodzaj: 'nagroda', pl: 'Twoje kroki stają się lżejsze', en: 'Your steps grow lighter and faster' }).wrozba);
+});
+
 test('wróżba: rodzaj z listy, długość', () => {
   assert.ok(sprawdzWrozbe({ rodzaj: 'pulapka', pl: 'Posadzka pamięta twoje kroki.', en: 'The floor remembers your steps.' }).wrozba);
   assert.ok(sprawdzWrozbe({ rodzaj: 'nic', pl: 'Posadzka pamięta.', en: 'The floor remembers.' }).bledy.length);
@@ -46,7 +58,7 @@ test('wróżba: rodzaj z listy, długość', () => {
 });
 
 test('paczka: złe wpisy po cichu odpadają', () => {
-  const p = czytajPaczke({ zagadki: [dobra, { tytul: 'zła' }], wrozby: [{ rodzaj: 'nagroda', pl: 'Kula się uśmiecha.', en: 'The Orb smiles.' }, null] });
+  const p = czytajPaczke({ zagadki: [dobra, { tytul: 'zła' }], wrozby: [{ rodzaj: 'nagroda', pl: 'Kula uśmiecha się do ciebie.', en: 'The Orb smiles at you.' }, null] });
   assert.equal(p.zagadki.length, 1);
   assert.equal(p.wrozby.length, 1);
   assert.deepEqual(czytajPaczke(null), { zagadki: [], wrozby: [] });
@@ -74,7 +86,7 @@ test('runda z zagadką Stada: cel z zagadki, plansza i surowe przedmioty jak bez
 });
 
 test('wróżby: pojawiają się przed zdarzeniem Kuli, gra toczy się tak samo jak bez nich', () => {
-  const wrozby = ['podpowiedz', 'nagroda', 'pulapka', 'skrot', 'przedmiot'].map((rodzaj) => ({ rodzaj, pl: `Wróżba ${rodzaj} dla Ciebie.`, en: `Omen ${rodzaj} for you.` }));
+  const wrozby = ['podpowiedz', 'nagroda', 'pulapka', 'skrot', 'przedmiot'].map((rodzaj) => ({ rodzaj, pl: `Wróżba ${rodzaj.length} szepcze dla Ciebie.`.replace(/\d+/, 'cicho'), en: 'An omen whispers softly for you.' }));
   const paczka = czytajPaczke({ wrozby });
   let widziane = 0;
   for (const zasady of ['adventure', 'ruch']) for (const ziarno of [3, 11, 29]) {

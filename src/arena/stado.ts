@@ -38,6 +38,18 @@ const tworzywoW = (tekst: string) => slowaTekstu(tekst).find((w) => TWORZYWA_SLO
 /** Liczby w wróżbie: zdarzenia Kuli nie mają stałych liczb (skrót niesie różnie), więc wróżba ich nie obiecuje. */
 const LICZEBNIKI = new Set(['dwa', 'dwie', 'dwoch', 'dwu', 'trzy', 'trzech', 'cztery', 'czterech', 'szesc', 'siedem', 'osiem', 'dziewiec', 'dziesiec',
   'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'twice', 'thrice']);
+/**
+ * Wróżba to OBRAZ nastroju, nie etykieta zdarzenia: mały model przepisywał objaśnienia z promptu („Utrata tury”,
+ * „Premia ruchu”, „Przeniesienie”) — to nic nie wnosi i zdradza zdarzenie, zanim Kula je pokaże. Początki słów PL/EN.
+ */
+export const MECHANIKA: readonly string[] = [
+  'tura', 'tury', 'ture', 'turze', 'turn', 'premi', 'bonus', 'nagrod', 'reward', 'pulapk', 'trap', 'skrot', 'shortcut',
+  'przeniesien', 'relocat', 'teleport', 'znalezisk', 'podpowiedz', 'hint', 'wskazowk', 'kostk', 'kosc', 'rzut', 'dice',
+];
+const MECHANIKA_SLOWA = new Set(['cel', 'celu', 'goal', 'pole', 'pola', 'pol', 'square', 'squares', 'tile', 'tiles', 'ruch', 'ruchu', 'move', 'movement']);
+const mechanikaW = (tekst: string) => slowaTekstu(tekst).find((w) => MECHANIKA_SLOWA.has(w) || MECHANIKA.some((r) => w.startsWith(r))) ?? null;
+/** Najmniej słów w wróżbie (pełne zdanie, nie etykieta). */
+export const MIN_SLOW_WROZBY = 4;
 const liczbaW = (tekst: string) => slowaTekstu(tekst).find((w) => /\d/.test(w) || LICZEBNIKI.has(w)) ?? null;
 
 /** Zagadka od modelu / z pliku → czysta zagadka albo błędy (po polsku, do poprawki modelu). */
@@ -65,6 +77,9 @@ export function sprawdzWrozbe(x: unknown, id = ''): { wrozba: WrozbaKuli | null;
   const pl = tekst(z.pl, 140), en = tekst(z.en, 140);
   if (pl.length < 8) b.push('wróżba pl: 8–140 znaków');
   if (en.length < 8) b.push('wróżba en: 8–140 znaków');
+  for (const [jez, t] of [['pl', pl], ['en', en]] as const) if (t.length >= 8 && slowaTekstu(t).length < MIN_SLOW_WROZBY) b.push(`wróżba ${jez} to etykieta, nie zdanie („${t}”) — napisz obraz nastroju, co najmniej ${MIN_SLOW_WROZBY} słowa`);
+  const mech = mechanikaW(`${pl} ${en}`);
+  if (mech) b.push(`wróżba nazywa zdarzenie albo zasadę („${mech}”) — Kula nie zdradza, co się stanie; napisz obraz nastroju (dźwięk, światło, cień, posadzka)`);
   const liczba = liczbaW(`${pl} ${en}`);
   if (liczba) b.push(`wróżba zawiera liczbę („${liczba}”) — Kula nie obiecuje liczb (ile pól, ile tur), tylko nastrój`);
   return b.length ? { wrozba: null, bledy: b } : { wrozba: { id, rodzaj, pl, en, ...(z.autor ? { autor: tekst(z.autor, 40) } : {}) }, bledy: [] };
