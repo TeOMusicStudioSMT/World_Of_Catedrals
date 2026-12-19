@@ -221,6 +221,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const kluczSwiata = `${AGENT ? 'towarzysz.' : ''}${MOJ ? `${SWIAT_GRACZA}.${m.id}` : m.swiat}`;
   const skarbiec = utworzSkarbiec(kluczSwiata, m.id, pokoj.elementy);
   const muzyka = utworzMuzyke(m.muzyka && PROBA === null ? adresMuzyki(m.muzyka.plik) : null, m.muzyka?.glosnosc ?? 0);
+  if (AGENT && parametry.has('nocny')) muzyka.zagrajBezGestu();   // 🌙 bieg bez człowieka: muzyka bez kliknięcia (inaczej nagranie jest ciche)
   // 🔈 klikalne wyciszenie (zakładka Chrome nie wycisza kliknięciem; M nie działa, gdy fokus jest w polu)
   const ciszaEl = $('cisza') as HTMLButtonElement;
   const odswiezCisze = () => {
