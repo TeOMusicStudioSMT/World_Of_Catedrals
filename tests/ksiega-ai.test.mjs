@@ -9,7 +9,7 @@ const imp = (p) => import(pathToFileURL(path.join(GRA, p)).href);
 globalThis.location ??= { search: '', hash: '', pathname: '/' };
 const pamiec = new Map();
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => pamiec.get(k) ?? null, setItem: (k, v) => pamiec.set(k, String(v)), removeItem: (k) => pamiec.delete(k) } });
-const { czytajFinal, dopasujId, ziarnoZ, zbudujZBlueprintu, finalBiegu, promptFinalu, SWIAT_PROJEKTOW } = await imp('src/towarzysz/ksiegaAI.ts');
+const { czytajFinal, czytajMuzyke, dopasujId, ziarnoZ, zbudujZBlueprintu, finalBiegu, promptFinalu, SWIAT_PROJEKTOW } = await imp('src/towarzysz/ksiegaAI.ts');
 const { oczyscManifest } = await imp('src/silnik/manifest.ts');
 
 const dobry = {
@@ -75,4 +75,16 @@ test('finalBiegu: zły blueprint → jedna poprawka z powodem; model nie zostawi
   const bez = await finalBiegu(async () => { n++; return JSON.stringify({ wrazenia: dobry.wrazenia }); }, fakty);
   assert.equal(n, 1); assert.equal(bez.ok, true); assert.equal(bez.blueprint, null);
   assert.match(promptFinalu(fakty), /karczma/);
+});
+
+test('🎼 muzyka: nieobowiązkowa, krótki opis odpada, nie rusza wpisu ani blueprintu', () => {
+  assert.equal(czytajFinal(JSON.stringify(dobry)).muzyka, null);
+  const w = czytajFinal(JSON.stringify({ ...dobry, muzyka: { tytul: 'Echo Nawy', opis: '  dark ambient,   choir pads, 60 bpm ' } }));
+  assert.deepEqual(w.muzyka, { tytul: 'Echo Nawy', opis: 'dark ambient, choir pads, 60 bpm' });
+  assert.ok(w.blueprint);
+  assert.equal(czytajMuzyke({ opis: 'lofi' }), null);
+  assert.equal(czytajMuzyke('dark ambient choir'), null);
+  assert.equal(czytajMuzyke({ opis: 'x'.repeat(500) }).opis.length, 300);
+  const zly = czytajFinal(JSON.stringify({ ...dobry, blueprint: { ...dobry.blueprint, motyw: 'kosmos' }, muzyka: { opis: 'calm harp and strings' } }));
+  assert.equal(zly.blueprint, null); assert.equal(zly.muzyka.opis, 'calm harp and strings');
 });

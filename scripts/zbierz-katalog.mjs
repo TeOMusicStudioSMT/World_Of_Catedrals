@@ -76,6 +76,8 @@ for (const [zrodlo, nazwa] of Object.entries(FILMY)) {
 try {
   const stary = JSON.parse(await fs.readFile(path.join(KATALOG, 'pliki.json'), 'utf8'));
   for (const [k, v] of Object.entries(stary.bryly ?? {})) if (typeof v === 'string' && (v.startsWith('postaci/') || v.startsWith('swiaty/'))) pliki.bryly[k] = v;
+  // 🎼 utwory sztafety (album RooM Companion) dokłada most (services/MuzykaFlash.js) — zostają w spisie
+  for (const [k, v] of Object.entries(stary.muzyka ?? {})) if (typeof v === 'string' && v.startsWith('muzyka/room-companion/')) pliki.muzyka[k] = v;
 } catch { /* pierwszy raz */ }
 await fs.writeFile(path.join(KATALOG, 'pliki.json'), `${JSON.stringify(pliki, null, 2)}\n`);
 const ts = `/**

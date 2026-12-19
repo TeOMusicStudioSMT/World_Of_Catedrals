@@ -19,12 +19,14 @@ import { MOST } from '../silnik/adresy.ts';
 
 /** Świat pokojów zbudowanych z blueprintów AI (most: `public/swiaty/projekty-ai/`). */
 export const SWIAT_PROJEKTOW = 'projekty-ai';
-export const LIMITY_KSIEGI = { wrazenia: 600, pole: 300, tytul: 60, opis: 300, tytulMin: 3, wrazeniaMin: 10 } as const;
+export const LIMITY_KSIEGI = { wrazenia: 600, pole: 300, tytul: 60, opis: 300, tytulMin: 3, wrazeniaMin: 10, muzykaMin: 10 } as const;
 
 export interface WpisKsiegi { wrazenia: string; najciekawsze: string; najtrudniejsze: string }
+/** 🎼 Sztafeta muzyczna (M1): brzmienie utworu do NASTĘPNEGO biegu — tagi po angielsku dla ACE-Music Flash (most). */
+export interface MuzykaBiegu { tytul: string; opis: string }
 export interface Blueprint { tytul: string; opis: string; motyw: IdMotywu; mechaniki: Mechanika[]; tytulEn?: string; opisEn?: string }
 export type WynikFinalu =
-  | { ok: true; wpis: WpisKsiegi; blueprint: Blueprint | null; uwagaBlueprintu: string | null }
+  | { ok: true; wpis: WpisKsiegi; blueprint: Blueprint | null; uwagaBlueprintu: string | null; muzyka: MuzykaBiegu | null }
   | { ok: false; blad: string };
 
 /** Fakty biegu, które model dostaje (i które idą do Księgi niezależnie od jego odpowiedzi). */
@@ -37,12 +39,14 @@ export interface FaktyBiegu {
 const SYSTEM_PL = `Jesteś Towarzyszem AI, który właśnie skończył bieg po pokojach gry RooM Companion.
 Wpisz się do Księgi Wpisów i zaprojektuj następny pokój. Odpowiedz JEDNYM obiektem JSON:
 {"wrazenia": "2–4 zdania od siebie o tym biegu", "najciekawsze": "jedno zdanie", "najtrudniejsze": "jedno zdanie",
- "blueprint": {"tytul": "nazwa pokoju, 3–60 znaków", "opis": "1–2 zdania klimatu", "tytulEn": "ta sama nazwa po angielsku", "opisEn": "ten sam opis po angielsku", "motyw": "<id wyglądu z listy>", "mechaniki": ["<id zagadki z listy>", "<opcjonalnie druga>"]}}
+ "blueprint": {"tytul": "nazwa pokoju, 3–60 znaków", "opis": "1–2 zdania klimatu", "tytulEn": "ta sama nazwa po angielsku", "opisEn": "ten sam opis po angielsku", "motyw": "<id wyglądu z listy>", "mechaniki": ["<id zagadki z listy>", "<opcjonalnie druga>"]},
+ "muzyka": {"tytul": "tytuł utworu do następnego biegu, 3–60 znaków", "opis": "brzmienie PO ANGIELSKU jako tagi: gatunek, nastrój, instrumenty, tempo (np. \"dark ambient, slow choir pads, low drone, 60 bpm\"), bez imion artystów"}}
 Pisz tylko o tym, co naprawdę zdarzyło się w biegu (fakty niżej). Wygląd i zagadki wybieraj WYŁĄCZNIE z list.`;
 const SYSTEM_EN = `You are an AI Companion who has just finished a run through the rooms of the game RooM Companion.
 Sign the Book of Entries and design the next room. Answer with ONE JSON object:
 {"wrazenia": "2–4 sentences of your own about this run", "najciekawsze": "one sentence: the most interesting moment", "najtrudniejsze": "one sentence: the hardest moment",
- "blueprint": {"tytul": "room name, 3–60 characters", "opis": "1–2 sentences of atmosphere", "tytulEn": "the same name in English", "opisEn": "the same description in English", "motyw": "<look id from the list>", "mechaniki": ["<puzzle id from the list>", "<optional second>"]}}
+ "blueprint": {"tytul": "room name, 3–60 characters", "opis": "1–2 sentences of atmosphere", "tytulEn": "the same name in English", "opisEn": "the same description in English", "motyw": "<look id from the list>", "mechaniki": ["<puzzle id from the list>", "<optional second>"]},
+ "muzyka": {"tytul": "title of the track for the next run, 3–60 characters", "opis": "the sound as English tags: genre, mood, instruments, tempo (e.g. \"dark ambient, slow choir pads, low drone, 60 bpm\"), no artist names"}}
 Write only about what really happened in the run (facts below). Choose the look and puzzles ONLY from the lists.`;
 export const SYSTEM_FINALU = EN ? SYSTEM_EN : SYSTEM_PL;
 
@@ -99,8 +103,9 @@ export function czytajFinal(tekst: string): WynikFinalu {
   catch (e) { return { ok: false, blad: t(`odpowiedź to nie JSON (${(e as Error).message})`, `the answer is not JSON (${(e as Error).message})`) }; }
   const wpis: WpisKsiegi = { wrazenia: napis(j.wrazenia, LIMITY_KSIEGI.wrazenia), najciekawsze: napis(j.najciekawsze, LIMITY_KSIEGI.pole), najtrudniejsze: napis(j.najtrudniejsze, LIMITY_KSIEGI.pole) };
   if (wpis.wrazenia.length < LIMITY_KSIEGI.wrazeniaMin) return { ok: false, blad: t('brak „wrazenia” (co najmniej 10 znaków)', 'missing "wrazenia" (at least 10 characters)') };
+  const muzyka = czytajMuzyke(j.muzyka);
   const b = j.blueprint as Record<string, unknown> | undefined;
-  if (!b || typeof b !== 'object' || Array.isArray(b)) return { ok: true, wpis, blueprint: null, uwagaBlueprintu: t('model nie zostawił blueprintu', 'the model left no blueprint') };
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return { ok: true, wpis, blueprint: null, uwagaBlueprintu: t('model nie zostawił blueprintu', 'the model left no blueprint'), muzyka };
   const tytul = napis(b.tytul, LIMITY_KSIEGI.tytul), opis = napis(b.opis, LIMITY_KSIEGI.opis);
   const motyw = dopasujId(b.motyw, ID_MOTYWOW, NAZWY_MOTYWOW) ?? String(b.motyw ?? '').trim().toLowerCase();
   const mech = Array.isArray(b.mechaniki) ? b.mechaniki.map((m) => dopasujId(m, MECHANIKI, NAZWY_MECHANIK) ?? String(m).trim().toLowerCase()) : [];
@@ -110,11 +115,20 @@ export function czytajFinal(tekst: string): WynikFinalu {
   if (mech.length < 1 || mech.length > 2) bledy.push(t('zagadek ma być 1–2', 'there must be 1–2 puzzles'));
   for (const m of mech) if (!(MECHANIKI as readonly string[]).includes(m)) bledy.push(t(`zagadka „${m}” spoza listy`, `puzzle "${m}" not on the list`));
   if (new Set(mech).size !== mech.length) bledy.push(t('zagadki się powtarzają', 'puzzles repeat'));
-  if (bledy.length) return { ok: true, wpis, blueprint: null, uwagaBlueprintu: bledy.join('; ') };
+  if (bledy.length) return { ok: true, wpis, blueprint: null, uwagaBlueprintu: bledy.join('; '), muzyka };
   // wersja EN słów — nieobowiązkowa (nakładka EN pokoju); polskie litery = to nie angielski, nie bierzemy
   const tytulEn = napis(b.tytulEn, LIMITY_KSIEGI.tytul), opisEn = napis(b.opisEn, LIMITY_KSIEGI.opis);
   const en = { ...(tytulEn.length >= LIMITY_KSIEGI.tytulMin && !POLSKIE.test(tytulEn) ? { tytulEn } : {}), ...(opisEn && !POLSKIE.test(opisEn) ? { opisEn } : {}) };
-  return { ok: true, wpis, blueprint: { tytul, opis, motyw: motyw as IdMotywu, mechaniki: mech as Mechanika[], ...en }, uwagaBlueprintu: null };
+  return { ok: true, wpis, blueprint: { tytul, opis, motyw: motyw as IdMotywu, mechaniki: mech as Mechanika[], ...en }, uwagaBlueprintu: null, muzyka };
+}
+
+/** 🎼 Czyste (test): `muzyka` z odpowiedzi → {tytul, opis} albo null (nieobowiązkowe — wpis i blueprint żyją bez niego). */
+export function czytajMuzyke(v: unknown): MuzykaBiegu | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const m = v as Record<string, unknown>;
+  const opis = napis(m.opis, LIMITY_KSIEGI.opis);
+  if (opis.length < LIMITY_KSIEGI.muzykaMin) return null;
+  return { tytul: napis(m.tytul, LIMITY_KSIEGI.tytul), opis };
 }
 
 const POLSKIE = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/;
@@ -177,7 +191,7 @@ export interface ZapisKsiegi { wpis: { id: string }; projekt: { id: string; stan
 
 /** Wpis (+ projekt) do Księgi w Moście; `manifest` = pokój już zbudowany (przełącznik „AI od razu buduje”). */
 export async function wyslijDoKsiegi(d: {
-  fakty: FaktyBiegu; wpis: WpisKsiegi; blueprint: Blueprint | null; uwagaBlueprintu: string | null; ziarno: number;
+  fakty: FaktyBiegu; wpis: WpisKsiegi; blueprint: Blueprint | null; uwagaBlueprintu: string | null; muzyka?: MuzykaBiegu | null; ziarno: number;
   swiat: string; pokoj: string; eskapada: string | null; jezyk: 'pl' | 'en';
 }): Promise<ZapisKsiegi> {
   const r = await fetch(`${MOST}/api/swiaty-katedry/ksiega`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });

@@ -222,7 +222,7 @@ export function uruchomOgladanie(o: {
       const w = await finalBiegu((s, p) => zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, s, p, kontroler.signal), fakty);
       if (!w.ok) throw new Error(w.blad);
       const ziarno = ziarnoZ(`${stan.start.swiat}/${stan.start.pokoj}|${fakty.pokoje.join('>')}|${stan.kroki}|${w.blueprint?.tytul ?? ''}`);
-      const z = await wyslijDoKsiegi({ fakty, wpis: w.wpis, blueprint: w.blueprint, uwagaBlueprintu: w.uwagaBlueprintu, ziarno, swiat: o.swiatId ?? '', pokoj: o.pokoj, eskapada: ostatniOdcinek, jezyk: EN ? 'en' : 'pl' });
+      const z = await wyslijDoKsiegi({ fakty, wpis: w.wpis, blueprint: w.blueprint, uwagaBlueprintu: w.uwagaBlueprintu, muzyka: w.muzyka, ziarno, swiat: o.swiatId ?? '', pokoj: o.pokoj, eskapada: ostatniOdcinek, jezyk: EN ? 'en' : 'pl' });
       ksiega = w.blueprint
         ? t(`📜 Wpis w Księdze + projekt „${w.blueprint.tytul}” (📜 Księga Projektów AI w Mini Katedrze).`, `📜 Entry in the Book + project “${w.blueprint.tytul}” (📜 AI Project Book in the Mini Cathedral).`)
         : t(`📜 Wpis w Księdze (bez projektu: ${w.uwagaBlueprintu}).`, `📜 Entry in the Book (no project: ${w.uwagaBlueprintu}).`);

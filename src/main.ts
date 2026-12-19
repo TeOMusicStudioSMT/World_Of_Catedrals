@@ -4,7 +4,7 @@
 import { nalozNaPokoj, nalozNaSwiat } from './silnik/tlumaczenie.ts';
 import { t, EN } from './jezyk.ts';
 import * as THREE from 'three';
-import { oczyscManifest, type ManifestPokoju, type Obiekt } from './silnik/manifest.ts';
+import { oczyscManifest, MUZYKA, type ManifestPokoju, type Obiekt } from './silnik/manifest.ts';
 import { zbudujPokoj, napisTablicy, type ElementPokoju } from './silnik/pokoj.ts';
 import { rysujPlansze } from './silnik/plansza.ts';
 import { utworzGracza, krokRuchu, ustawKamere, zatrzymaj, type Kamera } from './silnik/ruch.ts';
@@ -229,7 +229,9 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const MOJ = m.swiat === SWIAT_GRACZA;
   const kluczSwiata = `${AGENT ? 'towarzysz.' : ''}${MOJ ? `${SWIAT_GRACZA}.${m.id}` : m.swiat}`;
   const skarbiec = utworzSkarbiec(kluczSwiata, m.id, pokoj.elementy);
-  const muzyka = utworzMuzyke(m.muzyka && PROBA === null ? adresMuzyki(m.muzyka.plik) : null, m.muzyka?.glosnosc ?? 0);
+  // 🎼 sztafeta muzyczna (M1): bieg AI dostaje `?muzyka=` = utwór zamówiony przez poprzedni bieg — gra w KAŻDYM pokoju biegu
+  const sztafeta = AGENT && MUZYKA.test(parametry.get('muzyka') ?? '') ? parametry.get('muzyka')! : null;
+  const muzyka = utworzMuzyke(sztafeta ? adresMuzyki(sztafeta) : m.muzyka && PROBA === null ? adresMuzyki(m.muzyka.plik) : null, sztafeta ? (m.muzyka?.glosnosc ?? 0.5) : m.muzyka?.glosnosc ?? 0);
   if (AGENT && parametry.has('nocny')) muzyka.zagrajBezGestu();   // 🌙 bieg bez człowieka: muzyka bez kliknięcia (inaczej nagranie jest ciche)
   // 🔈 klikalne wyciszenie (zakładka Chrome nie wycisza kliknięciem; M nie działa, gdy fokus jest w polu)
   const ciszaEl = $('cisza') as HTMLButtonElement;
