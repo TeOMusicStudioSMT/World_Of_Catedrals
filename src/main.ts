@@ -73,6 +73,15 @@ const PROBA = parametry.get('probaJson');
  */
 export const SOLO = parametry.get('tryb') === 'ksiega-solo' && PROBA === null;
 const AGENT = parametry.has('towarzysz') && PROBA === null && !SOLO;
+/**
+ * 🧍 Postać z Księgi (Suweren 2026-12-19: „stała przypisana… grać tylko tą postacią co bot… trzymać się historii”):
+ * `?cialo=<id>` w trybie Księgi = ciało, którym Towarzysz AI przeszedł ten pokój w nagraniu. Czytelnik gra nim i
+ * nie wybiera innego (Panel i menu są w trybie Księgi zamknięte). Nieznane id = postać z Panelu, jak dotąd.
+ */
+const CIALO_KSIEGI = (() => {
+  const c = parametry.get('cialo') ?? '';
+  return SOLO && Object.hasOwn(POSTACI, c) ? c as keyof typeof POSTACI : null;
+})();
 const KADR = (() => {
   const t = (parametry.get('kadr') ?? '').split(',').map(Number);
   return t.length === 3 && t.every(Number.isFinite) && t[2] > 0 ? { x: t[0], z: t[1], r: t[2] } : null;
@@ -204,7 +213,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   // 🧍 postać z Panelu (domyślnie Kapitan Arkadiusz; lekki katalog, bez pliku zostaje pionek). Próba Stada i kadry — pionek.
   // 🐾 Towarzysz AI gra stworkiem Mini-TeOgochi: z Panelu, losowo albo wybranym przez sam model (cialo.ts)
   let bohater: Bohater | null = null;
-  const postac = czytajUstawienia().postac;
+  const postac = CIALO_KSIEGI ?? czytajUstawienia().postac;
   let imieGracza = postac === 'pionek' ? t('Towarzysz', 'Companion') : POSTACI[postac].krotko;
   if (PROBA === null && !KADR && AGENT) {
     void wybierzCialo(czytajUstawienia().cialoAI, (s, p) => { const u = czytajUstawienia(); return zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, s, p, AbortSignal.timeout(60_000)); })
@@ -266,6 +275,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     Object.assign(z.style, { position: 'fixed', right: '12px', top: '12px', padding: '6px 12px', fontSize: '13px', color: '#f1e8da', textDecoration: 'none', zIndex: '20' });
     document.body.append(z);
     window.__gra.tryb = 'ksiega-solo';
+    if (CIALO_KSIEGI) window.__gra.cialo = CIALO_KSIEGI;
   }
   ($('menu') as HTMLAnchorElement).href = adresGry({});   // ⌂ z zachowaniem ?most i ?test
   const karta = utworzKarte($('karta'));

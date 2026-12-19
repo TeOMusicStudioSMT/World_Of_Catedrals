@@ -8,7 +8,8 @@
  *
  * 📦 Lekki katalog (Mini Katedra v3): `public/katalog/pliki.json` (scripts/zbierz-katalog.mjs) mówi, które bryły i utwory
  * leżą obok gry. Te idą z katalogu — u gościa przez tunel też — a reszta po staremu ze Składnicy i biblioteki muzyki.
- * Brak pliku (świeży klon bez katalogu) = wszystko po staremu.
+ * Brak pliku (świeży klon bez katalogu) = wszystko po staremu. Bryły gotowych światów zbiera scripts/zbierz-swiaty.mjs
+ * (Sala Portalu z Księgi dostawała 401 na 6 bryłach); odchudzone z nich gra bierze tylko poza tą maszyną.
  */
 export const MOST = (new URLSearchParams(location.search).get('most') ?? '').replace(/\/+$/, '');
 
@@ -25,8 +26,12 @@ export async function wczytajKatalog(): Promise<void> {
 }
 const zKatalogu = (plik: string) => `katalog/${plik.split('/').map(encodeURIComponent).join('/')}`;
 
+/** Ta maszyna (most na localhost) widzi Składnicę — odchudzone bryły światów (`swiaty/lekkie/`) są tylko dla gości przez tunel. */
+const NA_MASZYNIE = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+
 export function adresBryly(bryla: string): string {
-  if (katalog.bryly[bryla]) return zKatalogu(katalog.bryly[bryla]);
+  const k = katalog.bryly[bryla];
+  if (k && !(NA_MASZYNIE && k.startsWith('swiaty/lekkie/'))) return zKatalogu(k);
   const m = bryla.match(/^skladnica:bryly\/([^/]+)\/(.+)$/);
   if (!m) throw new Error(`zły adres bryły: ${bryla}`);
   return `${MOST}/api/skladnica/plik/bryly/${encodeURIComponent(m[1])}/${encodeURIComponent(m[2])}`;
