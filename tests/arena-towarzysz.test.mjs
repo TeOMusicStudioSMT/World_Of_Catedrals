@@ -174,3 +174,27 @@ test('A5d: Towarzysz wybiera wzorzec „3 z 9” (poprawka, Wyrocznia), podpowie
   assert.deepEqual({ z: f.zasady, c: f.chwala, m: f.miejsce, b: f.budowle, w: f.wzorzec }, { z: 'taktyczny', c: 12, m: 1, b: 2, w: '↑ ← →' });
   assert.equal(O.faktArenyKsiegi({ ...O.arenaBiegu({ swiat: 'k', pokoj: 'n' }), faza: 'gotowa', wynik: 'remis', chwala: 5 }).chwala, undefined);
 });
+
+test('B1 AI + Człowiek: Towarzysz jako drugi pionek „ai” obok człowieka i bota — legalne ruchy do końca rundy, widok z rywalem „Człowiek”', async () => {
+  const T = await imp('src/arena/towarzysz.ts');
+  for (const zasady of ['adventure', 'taktyczny']) {
+    let s = Z.nowaRunda(11, { zasady, gracze: [{ id: 'ty', nazwa: 'Człowiek', postac: 'x' }, { id: 'ai', nazwa: 'Towarzysz AI', postac: 'y' }, { id: 'bot', nazwa: 'Bot', postac: 'z', bot: true }] });
+    assert.equal(s.gracze[1].bot, false);
+    const v = T.widokAreny(s, 'ai', []);
+    assert.match(v, /Człowiek/);
+    // model „gra” pierwszym dozwolonym ruchem; człowieka i bota zastępuje bot
+    const mozg = T.utworzMozgAreny(async (sys, p) => {
+      const r = Z.ruchBota(s);
+      return JSON.stringify(r.typ === 'idz' ? { ruch: 'idz', pole: r.pole } : r.typ === 'rzut' ? { ruch: 'rzuc' } : r.typ === 'koniec' ? { ruch: 'koniec' } : { ruch: 'koniec' });
+    });
+    let ruchyAI = 0;
+    for (let i = 0; i < 3000 && s.faza !== 'koniec'; i++) {
+      const a = Z.aktywny(s);
+      const r = a.id === 'ai' ? (ruchyAI++, (await mozg(s, 'ai', [])).ruch) : Z.ruchBota(s);
+      assert.ok(Z.dozwolone(s).some((d) => d.typ === r.typ), `${a.id}: ${JSON.stringify(r)}`);
+      s = Z.wykonaj(s, r).stan;
+    }
+    assert.equal(s.faza, 'koniec', zasady);
+    assert.ok(ruchyAI > 5);
+  }
+});

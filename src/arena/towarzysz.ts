@@ -96,8 +96,11 @@ export function widokAreny(s: StanAreny, id: string, ostatnio: readonly string[]
     opisStanu(s, g.id),
     t(`Tura ${s.tura}, tryb ${s.zasady === 'ruch' ? '1 Ruch / Tura' : s.zasady === 'taktyczny' ? 'Taktyczny' : 'Adventure'}, faza: ${s.faza}${s.rzut ? `, wyrzucone ${s.rzut}` : ''}${s.faza === 'ruch' ? `, zostało pól: ${s.zostalo}` : ''}.`,
       `Turn ${s.tura}, mode ${s.zasady === 'ruch' ? '1 Move / Turn' : s.zasady === 'taktyczny' ? 'Tactical' : 'Adventure'}, phase: ${s.faza}${s.rzut ? `, rolled ${s.rzut}` : ''}${s.faza === 'ruch' ? `, squares left: ${s.zostalo}` : ''}.`),
-    t(`Obok Pieca: ${obokPieca(s, g) ? 'tak' : 'nie'} · obok Piedestału: ${obokPiedestalu(g) ? 'tak' : 'nie'} · słowo w tej rundzie: ${g.wytworzyl ? 'już użyte' : 'jeszcze wolne'}.`,
-      `Next to the Furnace: ${obokPieca(s, g) ? 'yes' : 'no'} · next to the Pedestal: ${obokPiedestalu(g) ? 'yes' : 'no'} · word this round: ${g.wytworzyl ? 'already used' : 'still free'}.`),
+    t(`Obok Pieca: ${obokPieca(s, g) ? 'tak' : 'nie'} · obok Piedestału: ${obokPiedestalu(g) ? 'tak' : 'nie'} · słowo w tej rundzie: ${g.wytworzyl ? 'już użyte' : s.faza === 'rzut' ? 'jeszcze wolne (teraz można)' : 'jeszcze wolne, ale dopiero na początku następnej tury'}.`,
+      `Next to the Furnace: ${obokPieca(s, g) ? 'yes' : 'no'} · next to the Pedestal: ${obokPiedestalu(g) ? 'yes' : 'no'} · word this round: ${g.wytworzyl ? 'already used' : s.faza === 'rzut' ? 'still free (allowed now)' : 'still free, but only at the start of your next turn'}.`),
+    // 🧭 B1: rywale (człowiek i boty) — gdzie stoją i jak daleko z pieczęciami; ich przedmiotów nie widać
+    ...(s.gracze.length > 1 ? [t(`RYWALE: ${s.gracze.filter((x) => x.id !== g.id).map((x) => `${x.nazwa}${x.bot ? ' (bot)' : ''} ${nazwaPola(x.pole)}, pieczęcie ${x.pieczecie}/3${s.zasady === 'taktyczny' ? `, Chwała ${x.chwala ?? 0}` : ''}`).join('; ')}.`,
+      `RIVALS: ${s.gracze.filter((x) => x.id !== g.id).map((x) => `${x.nazwa}${x.bot ? ' (bot)' : ''} ${nazwaPola(x.pole)}, seals ${x.pieczecie}/3${s.zasady === 'taktyczny' ? `, Glory ${x.chwala ?? 0}` : ''}`).join('; ')}.`)] : []),
     ...(g.sprawdzone ? [t(`Ostatnie sprawdzenie: pasuje ${g.sprawdzone.length}/3 (${g.sprawdzone.map((c) => NAZWA_CECHY[c]).join(', ') || '—'}).`, `Last check: ${g.sprawdzone.length}/3 match (${g.sprawdzone.map((c) => NAZWA_CECHY[c]).join(', ') || '—'}).`)] : []),
     t('CECHY (id do pieca):', 'TRAITS (ids for the furnace):'),
     ...NAZWY_CECH.map((c) => `- ${c}: ${(CECHY[c] as readonly string[]).map((w) => `${w} (${SLOWA[w]})`).join(', ')}`),
