@@ -24,7 +24,9 @@ export type Skorka = typeof SKORKI[number];
 export const POSTACIE = ['kapitan', 'wiesio', 'bella', 'flashbob', 'jadziunia', 'mira', 'zefir', 'oddi', 'isted', 'czulkowiec', 'pionek'] as const;
 export type IdPostaci = typeof POSTACIE[number];
 /** 🐾 Ciała Towarzysza AI (Mini-TeOgochi, Suweren 2026-12-16: „ludzkie dla opcji ludzkiej, pozostałe — wybiera AI lub losuje”). */
-export const STWORKI = ['koralpustynia', 'koralburba', 'fungibulba', 'babelmgla', 'babelswinia', 'pecherzik', 'miniziarna', 'ziemiak', 'babelwielka'] as const;
+export const STWORKI = ['koralpustynia', 'koralburba', 'fungibulba', 'babelmgla', 'babelswinia', 'pecherzik', 'miniziarna', 'ziemiak', 'babelwielka', 'szronik', 'klepsydrak', 'lsniczek', 'zebatkowiec', 'mroznik', 'mglawiec'] as const;
+/** 🐾 Stworki AI z własnym ruchem na planszy (Meshy, 2026-12-19) — rywale-boty areny i ciała Towarzysza na arenie. */
+export const STWORKI_AI = ['szronik', 'klepsydrak', 'lsniczek', 'zebatkowiec', 'mroznik', 'mglawiec'] as const;
 export type IdStworka = typeof STWORKI[number];
 /** `los` = losowo na sesję, `ai` = model Towarzysza sam wybiera (błąd = los), albo konkretny stworek. */
 export type CialoAI = 'los' | 'ai' | IdStworka;

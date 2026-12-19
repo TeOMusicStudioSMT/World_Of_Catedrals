@@ -7,7 +7,8 @@
  * (≈15 MB sztuka). Tu sklejamy JEDEN lekki plik (telefon): siatka raz i uproszczona (meshoptimizer, ~25 tys. trójkątów
  * zamiast 100 tys.), bez tangensów (three liczy mapę normalnych bez nich), kolor JPEG 1024 px, mapa normalnych 512 px,
  * siatka skwantowana (KHR_mesh_quantization —
- * GLTFLoader czyta ją bez dekodera), a klipy dostają nazwy gry: stoi / idzie / biegnie / mowi / macha / podnosi.
+ * GLTFLoader czyta ją bez dekodera), a klipy dostają nazwy gry: stoi / idzie / biegnie / mowi / macha / podnosi / oglada, na arenie
+ * cieszy / oberwal / skacze, a stworki AI także `poza` (własny ruch na planszy).
  *
  * Wynik: public/katalog/postaci/<nazwa>.glb (GITIGNORED jak cały katalog — repo gry jest publiczne).
  * Uruchom z katalogu gry: `node scripts/zbierz-postaci.mjs` (potrzebuje ffmpeg i @gltf-transform z TeO_Genesis).
@@ -44,6 +45,10 @@ const KANDYDACI = {
   podnosi: [/^Female_Crouch_Pick_Up_Place_Side$/, /^Male_Bend_Over_Pick_Up$/, /^Male_Run_Forward_Pick_Up_Left$/],
   // 🔎 podnieś i obejrzyj z bliska (Meshy 281 „Female Bend Over Pick Up Inspect”, Suweren 2026-12-16)
   oglada: [/Bend_Over_Pick_Up_Inspect/i, /Pick_?Up.*Inspect/i],
+  // ♟️ arena (A5b/A5c, Suweren 2026-12-19): radość (Chwała, wygrana), oberwanie (pułapka, wieżyczka), skok (budowla)
+  cieszy: [/^Victory_Cheer$/, /^Victory_Fist_Pump$/, /^Cheer_with_Both_Hands/],
+  oberwal: [/^Hit_Reaction$/, /^Hit_Reaction_\d+$/],
+  skacze: [/^Regular_Jump$/, /^Happy_Jump/],
 };
 /**
  * Postać → katalog w assety3d (wersja z rigiem). Ludzie = gra człowieka (wybór na starcie), stworki Mini-TeOgochi =
@@ -72,6 +77,13 @@ const POSTACI = {
   miniziarna: { zrodlo: 'mini-teogochi-mini-ziarna-male-kulis-ea98' },
   ziemiak: { zrodlo: 'mini-teogochi-ziemiakowate-mala-kulis-477c' },
   babelwielka: { zrodlo: 'mini-teogochi-babel-swinia-wariant-e41b' },
+  // 🐾 6 nowych stworków AI (Suweren 2026-12-19): Meshy Image-to-3D 4K + rig + 6 akcji; `poza` = własny ruch na planszy
+  szronik: { zrodlo: 'mini-teogochi-szronik-niewielki-peka-92dc', poza: /^jumping_jacks$/i },
+  klepsydrak: { zrodlo: 'mini-teogochi-klepsydrak-zwinny-stwor-2ecf', poza: /Power_Spin_Jump$/ },
+  lsniczek: { zrodlo: 'mini-teogochi-lsniczek-stwork-z-dc6d', poza: /^Look_Around_Dumbfounded$/ },
+  zebatkowiec: { zrodlo: 'mini-teogochi-ziemiakowate-wariant-z-3d1c', poza: /^Gentlemans_Bow$/ },
+  mroznik: { zrodlo: 'mini-teogochi-ziemiakowate-wariant-m-9118', poza: /^Joyful_Dance_with_Hand_Sway$/ },
+  mglawiec: { zrodlo: 'mini-teogochi-mglawiec-wesola-po-7dea', poza: /^Bubble_Dance$/ },
 };
 const tylko = process.argv.slice(2);   // `node scripts/zbierz-postaci.mjs bella` — jedna postać
 
@@ -80,7 +92,7 @@ const WYJ = path.join(GRA, 'public', 'katalog', 'postaci');
 await fs.mkdir(WYJ, { recursive: true });
 
 /** Dobiera klipy z plików ruchów postaci: { klip gry: [plik, nazwa klipu] }. */
-async function dobierzKlipy(katalog, nazwa) {
+async function dobierzKlipy(katalog, nazwa, poza = null) {
   const pliki = (await fs.readdir(katalog)).filter((f) => /^ruch-akcje\d*\.glb$/.test(f))
     .sort((a, b) => Number(a.match(/\d+/)?.[0] ?? 1) - Number(b.match(/\d+/)?.[0] ?? 1));
   const nazwy = new Map();
@@ -90,7 +102,7 @@ async function dobierzKlipy(katalog, nazwa) {
   const klipy = {};
   for (const [klip, plik] of [['idzie', 'ruch-chod.glb'], ['biegnie', 'ruch-bieg.glb']]) if (nazwy.get(plik)?.length) klipy[klip] = [plik, nazwy.get(plik)[0]];
   if (!klipy.idzie) throw new Error(`${nazwa}: brak ruch-chod.glb — postać bez riga`);
-  for (const [klip, wzory] of Object.entries(KANDYDACI)) {
+  for (const [klip, wzory] of Object.entries({ ...KANDYDACI, ...(poza ? { poza: [poza] } : {}) })) {
     szukaj: for (const w of wzory) for (const f of pliki) { const n = nazwy.get(f)?.find((x) => w.test(x)); if (n) { klipy[klip] = [f, n]; break szukaj; } }
   }
   return klipy;
@@ -121,7 +133,7 @@ async function zmniejsz(bajty, mime, jpeg, bok = 1024) {
 
 for (const [nazwa, p] of Object.entries(POSTACI).filter(([n]) => !tylko.length || tylko.includes(n))) {
   const katalog = path.join(AI, p.zrodlo);
-  p.klipy = await dobierzKlipy(katalog, nazwa);
+  p.klipy = await dobierzKlipy(katalog, nazwa, p.poza);
   const doc = await io.read(path.join(katalog, 'model.glb'));
   const root = doc.getRoot();
   for (const a of root.listAnimations()) a.dispose();   // model bywa z „clip0” — gra bierze tylko nazwane klipy

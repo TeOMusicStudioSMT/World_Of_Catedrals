@@ -40,7 +40,23 @@ export const K = 6;   // kość
 export const MAX_TUR = 60;
 /** 🏅 A5b tryb taktyczny: próg Chwały kończący rundę i nagrody. */
 export const PROG_CHWALY = 10;
-export const CHWALA = { pieczec: 1, pulapka: 1, wiezyczka: 1, piedestal: 5 } as const;
+export const CHWALA = { pieczec: 1, pulapka: 1, wiezyczka: 1, budowla: 2, piedestal: 5 } as const;
+/**
+ * 🏛️ A5c: budowle (tryb taktyczny). Stoją jak Piec (nie wchodzi się na nie); obok którejś, po ruchu, gracz zaczyna jej
+ * mini-gierkę — kończy to turę. Udana: +2 Chwały i ulepszenie. Każda budowla raz na rundę dla gracza (udana czy nie).
+ * Wynik mini-gierki daje scena (człowiek gra), bot i Towarzysz — `probaBudowli` (szansa z poziomu, z ziarna).
+ */
+export type RodzajBudowli = 'astrolabium' | 'kociolek' | 'postument';
+export const BUDOWLE: readonly RodzajBudowli[] = ['astrolabium', 'kociolek', 'postument'];
+export interface Budowla { rodzaj: RodzajBudowli; pole: Pole }
+export const NAZWA_BUDOWLI: Record<RodzajBudowli, string> = { astrolabium: t('Astrolabium', 'Astrolabe'), kociolek: t('Kociołek Alchemika', 'Alchemist’s Cauldron'), postument: t('Postument Kryształu', 'Crystal Plinth') };
+export const ULEPSZENIE: Record<RodzajBudowli, string> = {
+  astrolabium: t('+2 do następnego rzutu', '+2 to your next roll'),
+  kociolek: t('+1 wieżyczka i +1 pułapka, Twoje wieżyczki +2 strzały', '+1 turret and +1 trap, your turrets +2 shots'),
+  postument: t('tarcza — odbija następną pułapkę albo wieżyczkę', 'a shield — deflects the next trap or turret'),
+};
+/** Szansa (%) udanej mini-gierki bota i Towarzysza wg poziomu. */
+export const SZANSA_BUDOWLI: Record<Poziom, number> = { latwy: 40, sredni: 60, trudny: 80 };
 
 // ── cechy przedmiotu ──
 export const CECHY = {
@@ -136,6 +152,7 @@ export interface Gracz {
   /** 🏅 A5b (tylko tryb taktyczny): Chwała, zapas przedmiotów taktycznych, pomocnik na planszy, akcja taktyczna w tej turze,
    * Kule już obudzone przez pomocnika (indeksy s.kule) */
   chwala?: number; zapas?: Record<TypObiektu, number>; pomocnik?: Pole | null; taktyka?: boolean; kulePomocnika?: number[];
+  /** 🏛️ A5c: budowle już odwiedzone (indeksy s.budowle) i tarcza z Postumentu */ budowle?: number[]; tarcza?: boolean;
 }
 export type TypObiektu = 'pulapka' | 'wiezyczka';
 /** Przedmiot taktyczny na planszy. Pułapki rywali są niewidoczne (scena i widoki ich nie pokazują). */
@@ -154,12 +171,14 @@ export interface StanAreny {
   dziennik: Zdarzenie[];
   /** A5b: pułapki i wieżyczki (tylko tryb taktyczny) */
   obiekty?: Obiekt[];
+  /** A5c: budowle z mini-gierkami (tylko tryb taktyczny) */
+  budowle?: Budowla[];
 }
 export interface OpcjeRundy { zasady?: Zasady; gracze: { id: string; nazwa: string; postac: string; bot?: boolean; poziom?: Poziom; wzorzec?: number[]; przedmiot?: Przedmiot; slowo?: string }[] }
 
 const zajetePrzez = (s: StanAreny, p: Pole) => s.gracze.find((g) => rowne(g.pole, p)) ?? null;
 /** Pole, na które się nie wchodzi: Piedestał i Piec. */
-export const zablokowane = (s: Pick<StanAreny, 'piec'>, p: Pole) => PIEDESTAL.some((x) => rowne(x, p)) || rowne(s.piec, p);
+export const zablokowane = (s: { piec: Pole; budowle?: Budowla[] }, p: Pole) => PIEDESTAL.some((x) => rowne(x, p)) || rowne(s.piec, p) || !!s.budowle?.some((b) => rowne(b.pole, p));
 /** A5b: pole zajęte przez wieżyczkę albo pomocnika (nikt przez nie nie przechodzi). Pułapki nie blokują. */
 export const stoiObiekt = (s: Pick<StanAreny, 'obiekty' | 'gracze'>, p: Pole) =>
   !!s.obiekty?.some((o) => o.typ === 'wiezyczka' && rowne(o.pole, p)) || s.gracze.some((g) => g.pomocnik && rowne(g.pomocnik, p));
@@ -205,11 +224,42 @@ export function nieOdcina(s: StanAreny, p: Pole, bez?: Pole): boolean {
 export const miejscaStawiania = (s: StanAreny, co: TypObiektu) => miejscaTaktyki(s, aktywny(s).pole).filter((p) => co === 'pulapka' || nieOdcina(s, p));
 /** Dokąd może stanąć / pójść pomocnik aktywnego gracza (nikomu nie odcina drogi). */
 export const miejscaPomocnika = (s: StanAreny) => { const g = aktywny(s); return miejscaTaktyki(s, g.pomocnik ?? g.pole, true).filter((p) => nieOdcina(s, p, g.pomocnik ?? undefined)); };
+/** 🏛️ Budowle obok aktywnego gracza, których jeszcze nie odwiedził (indeksy s.budowle). */
+export function budowleObok(s: StanAreny): number[] {
+  if (s.zasady !== 'taktyczny' || s.faza !== 'akcja') return [];
+  const g = aktywny(s);
+  return (s.budowle ?? []).flatMap((b, i) => (obok(g.pole, b.pole) && !(g.budowle ?? []).includes(i) ? [i] : []));
+}
+/** 🎲 Mini-gierka bota / Towarzysza: szansa z poziomu, wynik z ziarna (deterministycznie, bez ruszania losu rundy). */
+export function probaBudowli(s: StanAreny, nr: number, poziom: Poziom = 'sredni'): boolean {
+  return hasz(s.ziarno, s.tura, s.kolej, 9100 + nr) % 100 < SZANSA_BUDOWLI[poziom];
+}
 /** Czy aktywny gracz może teraz zrobić akcję taktyczną (tryb taktyczny, po ruchu, raz na turę). */
 export const moznaTaktyke = (s: StanAreny) => s.zasady === 'taktyczny' && s.faza === 'akcja' && !aktywny(s).taktyka;
 /** Ranking Chwały (malejąco); remis = kilku na szczycie. */
 export function rankingChwaly(s: StanAreny): { id: string; nazwa: string; chwala: number }[] {
   return s.gracze.map((g) => ({ id: g.id, nazwa: g.nazwa, chwala: g.chwala ?? 0 })).sort((a, b) => b.chwala - a.chwala);
+}
+
+/**
+ * 🏛️ Trzy budowle: wolne pola z dala od mety (≥ 2), od startów, pieczęci, Pieca, Kul i od siebie nawzajem (nie obok), każda
+ * z wolnym sąsiadem; po rozstawieniu zwykły ruch (4 strony) wciąż dochodzi wszędzie, gdzie trzeba. Kolejność z hasza.
+ */
+function rozstawBudowle(ziarno: number, pieczecie: Pole[], piec: Pole, kule: Pole[]): Budowla[] {
+  const pola = Array.from({ length: BOK * BOK }, (_, i) => ({ k: Math.floor(i / BOK), w: i % BOK }));
+  const dystMety = (p: Pole) => Math.min(...PIEDESTAL.map((x) => Math.max(Math.abs(x.k - p.k), Math.abs(x.w - p.w))));
+  for (let proba = 0; proba < 60; proba++) {
+    // po 20 próbach wolno stanąć obok Kuli, po 40 — obok pieczęci (nigdy na nich, nigdy obok startu ani Pieca)
+    const obokNie = [...STARTY, piec, ...(proba < 40 ? pieczecie : []), ...(proba < 20 ? kule : [])];
+    const kand = pola.filter((p) => dystMety(p) >= 2 && ![...pieczecie, ...kule].some((q) => rowne(p, q)) && !obokNie.some((q) => rowne(p, q) || obok(p, q)))
+      .map((p) => ({ p, h: hasz(ziarno, 4242, proba, klucz(p)) })).sort((a, b) => a.h - b.h).map((x) => x.p);
+    const wybrane: Pole[] = [];
+    for (const p of kand) { if (wybrane.length < 3 && wybrane.every((q) => Math.max(Math.abs(q.k - p.k), Math.abs(q.w - p.w)) >= 2)) wybrane.push(p); }
+    if (wybrane.length < 3) continue;
+    const budowle = BUDOWLE.map((rodzaj, i) => ({ rodzaj, pole: wybrane[i] }));
+    if (STARTY.every((st) => wzorzecGrywalny({ pieczecie, piec, budowle }, [1, 3, 5], st))) return budowle;
+  }
+  return [];
 }
 
 /**
@@ -244,22 +294,24 @@ export function nowaRunda(ziarno: number, o: OpcjeRundy): StanAreny {
     };
   });
   const zasady = czytajZasady(o.zasady);
+  // 🏛️ budowle (A5c) — z hasza ziarna, bez ruszania losu rundy (reszta rundy jak w innych trybach)
+  const budowle = zasady === 'taktyczny' ? rozstawBudowle(ziarno, pieczecie, piec, kule) : undefined;
   // 🧭 tryb taktyczny: wzorzec podany (człowiek) musi być grywalny; brak = losowy grywalny z ziarna (boty, Towarzysz)
   if (zasady === 'taktyczny') gracze.forEach((g, i) => {
     const podany = o.gracze[i].wzorzec;
     if (podany !== undefined) {
       const w = czytajWzorzec(podany);
       if (!w) throw new Error(t('Wzorzec ruchu to 3 różne pola z 9 (0–8).', 'A move pattern is 3 different squares out of 9 (0–8).'));
-      if (!wzorzecGrywalny({ pieczecie, piec }, w, STARTY[i])) throw new Error(t('Z tym wzorcem nie dojdziesz do wszystkich pieczęci i Piedestału — wybierz inne pola.', 'With this pattern you cannot reach every seal and the Pedestal — pick other squares.'));
+      if (!wzorzecGrywalny({ pieczecie, piec, budowle }, w, STARTY[i])) throw new Error(t('Z tym wzorcem nie dojdziesz do wszystkich pieczęci i Piedestału — wybierz inne pola.', 'With this pattern you cannot reach every seal and the Pedestal — pick other squares.'));
       g.wzorzec = w;
-    } else g.wzorzec = losowyWzorzec({ pieczecie, piec }, ziarno, i);
-    Object.assign(g, { chwala: 0, zapas: { pulapka: 1, wiezyczka: 1 }, pomocnik: null, taktyka: false, kulePomocnika: [] });
+    } else g.wzorzec = losowyWzorzec({ pieczecie, piec, budowle }, ziarno, i);
+    Object.assign(g, { chwala: 0, zapas: { pulapka: 1, wiezyczka: 1 }, pomocnik: null, taktyka: false, kulePomocnika: [], budowle: [], tarcza: false });
   });
   const s: StanAreny = {
     wersja: 1, ziarno: ziarno >>> 0, zasady, cel, pieczecie, piec, kule, gracze, kolej: 0, tura: 1,
     faza: zKoscia(zasady) ? 'rzut' : 'ruch', rzut: null, zostalo: zasady === 'ruch' ? 1 : 0, los: L.stan(),
     zwyciezca: null, koniecPowod: null,
-    ...(zasady === 'taktyczny' ? { obiekty: [] } : {}),
+    ...(zasady === 'taktyczny' ? { obiekty: [], budowle } : {}),
     dziennik: [{ gracz: null, rodzaj: 'zagadka', tekst: t(`Zagadka rundy: wytwórz „${tytulCelu(cel)}”. Z czego? Powie Runa Materiału (pieczęć 1).`, `Round riddle: craft “${tytulCelu(cel)}”. Made of what? The Rune of Material (seal 1) will tell.`) }],
   };
   return s;
@@ -278,7 +330,9 @@ export type Ruch =
   /** 🪤🗼 A5b: postaw pułapkę albo wieżyczkę na sąsiednim polu (akcja taktyczna, nie kończy tury) */
   | { typ: 'postaw'; co: TypObiektu; pole: string }
   /** 🧚 A5b: postaw pomocnika obok siebie albo przesuń go o 1 pole (akcja taktyczna, nie kończy tury) */
-  | { typ: 'pomocnik'; pole: string };
+  | { typ: 'pomocnik'; pole: string }
+  /** 🏛️ A5c: mini-gierka budowli obok (po ruchu; kończy turę). `udana` — wynik gierki (scena) albo `probaBudowli` (bot, AI) */
+  | { typ: 'budowla'; nr: number; udana: boolean };
 
 export const aktywny = (s: StanAreny) => s.gracze[s.kolej];
 
@@ -313,7 +367,7 @@ export function czytajWzorzec(v: unknown): number[] | null {
   return [...l].sort((a, b) => a - b);
 }
 /** Czy z tym wzorcem da się ze startu dojść do każdej pieczęci, pod Piec i pod Piedestał (gracze nie blokują). */
-export function wzorzecGrywalny(s: Pick<StanAreny, 'pieczecie' | 'piec'>, w: readonly number[], start: Pole): boolean {
+export function wzorzecGrywalny(s: Pick<StanAreny, 'pieczecie' | 'piec' | 'budowle'>, w: readonly number[], start: Pole): boolean {
   const kroki = krokiWzorca(w);
   if (!kroki.length) return false;
   const byl = new Set([klucz(start)]);
@@ -330,7 +384,7 @@ export function wzorzecGrywalny(s: Pick<StanAreny, 'pieczecie' | 'piec'>, w: rea
   return s.pieczecie.every(jest) && wolneObok(s.piec) && PIEDESTAL.some(wolneObok);
 }
 /** Losowy grywalny wzorzec „3 z 8” (bez środka) z ziarna i numeru gracza — bez ruszania losu rundy. */
-export function losowyWzorzec(s: Pick<StanAreny, 'pieczecie' | 'piec'>, ziarno: number, nr: number): number[] {
+export function losowyWzorzec(s: Pick<StanAreny, 'pieczecie' | 'piec' | 'budowle'>, ziarno: number, nr: number): number[] {
   const pola = [0, 1, 2, 3, 5, 6, 7, 8];
   for (let proba = 0; proba < 60; proba++) {
     const l = [...pola];
@@ -387,6 +441,7 @@ export function dozwolone(s: StanAreny): Ruch[] {
     for (const co of ['pulapka', 'wiezyczka'] as const) if ((g.zapas?.[co] ?? 0) > 0) for (const p of miejscaStawiania(s, co)) r.push({ typ: 'postaw', co, pole: nazwaPola(p) });
     for (const p of miejscaPomocnika(s)) r.push({ typ: 'pomocnik', pole: nazwaPola(p) });
   }
+  for (const nr of budowleObok(s)) r.push({ typ: 'budowla', nr, udana: true });
   r.push({ typ: 'koniec' });
   return r;
 }
@@ -482,6 +537,11 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
       const o = pulapkaNa(s, p);
       if (!o || o.wlasciciel === g.id) continue;
       s.obiekty = s.obiekty!.filter((x) => x !== o);
+      if (g.tarcza) {
+        g.tarcza = false;
+        mow('tarcza', t(`🛡️ Tarcza ${g.nazwa} rozbija pułapkę na ${nazwaPola(p)}.`, `🛡️ ${g.nazwa}'s shield smashes a trap on ${nazwaPola(p)}.`));
+        continue;
+      }
       g.pole = p; g.czeka += 1;
       const wl = s.gracze.find((x) => x.id === o.wlasciciel);
       mow('pulapka', t(`🪤 ${g.nazwa} wpada w pułapkę na ${nazwaPola(p)} (${wl?.nazwa ?? '?'}) — traci turę.`, `🪤 ${g.nazwa} falls into a trap on ${nazwaPola(p)} (${wl?.nazwa ?? '?'}) — loses a turn.`));
@@ -496,6 +556,11 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
     for (const o of [...(s.obiekty ?? [])]) {
       if (s.faza === 'koniec') return;
       if (o.typ !== 'wiezyczka' || o.wlasciciel === g.id || !obok(o.pole, g.pole)) continue;
+      if (g.tarcza) {
+        g.tarcza = false;
+        mow('tarcza', t(`🛡️ Tarcza ${g.nazwa} odbija strzał wieżyczki z ${nazwaPola(o.pole)}.`, `🛡️ ${g.nazwa}'s shield deflects the turret shot from ${nazwaPola(o.pole)}.`));
+        continue;
+      }
       const q = { k: g.pole.k + Math.sign(g.pole.k - o.pole.k), w: g.pole.w + Math.sign(g.pole.w - o.pole.w) };
       const wolne = naPlanszy(q) && !zablokowane(s, q) && !stoiObiekt(s, q) && !zajetePrzez(s, q);
       const wl = s.gracze.find((x) => x.id === o.wlasciciel);
@@ -637,6 +702,28 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
       if (nr >= 0 && !(g.kulePomocnika ?? []).includes(nr)) { g.kulePomocnika = [...(g.kulePomocnika ?? []), nr]; kula(KULA_POMOCNIKA); }
       break;
     }
+    case 'budowla': {
+      if (s.zasady !== 'taktyczny') return { ok: false, blad: t('Budowle są w trybie taktycznym.', 'Buildings belong to the tactical mode.') };
+      if (s.faza !== 'akcja') return { ok: false, blad: t('Do budowli — po ruchu.', 'A building — after moving.') };
+      const b = s.budowle?.[ruch.nr];
+      if (!b) return { ok: false, blad: t('Nie ma takiej budowli.', 'No such building.') };
+      if (!obok(g.pole, b.pole)) return { ok: false, blad: t(`${NAZWA_BUDOWLI[b.rodzaj]} jest za daleko — stań obok.`, `The ${NAZWA_BUDOWLI[b.rodzaj]} is too far — stand next to it.`) };
+      if ((g.budowle ?? []).includes(ruch.nr)) return { ok: false, blad: t(`${NAZWA_BUDOWLI[b.rodzaj]}: już tu byłeś w tej rundzie.`, `${NAZWA_BUDOWLI[b.rodzaj]}: you have been here this round.`) };
+      g.budowle = [...(g.budowle ?? []), ruch.nr];
+      if (!ruch.udana) {
+        mow('budowla', t(`🏛️ ${g.nazwa}: ${NAZWA_BUDOWLI[b.rodzaj]} — mini-gierka nieudana.`, `🏛️ ${g.nazwa}: ${NAZWA_BUDOWLI[b.rodzaj]} — the mini-game failed.`));
+      } else {
+        if (b.rodzaj === 'astrolabium') g.bonus += 2;
+        else if (b.rodzaj === 'kociolek') {
+          if (g.zapas) { g.zapas.wiezyczka++; g.zapas.pulapka++; }
+          for (const o of s.obiekty ?? []) if (o.typ === 'wiezyczka' && o.wlasciciel === g.id) o.ladunki = (o.ladunki ?? LADUNKI_WIEZYCZKI) + 2;
+        } else g.tarcza = true;
+        mow('budowla', t(`🏛️ ${g.nazwa}: ${NAZWA_BUDOWLI[b.rodzaj]} — udało się! ${ULEPSZENIE[b.rodzaj]}.`, `🏛️ ${g.nazwa}: ${NAZWA_BUDOWLI[b.rodzaj]} — success! ${ULEPSZENIE[b.rodzaj]}.`));
+        chwala(g, CHWALA.budowla, NAZWA_BUDOWLI[b.rodzaj]);
+      }
+      if ((s.faza as Faza) !== 'koniec') nastepny();
+      break;
+    }
     case 'koniec': {
       if (s.faza !== 'akcja') return { ok: false, blad: t('Najpierw ruch.', 'Move first.') };
       nastepny();
@@ -666,6 +753,9 @@ export function ruchBota(s: StanAreny): Ruch {
     if (g.pieczecie >= 3 && !zle.length && znaWszystko && obokPiedestalu(g)) return { typ: 'poloz' };
     // 🏅 A5b: akcja taktyczna przed Piecem (Piec kończy turę); łatwy jej nie zna
     if (poziom !== 'latwy' && moznaTaktyke(s)) { const r = taktykaBota(s, g, poziom); if (r) return r; }
+    // 🏛️ budowla obok (kończy turę) — chyba że trzeba przekuć w Piecu, który też stoi obok
+    const bud = budowleObok(s);
+    if (bud.length && !(zle.length && obokPieca(s, g))) return { typ: 'budowla', nr: bud[0], udana: probaBudowli(s, bud[0], poziom) };
     if (zle.length && obokPieca(s, g)) return { typ: 'piec', cecha: zle[0], wartosc: g.wie[zle[0]]! };
     return { typ: 'koniec' };
   }
@@ -687,7 +777,12 @@ export function ruchBota(s: StanAreny): Ruch {
     const w = najlepsze[hasz(s.ziarno, s.tura, 7, s.kolej) % najlepsze.length];
     return { typ: 'idz', pole: nazwaPola(w.x.pole) };
   }
-  if (najlepsze[0].d < teraz) return { typ: 'idz', pole: nazwaPola(najlepsze[0].x.pole) };
+  if (najlepsze[0].d < teraz) {
+    // 🏛️ średni i trudny: z równie dobrych pól wybierają takie obok nieodwiedzonej budowli
+    const kusi = (p: Pole) => (s.budowle ?? []).some((b, i) => obok(p, b.pole) && !(g.budowle ?? []).includes(i));
+    const przyBud = poziom !== 'latwy' ? najlepsze.find((o) => o.d === najlepsze[0].d && kusi(o.x.pole)) : undefined;
+    return { typ: 'idz', pole: nazwaPola((przyBud ?? najlepsze[0]).x.pole) };
+  }
   // zator (ktoś stoi na jedynej drodze): krok w bok, wybór zależny od tury — dwa boty nie czekają na siebie w nieskończoność
   const bok = najlepsze.filter((o) => o.d === najlepsze[0].d);
   return { typ: 'idz', pole: nazwaPola(bok[(s.tura + s.kolej) % bok.length].x.pole) };

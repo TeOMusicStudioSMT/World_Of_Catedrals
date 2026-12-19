@@ -106,3 +106,25 @@ test('widok: znana zła cecha → cel to naprawa (słowo, a gdy zużyte — pole
   g.przedmiot = { ...s.cel };
   assert.match(widokAreny(s, 'ai'), /Następny cel: stań obok Piedestału/);
 });
+
+test('A5b/A5c Towarzysz: pułapka, wieżyczka, pomocnik i budowla z odpowiedzi modelu; budowla bez wyniku od modelu', async () => {
+  const Z = await import(pathToFileURL(path.join(GRA, 'src/arena/zasady.ts')).href);
+  const T = await import(pathToFileURL(path.join(GRA, 'src/arena/towarzysz.ts')).href);
+  assert.deepEqual(T.czytajRuchAreny('{"ruch":"wiezyczka","pole":"c3"}').ruch, { typ: 'postaw', co: 'wiezyczka', pole: 'C3' });
+  assert.deepEqual(T.czytajRuchAreny('{"move":"trap","square":"B2"}').ruch, { typ: 'postaw', co: 'pulapka', pole: 'B2' });
+  assert.deepEqual(T.czytajRuchAreny('{"ruch":"pomocnik","pole":"A2"}').ruch, { typ: 'pomocnik', pole: 'A2' });
+  assert.deepEqual(T.czytajRuchAreny('{"ruch":"budowla","nr":2}').ruch, { typ: 'budowla', nr: 1, udana: false });
+  assert.deepEqual(T.czytajRuchAreny('{"move":"astrolabe"}').ruch, { typ: 'budowla', nr: 0, udana: false });
+  assert.equal(T.czytajRuchAreny('{"ruch":"wiezyczka"}').ok, false);
+  // widok: Chwała, zapas, budowle; ukryta pułapka rywala niewidoczna
+  let s = Z.nowaRunda(5, { zasady: 'taktyczny', gracze: [{ id: 'ty', nazwa: 'T', postac: 'x' }, { id: 'bot', nazwa: 'B', postac: 'y', bot: true }] });
+  s.obiekty = [{ id: 1, typ: 'pulapka', wlasciciel: 'bot', pole: { k: 7, w: 7 } }];
+  const v = T.widokAreny(s, 'ty', []);
+  assert.match(v, /CHWAŁA|GLORY/); assert.match(v, /BUDOWLE|BUILDINGS/); assert.doesNotMatch(v, /NA PLANSZY|ON THE BOARD|pułapka H8|trap H8/);
+  // mózg: budowla od modelu — wynik z ziarna (probaBudowli), nie od modelu
+  const b = s.budowle[0];
+  const q = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([dk, dw]) => ({ k: b.pole.k + dk, w: b.pole.w + dw })).find((p) => p.k >= 0 && p.w >= 0 && p.k < 8 && p.w < 8 && !Z.zablokowane(s, p));
+  s.gracze[0].pole = q; s.faza = 'akcja';
+  const d = await T.utworzMozgAreny(async () => '{"mysl":"gierka","ruch":"budowla","nr":1}')(s, 'ty');
+  assert.equal(d.zapas, false); assert.equal(d.ruch.typ, 'budowla'); assert.equal(d.ruch.udana, Z.probaBudowli(s, 0));
+});

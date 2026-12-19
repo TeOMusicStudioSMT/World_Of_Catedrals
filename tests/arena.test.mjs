@@ -17,7 +17,7 @@ const zrob = (s, r) => { const w = wykonaj(s, r); assert.equal(w.ok, true, w.bla
 function graj(s, max = 5000) {
   for (let i = 0; i < max && s.faza !== 'koniec'; i++) {
     const r = ruchBota(s);
-    const jak = (d) => d.typ === 'wytworz' ? 'wytworz' : JSON.stringify(d);
+    const jak = (d) => d.typ === 'wytworz' ? 'wytworz' : d.typ === 'budowla' ? `budowla${d.nr}` : JSON.stringify(d);
     assert.ok(dozwolone(s).some((d) => jak(d) === jak(r)), `bot chce niedozwolony ruch ${JSON.stringify(r)} w fazie ${s.faza}`);
     s = zrob(s, r);
   }
@@ -418,4 +418,60 @@ test('A5b Chwała, pułapki, wieżyczki, pomocnik (tylko tryb taktyczny)', () =>
     }
     assert.equal(n > 0, ma, poziom);
   }
+});
+
+test('A5c budowle: rozstawienie, mini-gierka, ulepszenia, tarcza, raz na rundę', () => {
+  const gr = () => [{ id: 'ty', nazwa: 'Ty', postac: 'x', wzorzec: [1, 3, 5] }, { id: 'bot', nazwa: 'Bot', postac: 'y', bot: true, wzorzec: [1, 3, 5] }];
+  // budowle tylko w taktycznym, zawsze 3, nie na pieczęciach/Kulach/Piecu/mecie, z dala od siebie; blokują ruch jak Piec
+  for (let z = 1; z <= 80; z++) {
+    const s = nowaRunda(z, { zasady: 'taktyczny', gracze: gr() });
+    assert.deepEqual(s.budowle.map((b) => b.rodzaj), A.BUDOWLE, `ziarno ${z}`);
+    for (const b of s.budowle) {
+      assert.ok(![...s.pieczecie, ...s.kule, s.piec, ...PIEDESTAL].some((q) => q.k === b.pole.k && q.w === b.pole.w));
+      assert.ok(zablokowane(s, b.pole));
+    }
+  }
+  assert.equal(nowaRunda(5, { gracze: gr().map(({ wzorzec, ...g }) => g) }).budowle, undefined);
+  // ten sam los rundy co bez budowli (cel, pieczęcie, Piec, Kule)
+  const t1 = nowaRunda(9, { zasady: 'taktyczny', gracze: gr() }), t2 = nowaRunda(9, { gracze: gr().map(({ wzorzec, ...g }) => g) });
+  assert.deepEqual([t1.cel, t1.pieczecie, t1.piec, t1.kule], [t2.cel, t2.pieczecie, t2.piec, t2.kule]);
+
+  const s0 = nowaRunda(5, { zasady: 'taktyczny', gracze: gr() });
+  /** „ty” w fazie akcji obok budowli `nr`. */
+  const przy = (nr) => {
+    const s = structuredClone(s0); const b = s.budowle[nr];
+    const q = [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dk, dw]) => ({ k: b.pole.k + dk, w: b.pole.w + dw }))
+      .find((p) => p.k >= 0 && p.w >= 0 && p.k < 8 && p.w < 8 && !zablokowane(s, p) && !s.gracze.some((g) => g.pole.k === p.k && g.pole.w === p.w));
+    s.gracze[0].pole = q; s.faza = 'akcja'; s.kolej = 0; return s;
+  };
+  // daleko — nie ma ruchu budowli; obok — jest
+  const daleko = structuredClone(s0); daleko.faza = 'akcja'; daleko.gracze[0].pole = { k: 0, w: 0 };
+  assert.ok(!dozwolone(daleko).some((r) => r.typ === 'budowla') || daleko.budowle.some((b) => obok(b.pole, { k: 0, w: 0 })));
+  assert.equal(wykonaj(daleko, { typ: 'budowla', nr: daleko.budowle.findIndex((b) => !obok(b.pole, { k: 0, w: 0 })), udana: true }).ok, false);
+  // 🔭 Astrolabium: +2 do rzutu, +2 Chwały, tura się kończy
+  let s = przy(0);
+  assert.ok(dozwolone(s).some((r) => r.typ === 'budowla' && r.nr === 0));
+  s = zrob(s, { typ: 'budowla', nr: 0, udana: true });
+  assert.equal(s.gracze[0].bonus, 2); assert.equal(s.gracze[0].chwala, A.CHWALA.budowla); assert.equal(aktywny(s).id, 'bot');
+  // raz na rundę — nawet po nieudanej
+  s.kolej = 0; s.faza = 'akcja';
+  assert.equal(wykonaj(s, { typ: 'budowla', nr: 0, udana: true }).ok, false);
+  let n = zrob(przy(1), { typ: 'budowla', nr: 1, udana: false });
+  assert.equal(n.gracze[0].chwala, 0); assert.deepEqual(n.gracze[0].budowle, [1]);
+  // 🧪 Kociołek: +1 wieżyczka, +1 pułapka, własne wieżyczki +2 strzały
+  s = przy(1); s.obiekty = [{ id: 1, typ: 'wiezyczka', wlasciciel: 'ty', pole: { k: 7, w: 0 }, ladunki: 1 }];
+  s = zrob(s, { typ: 'budowla', nr: 1, udana: true });
+  assert.deepEqual(s.gracze[0].zapas, { pulapka: 2, wiezyczka: 2 }); assert.equal(s.obiekty[0].ladunki, 3);
+  // 🛡️ Postument: tarcza odbija pułapkę (bez straty tury, bez Chwały dla właściciela)
+  s = zrob(przy(2), { typ: 'budowla', nr: 2, udana: true });
+  assert.equal(s.gracze[0].tarcza, true);
+  s.kolej = 0; s.faza = 'ruch'; s.zostalo = 6;
+  const droga = osiagalne(s).find((o) => o.droga.length >= 3 && !o.droga.slice(1).some((q) => [...s.pieczecie, ...s.kule].some((p) => p.k === q.k && p.w === q.w)));
+  s.obiekty = [{ id: 1, typ: 'pulapka', wlasciciel: 'bot', pole: droga.droga[1] }];
+  s = zrob(s, { typ: 'idz', pole: k(droga.pole) });
+  assert.equal(s.gracze[0].czeka, 0); assert.equal(s.gracze[0].tarcza, false); assert.equal(s.gracze[1].chwala, 0); assert.deepEqual(s.obiekty, []);
+  // 🎲 szansa bota z poziomu, deterministycznie
+  const ile = (poziom) => Array.from({ length: 400 }, (_, i) => { const x = structuredClone(s0); x.tura = i + 1; return A.probaBudowli(x, i % 3, poziom); }).filter(Boolean).length;
+  assert.ok(ile('latwy') < ile('sredni') && ile('sredni') < ile('trudny'));
+  assert.equal(A.probaBudowli(s0, 1, 'sredni'), A.probaBudowli(structuredClone(s0), 1, 'sredni'));
 });

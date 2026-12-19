@@ -18,7 +18,7 @@ import { t } from '../jezyk.ts';
 import { adresBryly } from '../silnik/adresy.ts';
 import { doWysokosci } from '../silnik/pokoj.ts';
 import { materialPowierzchni } from '../silnik/tekstury.ts';
-import { zalozBohatera, POSTACI, type Postac } from '../silnik/bohater.ts';
+import { zalozBohatera, POSTACI, type Postac, type Bohater, type Akcja } from '../silnik/bohater.ts';
 import { utworzOltarzSlowa } from '../silnik/oltarzSlowa.ts';
 import { czytajUstawienia, czytajKlucz } from '../towarzysz/ustawienia.ts';
 import { zapytajModel } from '../towarzysz/agent/model.ts';
@@ -26,13 +26,13 @@ import { czytajSlowo } from './przedmiotBiegu.ts';
 import { najlepszy, zapiszRekord } from './rekordy.ts';
 import { utworzMozgAreny, opiszRuchAreny } from './towarzysz.ts';
 import { czytajBieg, zapiszBieg, finalKsiegi } from '../towarzysz/ogladanie.ts';
-import { POSTACIE } from '../towarzysz/ustawienia.ts';
+import { POSTACIE, STWORKI_AI } from '../towarzysz/ustawienia.ts';
 import {
   BOK, KOLUMNY, PIEDESTAL, CECHY, NAZWY_CECH, NAZWA_CECHY, SLOWA, K,
   nowaRunda, wykonaj, dozwolone, osiagalne, aktywny, ruchBota, nazwaPola, tytulCelu, opisPrzedmiotu,
   przedmiotZeSlowa, moznaWytworzyc, SLOWO_SCULTY, MAX_SLOWA, POZIOMY, czytajPoziom, MAX_TUR,
   czytajZasady, czytajWzorzec, wzorzecGrywalny, krokiWzorca, krokPola, losowyWzorzec, MAX_GRACZY, STARTY,
-  PROG_CHWALY, CHWALA, LADUNKI_WIEZYCZKI, rankingChwaly,
+  PROG_CHWALY, CHWALA, LADUNKI_WIEZYCZKI, rankingChwaly, budowleObok, NAZWA_BUDOWLI, ULEPSZENIE, type RodzajBudowli,
   type Poziom, type TypObiektu,
   type StanAreny, type Ruch, type Pole, type Zasady, type Cecha,
 } from './zasady.ts';
@@ -98,6 +98,14 @@ const STYL = `
 #arena-piec { bottom: 84px; left: 50%; transform: translateX(-50%); padding: 12px; font-size: 13px; display: none; }
 #arena-piec .r { display: flex; gap: 6px; align-items: center; margin: 4px 0; flex-wrap: wrap; }
 #arena-piec .r b { width: 70px; color: ${ZLOTO}; font-weight: 400; }
+#arena-gierka { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 40px)); padding: 16px; font-size: 13px; display: none; text-align: center; z-index: 6; }
+#arena-gierka .pasek { position: relative; height: 26px; margin: 14px 0; border: 1px solid #a07a3c; border-radius: 13px; background: rgba(0,0,0,.4); overflow: hidden; }
+#arena-gierka .strefa { position: absolute; top: 0; bottom: 0; background: rgba(255,210,122,.45); }
+#arena-gierka .znacznik { position: absolute; top: 2px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: #fff4c2; box-shadow: 0 0 10px #ffd27a; }
+#arena-gierka .kociol { width: 120px; height: 120px; margin: 12px auto; border-radius: 50%; border: 3px solid #6fe3a0; box-shadow: 0 0 18px rgba(111,227,160,.5) inset; }
+#arena-gierka .runy { font-size: 30px; letter-spacing: .3em; min-height: 44px; margin: 10px 0; color: #bfe6ff; }
+#arena-gierka .wybor button { font-size: 22px; width: 46px; margin: 3px; }
+#arena-gierka .wynik { font-size: 16px; margin-top: 8px; min-height: 22px; color: #ffe08a; }
 #arena-slowo { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 40px)); padding: 16px; font-size: 13px; display: none; }
 #arena-slowo input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 8px 10px; margin: 6px 0 8px; color: #fff4d6;
   background: rgba(0,0,0,.45); border: 1px solid #b8893f; border-radius: 7px; }
@@ -145,7 +153,8 @@ function kartaZasad(zasady: Zasady, solo: boolean, poziom: Poziom): string {
       t('Rzut kością (1–6), potem tyle kroków — tylko po kierunkach wzorca. Słowo raz na rundę, przed rzutem.', 'Roll the die (1–6), then that many steps — only along your pattern. The word once per round, before the roll.'),
       t(`Po ruchu jedna akcja taktyczna (tura trwa): 🪤 ukryta pułapka obok siebie — rywal, który przez nią przejdzie, staje i traci turę; 🗼 wieżyczka obok siebie — odpycha rywala kończącego ruch obok niej (${LADUNKI_WIEZYCZKI} strzały) i blokuje pole; 🧚 pomocnik — staje obok Ciebie i co turę idzie o 1 pole, a na Kuli budzi ją dla Ciebie (bez złych stron).`, `After moving, one tactical action (the turn goes on): 🪤 a hidden trap next to you — a rival walking through stops and loses a turn; 🗼 a turret next to you — pushes a rival ending next to it (${LADUNKI_WIEZYCZKI} shots) and blocks the square; 🧚 a helper — stands next to you and moves 1 square a turn; on an Orb it wakes it for you (no bad sides).`),
       t(`Na start 1 pułapka i 1 wieżyczka; Kule dają kolejne. Nic nie może odciąć nikomu drogi.`, `You start with 1 trap and 1 turret; Orbs give more. Nothing may cut anyone off.`),
-      t(`🏅 Wygrywa najwięcej Chwały: pieczęć +${CHWALA.pieczec}, pułapka/wieżyczka +1, Piedestał +${CHWALA.piedestal} i koniec rundy; ${PROG_CHWALY} Chwały też kończy rundę.`, `🏅 The most Glory wins: a seal +${CHWALA.pieczec}, trap/turret +1, the Pedestal +${CHWALA.piedestal} and the round ends; ${PROG_CHWALY} Glory ends it too.`)]
+      t(`🎪 Budowle (raz na rundę każda, po ruchu, kończy turę): 🔭 Astrolabium — zatrzymaj gwiazdę (+2 do rzutu), 🧪 Kociołek — mieszaj w rytm (+1 🗼, +1 🪤, wieżyczki +2 strzały), 🛡️ Postument — zapamiętaj runy (tarcza). Udana gierka: +${CHWALA.budowla} Chwały.`, `🎪 Buildings (each once per round, after moving, ends the turn): 🔭 Astrolabe — stop the star (+2 to the roll), 🧪 Cauldron — stir in rhythm (+1 🗼, +1 🪤, turrets +2 shots), 🛡️ Plinth — remember the runes (a shield). A won mini-game: +${CHWALA.budowla} Glory.`),
+      t(`🏅 Wygrywa najwięcej Chwały: pieczęć +${CHWALA.pieczec}, pułapka/wieżyczka +1, budowla +${CHWALA.budowla}, Piedestał +${CHWALA.piedestal} i koniec rundy; ${PROG_CHWALY} Chwały też kończy rundę.`, `🏅 The most Glory wins: a seal +${CHWALA.pieczec}, trap/turret +1, a building +${CHWALA.budowla}, the Pedestal +${CHWALA.piedestal} and the round ends; ${PROG_CHWALY} Glory ends it too.`)]
     : zasady === 'ruch'
     ? [t('<b>1 Ruch / Tura</b> — bez kości: co turę jeden krok (w 4 strony).', '<b>1 Move / Turn</b> — no die: one step per turn (in 4 directions).'),
       t('Magiczna Kula może się obudzić przy każdym kroku (rzadko), na polach Kul — zawsze; nagroda to dodatkowy krok.', 'The Magic Orb may wake on any step (rarely), always on Orb squares; a reward is an extra step.'),
@@ -182,13 +191,15 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   const postac = (parametry.get('postac') ?? 'miniziarna') as Postac;
   const bieg = AI ? czytajBieg() : null;
   const zBiegu = !!bieg?.arena && bieg.arena.faza === 'gra' && bieg.arena.ziarno === ziarno;
-  const cialoAI = POSTACIE[ziarno % POSTACIE.length] as string;
+  // 🐾 Towarzysz na arenie gra jednym ze stworków AI (Meshy, własny ruch na planszy), boty — pozostałymi
+  const cialoAI = STWORKI_AI[ziarno % STWORKI_AI.length] as string;
+  void POSTACIE;
   const mojaPostac: Postac = parametry.has('postac') && postac in POSTACI ? postac : AI && cialoAI in POSTACI ? cialoAI as Postac : 'miniziarna';
   document.title = t('Kratko-Achy: Eskapada · RooM Companion', 'Ach Squer: Escapade · RooM Companion');
   for (const id of ['hud', 'pomoc', 'odnowa']) { const e = document.getElementById(id); if (e) e.style.display = 'none'; }
 
   const slowoBiegu = czytajSlowo();
-  const POSTACI_BOTOW = ['babelmgla', 'czulkowiec', 'koralburba'];
+  const POSTACI_BOTOW = STWORKI_AI.filter((x) => x !== cialoAI).slice(ziarno % 3, ziarno % 3 + 3);
   const runda = (wzorzec: number[] | null) => nowaRunda(ziarno, {
     zasady,
     gracze: [
@@ -203,7 +214,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   /** Człowiek w trybie taktycznym gra dopiero po wyborze wzorca (karta 3×3). */
   const czekaNaWzorzec = zasady === 'taktyczny' && !AI && (!wzorzecZAdresu || !!bladWzorca);
   const gra = (window as unknown as { __gra: Record<string, unknown> }).__gra;
-  const zglos = () => { gra.arena = { ai: AI, bieg: zBiegu, ruchyModelu, zapasy, ksiega, ziarno, zasady, faza: stan.faza, tura: stan.tura, kolej: aktywny(stan).id, zwyciezca: stan.zwyciezca, gracze: stan.gracze.map((g) => ({ id: g.id, pole: nazwaPola(g.pole), pieczecie: g.pieczecie, ...(stan.zasady === 'taktyczny' ? { chwala: g.chwala ?? 0, pomocnik: g.pomocnik ? nazwaPola(g.pomocnik) : null } : {}) })), ...(stan.zasady === 'taktyczny' ? { obiekty: (stan.obiekty ?? []).map((o) => `${o.typ}:${o.wlasciciel}:${nazwaPola(o.pole)}`) } : {}) }; };
+  const zglos = () => { gra.arena = { ai: AI, bieg: zBiegu, ruchyModelu, zapasy, ksiega, ziarno, zasady, faza: stan.faza, tura: stan.tura, kolej: aktywny(stan).id, zwyciezca: stan.zwyciezca, gracze: stan.gracze.map((g) => ({ id: g.id, pole: nazwaPola(g.pole), pieczecie: g.pieczecie, ...(stan.zasady === 'taktyczny' ? { chwala: g.chwala ?? 0, pomocnik: g.pomocnik ? nazwaPola(g.pomocnik) : null } : {}) })), ...(stan.zasady === 'taktyczny' ? { obiekty: (stan.obiekty ?? []).map((o) => `${o.typ}:${o.wlasciciel}:${nazwaPola(o.pole)}`), budowle: (stan.budowle ?? []).map((b) => `${b.rodzaj}:${nazwaPola(b.pole)}`), mozliwe: aktywny(stan).id === 'ty' ? osiagalne(stan).map((o) => nazwaPola(o.pole)) : [], tarcza: !!stan.gracze[0].tarcza } : {}) }; };
 
   // ── scena ──
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -317,17 +328,17 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   }
 
   // pionki
-  const pionki = new Map<string, { grupa: THREE.Group; krok?: (dt: number, v: number) => void }>();
+  const pionki = new Map<string, { grupa: THREE.Group; krok?: (dt: number, v: number) => void; b?: Bohater; poza?: number }>();
   for (const g of stan.gracze) {
     const grupa = new THREE.Group(); grupa.position.copy(XZ(g.pole)).setY(0.06); scena.add(grupa);
     const kolor = g.bot ? '#ff8a7a' : '#8fe0a0';
     const pod = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 32), new THREE.MeshBasicMaterial({ color: kolor, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
     pod.rotation.x = -Math.PI / 2; pod.position.y = 0.02; grupa.add(pod);
     const cialo = new THREE.Group(); cialo.scale.setScalar(0.62); grupa.add(cialo);
-    const wpis: { grupa: THREE.Group; krok?: (dt: number, v: number) => void } = { grupa };
+    const wpis: { grupa: THREE.Group; krok?: (dt: number, v: number) => void; b?: Bohater; poza?: number } = { grupa, poza: 4 + Math.random() * 8 };
     pionki.set(g.id, wpis);
     zalozBohatera(cialo, (g.postac in POSTACI ? g.postac : 'miniziarna') as Postac).then((b) => {
-      if (b) { wpis.krok = (dt, v) => b.krok(dt, v); return; }
+      if (b) { wpis.krok = (dt, v) => b.krok(dt, v); wpis.b = b; return; }
       const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.6, 6, 12), new THREE.MeshStandardMaterial({ color: kolor }));
       m.position.y = 0.55; m.castShadow = true; cialo.add(m);
     });
@@ -361,12 +372,14 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     <div id="arena-piec" class="pan"></div>
     <div id="arena-koniec" class="pan"></div>
     <div id="arena-slowo" class="pan"></div>
+    <div id="arena-gierka" class="pan"></div>
     <div id="arena-dol" class="pan">
       <div id="arena-kosc">–</div>
       <button data-r="rzut">🎲 ${t('RZUĆ KOŚCIĄ', 'ROLL THE DIE')}</button>
       <button data-r="stoj">⏸ ${t('ZOSTAŃ', 'STAY')}</button>
       <button data-r="piec">🔥 ${t('PIEC ALCHEMICZNY', 'ALCHEMICAL FURNACE')}</button>
       <button data-r="poloz">🏛️ ${t('POŁÓŻ NA PIEDESTALE', 'PLACE ON PEDESTAL')}</button>
+      ${zasady === 'taktyczny' ? `<button data-r="budowla" title="${t('Mini-gierka budowli obok (kończy turę)', 'The mini-game of the building next to you (ends the turn)')}">🎪 ${t('BUDOWLA', 'BUILDING')}</button>` : ''}
       <button data-r="koniec">➡ ${t('KONIEC TURY', 'END TURN')}</button>
       ${zasady === 'taktyczny' ? `<button data-t="pulapka" title="${t('Ukryta pułapka na sąsiednim polu', 'A hidden trap on a neighbouring square')}">🪤 <span></span></button>
       <button data-t="wiezyczka" title="${t('Wieżyczka na sąsiednim polu', 'A turret on a neighbouring square')}">🗼 <span></span></button>
@@ -381,6 +394,89 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   const startSesji = performance.now();
   const dziennik: string[] = [...stan.dziennik.map((d) => d.tekst)];
   const mow = (tekst: string) => { dziennik.push(tekst); if (dziennik.length > 60) dziennik.shift(); };
+
+  // ── 🏛️ A5c: budowle (bryły z katalogu, animowane) i mini-gierki ──
+  const BRYLA_BUDOWLI: Record<RodzajBudowli, [string, number, number, string, string]> = {
+    astrolabium: ['astrolabium-nawigatora', 1.15, 0.85, '#ffd27a', '🔭'],
+    kociolek: ['kociolek-alchemika', 0.95, 0.85, '#6fe3a0', '🧪'],
+    postument: ['postument-z-krysztalem', 1.2, 0.8, '#8fd0ff', '🛡️'],
+  };
+  const budowle3d = (stan.budowle ?? []).map((b, i) => {
+    const [id, h, szer, kolor, znak] = BRYLA_BUDOWLI[b.rodzaj];
+    const g = new THREE.Group(); g.position.copy(XZ(b.pole)).setY(0.06); scena.add(g);
+    const obrot = new THREE.Group(); g.add(obrot);
+    bryla(id, h, szer, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.38, h, 8), new THREE.MeshStandardMaterial({ color: kolor })); m.position.y = h / 2; return m; }).then((x) => obrot.add(x));
+    const sw = new THREE.PointLight(kolor, 3, 2.4, 2); sw.position.y = h * 0.8; g.add(sw);
+    const etykieta = new THREE.Sprite(new THREE.SpriteMaterial({ map: napis(`${znak}${i + 1}`, kolor, 72), depthWrite: false }));
+    etykieta.scale.setScalar(0.55); etykieta.position.y = h + 0.45; g.add(etykieta);
+    return { b, obrot, sw, etykieta, h };
+  });
+  let czekaNaGierke = false;
+  /** Mini-gierka budowli obok: człowiek gra, wynik → ruch `budowla`. Kilka budowli obok — wybór. */
+  function pokazGierke() {
+    if (czekaNaGierke) return;
+    const obok = budowleObok(stan);
+    if (!obok.length || aktywny(stan).id !== 'ty' || AI) return;
+    const k = el('arena-gierka');
+    czekaNaGierke = true; rysujHud();
+    const zamknij = () => { k.style.display = 'none'; k.innerHTML = ''; czekaNaGierke = false; };
+    const koniec = (nr: number, udana: boolean) => {
+      k.querySelector('.wynik')!.textContent = udana ? t('✨ Udało się!', '✨ Success!') : t('✗ Nie tym razem.', '✗ Not this time.');
+      setTimeout(() => { zamknij(); void zagraj({ typ: 'budowla', nr, udana }); }, 1100);
+    };
+    k.style.display = 'block';
+    const graj = (nr: number) => {
+      const r = stan.budowle![nr].rodzaj;
+      const naglowek = `<h3>${BRYLA_BUDOWLI[r][4]} ${NAZWA_BUDOWLI[r]}</h3><div class="uwaga">${t('Nagroda', 'Reward')}: +${CHWALA.budowla} ${t('Chwały', 'Glory')} · ${ULEPSZENIE[r]}</div>`;
+      if (r === 'astrolabium') {
+        // 🔭 Zatrzymaj gwiazdę w złotej strefie
+        const od = 30 + Math.random() * 40, sz = 18;
+        k.innerHTML = `${naglowek}<p>${t('Zatrzymaj gwiazdę w złotej strefie.', 'Stop the star inside the golden zone.')}</p>
+          <div class="pasek"><div class="strefa" style="left:${od}%;width:${sz}%"></div><div class="znacznik"></div></div>
+          <button data-stop class="wl">⏹ STOP</button><div class="wynik"></div>`;
+        const zn = k.querySelector<HTMLElement>('.znacznik')!, t0 = performance.now();
+        let x = 0, gra = true;
+        const krok = () => { if (!gra) return; x = 50 - 48 * Math.cos(((performance.now() - t0) / 1500) * Math.PI); zn.style.left = `${x}%`; requestAnimationFrame(krok); };
+        krok();
+        k.querySelector('button[data-stop]')!.addEventListener('click', () => { if (!gra) return; gra = false; koniec(nr, x >= od && x <= od + sz); });
+      } else if (r === 'kociolek') {
+        // 🧪 Mieszaj w rytm: klik, gdy kocioł wzbiera (3 próby, 2 trafienia)
+        k.innerHTML = `${naglowek}<p>${t('Klikaj, gdy kocioł wzbiera najmocniej (zielony blask). 3 próby, 2 trafienia.', 'Click when the cauldron swells most (green glow). 3 tries, 2 hits.')}</p>
+          <div class="kociol"></div><button data-miesz class="wl">🥄 ${t('MIESZAJ', 'STIR')}</button><div class="wynik"></div>`;
+        const ko = k.querySelector<HTMLElement>('.kociol')!, t0 = performance.now();
+        let faza = 0, gra = true, proby = 0, traf = 0;
+        const krok = () => { if (!gra) return; faza = ((performance.now() - t0) / 1100) % 1; const v = Math.sin(faza * Math.PI * 2); ko.style.transform = `scale(${0.75 + 0.25 * v})`; ko.style.borderColor = v > 0.8 ? '#b6ffcf' : '#3c7a55'; requestAnimationFrame(krok); };
+        krok();
+        k.querySelector('button[data-miesz]')!.addEventListener('click', () => {
+          if (!gra) return;
+          proby++; if (Math.sin(faza * Math.PI * 2) > 0.8) traf++;
+          k.querySelector('.wynik')!.textContent = `${'●'.repeat(traf)}${'○'.repeat(proby - traf)}`;
+          if (traf >= 2 || proby - traf >= 2) { gra = false; koniec(nr, traf >= 2); }
+        });
+      } else {
+        // 🛡️ Zapamiętaj runy: 4 runy, potem po kolei
+        const RUNY = ['ᚠ', 'ᚢ', 'ᚦ', 'ᚨ', 'ᚱ', 'ᚲ'];
+        const ciag = Array.from({ length: 4 }, () => RUNY[Math.floor(Math.random() * RUNY.length)]);
+        k.innerHTML = `${naglowek}<p>${t('Zapamiętaj runy — potem wskaż je po kolei.', 'Remember the runes — then pick them in order.')}</p>
+          <div class="runy">${ciag.join(' ')}</div><div class="wybor"></div><div class="wynik"></div>`;
+        setTimeout(() => {
+          const runy = k.querySelector('.runy')!; runy.textContent = '· · · ·';
+          const wyb = k.querySelector('.wybor')!; let i = 0, gra = true;
+          wyb.innerHTML = RUNY.map((r) => `<button data-run="${r}">${r}</button>`).join('');
+          wyb.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
+            if (!gra) return;
+            if (b.dataset.run !== ciag[i]) { gra = false; runy.textContent = ciag.join(' '); return koniec(nr, false); }
+            i++; runy.textContent = `${ciag.slice(0, i).join(' ')} ${'· '.repeat(4 - i)}`;
+            if (i === 4) { gra = false; koniec(nr, true); }
+          }));
+        }, 2600);
+      }
+    };
+    if (obok.length === 1) return graj(obok[0]);
+    k.innerHTML = `<h3>${t('Która budowla?', 'Which building?')}</h3>${obok.map((nr) => `<button data-nr="${nr}">${BRYLA_BUDOWLI[stan.budowle![nr].rodzaj][4]} ${NAZWA_BUDOWLI[stan.budowle![nr].rodzaj]}</button>`).join(' ')} <button data-x>✕</button>`;
+    k.querySelectorAll<HTMLButtonElement>('button[data-nr]').forEach((b) => b.addEventListener('click', () => graj(Number(b.dataset.nr))));
+    k.querySelector('button[data-x]')!.addEventListener('click', () => { zamknij(); rysujHud(); });
+  }
 
   // ── 🪤🗼🧚 A5b: tryb wyboru pola dla taktyki i obiekty na planszy ──
   type Taktyka = TypObiektu | 'pomocnik';
@@ -456,7 +552,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     el('arena-stado').innerHTML = `<h3>${t('Stado Teogochi / Sojusze', 'Teogochi herd / Alliances')}</h3>` + stan.gracze.map((g) => `
       <div class="g ${g === akt ? 'akt' : ''}">${g.bot ? '🤖' : '🐾'} <b>${g.nazwa}</b> · ${nazwaPola(g.pole)}
       ${stan.zasady === 'taktyczny' ? `<span class="chwala" title="${t('Chwała', 'Glory')}">🏅 ${g.chwala ?? 0}</span>` : ''}
-      <small>${t('pieczęcie', 'seals')} ${g.pieczecie}/3${stan.zasady === 'taktyczny' ? ` · 🪤${g.zapas?.pulapka ?? 0} 🗼${g.zapas?.wiezyczka ?? 0}` : ''}${g.bonus ? ` · +${g.bonus}` : ''}${g.czeka ? ` · ${t('w pułapce', 'trapped')}` : ''}${g.bot ? '' : ` · ${opisPrzedmiotu(g.przedmiot)}`}</small>${g.wzorzec && !(czekaNaWzorzec && g.id === 'ty') ? siatkaWzorca(g.wzorzec) : ''}</div>`).join('')
+      <small>${t('pieczęcie', 'seals')} ${g.pieczecie}/3${stan.zasady === 'taktyczny' ? ` · 🪤${g.zapas?.pulapka ?? 0} 🗼${g.zapas?.wiezyczka ?? 0}${g.tarcza ? ' 🛡️' : ''}` : ''}${g.bonus ? ` · +${g.bonus}` : ''}${g.czeka ? ` · ${t('w pułapce', 'trapped')}` : ''}${g.bot ? '' : ` · ${opisPrzedmiotu(g.przedmiot)}`}</small>${g.wzorzec && !(czekaNaWzorzec && g.id === 'ty') ? siatkaWzorca(g.wzorzec) : ''}</div>`).join('')
       + `<div class="g" style="opacity:.5">🧭 ${t('AI + Człowiek', 'AI + Human')} <small>${t('krok B1', 'step B1')}</small></div>`;
     el('arena-dziennik').innerHTML = `<h3>${t('Kronika rundy', 'Round chronicle')}</h3>` + dziennik.slice(-14).map((d) => `<p>${d}</p>`).join('');
     el('arena-dziennik').scrollTop = 1e6;
@@ -467,6 +563,8 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     przycisk('piec').disabled = !moge.has('piec');
     przycisk('poloz').disabled = !moge.has('poloz');
     przycisk('koniec').disabled = !moge.has('koniec');
+    const pb = hud.querySelector<HTMLButtonElement>('button[data-r="budowla"]');
+    if (pb) { pb.disabled = !moge.has('budowla') || czekaNaGierke; pb.classList.toggle('wl', moge.has('budowla') && !czekaNaGierke); }
     przycisk('rzut').classList.toggle('wl', moge.has('rzut'));
     // 🪤🗼🧚 A5b: przyciski taktyki — wybór, potem klik w podświetlone pole
     if (trybTaktyki && !moge.has(trybTaktyki === 'pomocnik' ? 'pomocnik' : 'postaw')) trybTaktyki = null;
@@ -590,6 +688,18 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     ostatnio.push(`${kto === 'ty' ? '' : `${aktywny(przed).nazwa}: `}${opiszRuchAreny(r)} → ${w.zdarzenia.map((z) => z.tekst).join(' ').replace(/<[^>]+>/g, '').slice(0, 160) || 'ok'}`);
     if (ostatnio.length > 12) ostatnio.shift();
     if (AI && kto === 'ty' && r.typ === 'wytworz') void wyrzezb();
+    // 🎭 ruchy postaci z wydarzeń: oberwanie > radość > skok (ostatnie słowo ma ważniejsze)
+    const WAGA: Partial<Record<Akcja, number>> = { skacze: 1, cieszy: 2, oberwal: 3 };
+    const ruchy = new Map<string, Akcja>();
+    const daj = (id: string | null, a: Akcja) => { if (id && (WAGA[a] ?? 0) >= (WAGA[ruchy.get(id)!] ?? 0)) ruchy.set(id, a); };
+    for (const z of w.zdarzenia) {
+      // pułapka i strzał wieżyczki dotykają tego, kto szedł (zdarzenie „kruszy się” nie ma gracza)
+      if ((z.rodzaj === 'pulapka' || z.rodzaj === 'wiezyczka') && z.gracz) daj(kto, 'oberwal');
+      else if (z.rodzaj === 'budowla') daj(z.gracz, 'skacze');
+      else if (z.rodzaj === 'chwala' || z.rodzaj === 'wygrana') daj(z.gracz, 'cieszy');
+    }
+    if (stan.faza === 'koniec' && stan.zwyciezca) daj(stan.zwyciezca, 'cieszy');
+    for (const [id, a] of ruchy) pionki.get(id)?.b?.akcja(a);
     // skrót Kuli albo pole po drodze mogły przenieść pionek gdzie indziej
     for (const g of stan.gracze) pionki.get(g.id)!.grupa.position.copy(XZ(g.pole)).setY(0.06);
     rysujHud();
@@ -673,8 +783,9 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   hud.querySelectorAll<HTMLButtonElement>('button[data-r]').forEach((b) => b.addEventListener('click', () => {
     const r = b.dataset.r!;
     trybTaktyki = null;
-    if (czekaNaWzorzec) return;
+    if (czekaNaWzorzec || czekaNaGierke) return;
     if (r === 'piec') return pokazPiec();
+    if (r === 'budowla') return pokazGierke();
     if (r === 'kula') { mow(t(`🔮 Magiczna Kula budzi się sama: ${stan.zasady === 'ruch' ? 'w trybie 1 Ruch / Tura przy każdym kroku (rzadko), na polach Kul (zawsze)' : 'na polach Kul'} — podpowiedź, nagroda, skrót${stan.zasady === 'taktyczny' ? ', przedmiot taktyczny (🪤/🗼)' : ''} albo pułapka. Wszystko z ziarna rundy.`, `🔮 The Magic Orb wakes by itself: ${stan.zasady === 'ruch' ? 'in 1 Move / Turn on every step (rarely), on Orb squares (always)' : 'on Orb squares'} — a hint, a reward, a shortcut or a trap. All from the round seed.`)); return rysujHud(); }
     if (r === 'slowo') return pokazSlowo();
     zagraj({ typ: r } as Ruch);
@@ -690,8 +801,11 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     rc.setFromCamera(mysz, kamera);
     el('arena-zasady').style.display = 'none';
     const traf = rc.intersectObjects(pola)[0];
-    if (!traf || aktywny(stan).bot || AI || czekaNaWzorzec) return;
-    const p = traf.object.userData.pole as Pole;
+    if (traf) klikPola(traf.object.userData.pole as Pole);
+  });
+  /** Klik w pole planszy (mysz albo `__gra.klikPola('C3')` — testy w przeglądarce, ta sama droga co mysz). */
+  function klikPola(p: Pole) {
+    if (aktywny(stan).bot || AI || czekaNaWzorzec || czekaNaGierke) return;
     if (trybTaktyki) {
       const co = trybTaktyki;
       if (!miejscaTaktykiGracza(co).includes(nazwaPola(p))) return;
@@ -699,9 +813,11 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
       return void zagraj(co === 'pomocnik' ? { typ: 'pomocnik', pole: nazwaPola(p) } : { typ: 'postaw', co, pole: nazwaPola(p) });
     }
     if (stan.faza === 'ruch') zagraj({ typ: 'idz', pole: nazwaPola(p) });
-  });
+  }
+  gra.klikPola = (nazwa: string) => { const k = KOLUMNY.indexOf(String(nazwa).toUpperCase()[0]), w = Number(String(nazwa).slice(1)) - 1; if (k >= 0 && w >= 0 && w < BOK) klikPola({ k, w }); };
   addEventListener('keydown', (e) => {
     if (aktywny(stan).bot || AI || czekaNaWzorzec) return;
+    if (czekaNaGierke) return;
     if (e.code === 'Space' && stan.faza === 'rzut') { e.preventDefault(); zagraj({ typ: 'rzut' }); }
     if (e.code === 'Enter' && stan.faza === 'akcja') zagraj({ typ: 'koniec' });
   });
@@ -718,6 +834,16 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     promien.intensity = 16 + Math.sin(czas * 2.1) * 3;
     zar.intensity = 5 + Math.sin(czas * 9) * 1.2 + Math.sin(czas * 23) * 0.6;
     kule.forEach((k, i) => { k.position.y = 1.5 + Math.sin(czas * 1.4 + i) * 0.05; (k.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.1 + Math.sin(czas * 2 + i) * 0.4; });
+    const ja0 = stan.gracze.find((g) => g.id === 'ty');
+    budowle3d.forEach((x, i) => {
+      const bylem = !!ja0?.budowle?.includes(i);
+      if (x.b.rodzaj === 'astrolabium') x.obrot.rotation.y = czas * 0.5;
+      else if (x.b.rodzaj === 'kociolek') x.obrot.position.y = Math.abs(Math.sin(czas * 3)) * 0.04;
+      else x.obrot.rotation.y = Math.sin(czas * 0.8) * 0.4;
+      x.sw.intensity = bylem ? 0.6 : 2.4 + Math.sin(czas * 2.2 + i) * 0.9;
+      x.etykieta.material.opacity = bylem ? 0.35 : 1;
+      x.etykieta.position.y = x.h + 0.45 + Math.sin(czas * 1.8 + i) * 0.05;
+    });
     for (const o of obiekty3d.values()) { const f = o.getObjectByName('ogien'); if (f) { f.rotation.y = czas * 2; f.position.y = (f.position.y > 0.8 ? 0.98 : 0.55) + Math.sin(czas * 3 + o.id) * 0.04; } }
     pieczecie.forEach((p, i) => { p.krag.rotation.z = czas * (0.6 + i * 0.1); p.nr.position.y = 0.6 + Math.sin(czas * 2 + i) * 0.05; });
     for (const [id, p] of pionki) {
@@ -725,6 +851,11 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
       const v = dt > 0 ? st.distanceTo(p.grupa.position) / dt : 0;
       poprzednie.set(id, p.grupa.position.clone());
       p.krok?.(dt, v);
+      // 🐾 własny ruch stworka, gdy stoi (co kilka–kilkanaście sekund)
+      if (p.b?.ma('poza') && v < 0.05 && !p.b.zajety()) {
+        p.poza = (p.poza ?? 8) - dt;
+        if (p.poza <= 0) { p.b.akcja('poza'); p.poza = 9 + Math.random() * 9; }
+      }
     }
     const c = document.getElementById('arena-czas');
     if (c) { const s = Math.floor((performance.now() - startSesji) / 1000); c.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
