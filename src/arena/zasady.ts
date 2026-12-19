@@ -38,6 +38,9 @@ export const STARTY: readonly Pole[] = [{ k: 2, w: 0 }, { k: 5, w: 7 }, { k: 0, 
 export const MAX_GRACZY = STARTY.length;
 export const K = 6;   // kość
 export const MAX_TUR = 60;
+/** 🏅 A5b tryb taktyczny: próg Chwały kończący rundę i nagrody. */
+export const PROG_CHWALY = 10;
+export const CHWALA = { pieczec: 1, pulapka: 1, wiezyczka: 1, piedestal: 5 } as const;
 
 // ── cechy przedmiotu ──
 export const CECHY = {
@@ -113,7 +116,7 @@ export const czytajZasady = (v: unknown): Zasady => (v === 'ruch' || v === 'takt
 /** Tryby z kością (rzut → kroki → akcja). */
 export const zKoscia = (z: Zasady) => z !== 'ruch';
 export type Faza = 'rzut' | 'ruch' | 'akcja' | 'koniec';
-export type RodzajKuli = 'podpowiedz' | 'nagroda' | 'pulapka' | 'skrot' | 'nic';
+export type RodzajKuli = 'podpowiedz' | 'nagroda' | 'pulapka' | 'skrot' | 'przedmiot' | 'nic';
 /** 🤖 A4: poziom bota. Średni = uczciwy plan (A0). Łatwy: bez słowa, co jakiś czas błądzi. Trudny: kolejność celów najkrótszą drogą. */
 export type Poziom = 'latwy' | 'sredni' | 'trudny';
 export const POZIOMY: readonly Poziom[] = ['latwy', 'sredni', 'trudny'];
@@ -130,7 +133,14 @@ export interface Gracz {
   bonus: number; czeka: number;
   /** ✨ wytworzył już przedmiot ze słowa w tej rundzie (raz na rundę); `slowo` = jego słowo albo słowo z Mini-Katedry */
   wytworzyl: boolean; slowo: string | null;
+  /** 🏅 A5b (tylko tryb taktyczny): Chwała, zapas przedmiotów taktycznych, pomocnik na planszy, akcja taktyczna w tej turze,
+   * Kule już obudzone przez pomocnika (indeksy s.kule) */
+  chwala?: number; zapas?: Record<TypObiektu, number>; pomocnik?: Pole | null; taktyka?: boolean; kulePomocnika?: number[];
 }
+export type TypObiektu = 'pulapka' | 'wiezyczka';
+/** Przedmiot taktyczny na planszy. Pułapki rywali są niewidoczne (scena i widoki ich nie pokazują). */
+export interface Obiekt { id: number; typ: TypObiektu; wlasciciel: string; pole: Pole; /** wieżyczka: strzały do rozpadu */ ladunki?: number }
+export const LADUNKI_WIEZYCZKI = 3;
 export interface Zdarzenie { gracz: string | null; rodzaj: string; tekst: string }
 export interface StanAreny {
   wersja: 1; ziarno: number; zasady: Zasady;
@@ -142,12 +152,65 @@ export interface StanAreny {
   los: number;
   zwyciezca: string | null; koniecPowod: string | null;
   dziennik: Zdarzenie[];
+  /** A5b: pułapki i wieżyczki (tylko tryb taktyczny) */
+  obiekty?: Obiekt[];
 }
 export interface OpcjeRundy { zasady?: Zasady; gracze: { id: string; nazwa: string; postac: string; bot?: boolean; poziom?: Poziom; wzorzec?: number[]; przedmiot?: Przedmiot; slowo?: string }[] }
 
 const zajetePrzez = (s: StanAreny, p: Pole) => s.gracze.find((g) => rowne(g.pole, p)) ?? null;
 /** Pole, na które się nie wchodzi: Piedestał i Piec. */
 export const zablokowane = (s: Pick<StanAreny, 'piec'>, p: Pole) => PIEDESTAL.some((x) => rowne(x, p)) || rowne(s.piec, p);
+/** A5b: pole zajęte przez wieżyczkę albo pomocnika (nikt przez nie nie przechodzi). Pułapki nie blokują. */
+export const stoiObiekt = (s: Pick<StanAreny, 'obiekty' | 'gracze'>, p: Pole) =>
+  !!s.obiekty?.some((o) => o.typ === 'wiezyczka' && rowne(o.pole, p)) || s.gracze.some((g) => g.pomocnik && rowne(g.pomocnik, p));
+const pulapkaNa = (s: StanAreny, p: Pole) => s.obiekty?.find((o) => o.typ === 'pulapka' && rowne(o.pole, p)) ?? null;
+/**
+ * A5b: gdzie wolno postawić pułapkę/wieżyczkę albo pomocnika: sąsiednie pole (8 kierunków) wokół `wokol`, na planszy,
+ * wolne (bez gracza, obiektu, pomocnika, pułapki), nie pieczęć, nie przy Piedestale; przedmioty także nie na Kuli
+ * (pomocnik — wolno, po to chodzi).
+ */
+export function miejscaTaktyki(s: StanAreny, wokol: Pole, naKule = false): Pole[] {
+  const r: Pole[] = [];
+  for (let dk = -1; dk <= 1; dk++) for (let dw = -1; dw <= 1; dw++) {
+    const q = { k: wokol.k + dk, w: wokol.w + dw };
+    if (!(dk || dw) || !naPlanszy(q) || zablokowane(s, q) || stoiObiekt(s, q) || pulapkaNa(s, q) || zajetePrzez(s, q)) continue;
+    if (s.pieczecie.some((p) => rowne(p, q)) || PIEDESTAL.some((p) => obok(p, q))) continue;
+    if (!naKule && s.kule.some((p) => rowne(p, q))) continue;
+    r.push(q);
+  }
+  return r;
+}
+/**
+ * Czy nowa przeszkoda na `p` (wieżyczka, pomocnik) zostawia każdemu graczowi drogę jego krokami do brakujących pieczęci,
+ * do pola przy Piecu i przy Piedestale. `bez` = pole, które przeszkoda zwalnia (pomocnik w drodze).
+ */
+export function nieOdcina(s: StanAreny, p: Pole, bez?: Pole): boolean {
+  const blok = (q: Pole) => rowne(q, p) || (zablokowane(s, q) || stoiObiekt(s, q)) && !(bez && rowne(q, bez));
+  return s.gracze.every((g) => {
+    const byl = new Set([klucz(g.pole)]);
+    for (let fala = [g.pole]; fala.length;) {
+      const nowa: Pole[] = [];
+      for (const a of fala) for (const [dk, dw] of krokiGracza(g)) {
+        const q = { k: a.k + dk, w: a.w + dw };
+        if (naPlanszy(q) && !blok(q) && !byl.has(klucz(q))) { byl.add(klucz(q)); nowa.push(q); }
+      }
+      fala = nowa;
+    }
+    const pola = [...byl].map((k) => ({ k: Math.floor(k / BOK), w: k % BOK }));
+    return s.pieczecie.slice(g.pieczecie).every((c) => byl.has(klucz(c)))
+      && pola.some((q) => obok(q, s.piec)) && pola.some((q) => PIEDESTAL.some((c) => obok(q, c)));
+  });
+}
+/** Gdzie aktywny gracz może postawić pułapkę / wieżyczkę (wieżyczka nikomu nie odcina drogi). */
+export const miejscaStawiania = (s: StanAreny, co: TypObiektu) => miejscaTaktyki(s, aktywny(s).pole).filter((p) => co === 'pulapka' || nieOdcina(s, p));
+/** Dokąd może stanąć / pójść pomocnik aktywnego gracza (nikomu nie odcina drogi). */
+export const miejscaPomocnika = (s: StanAreny) => { const g = aktywny(s); return miejscaTaktyki(s, g.pomocnik ?? g.pole, true).filter((p) => nieOdcina(s, p, g.pomocnik ?? undefined)); };
+/** Czy aktywny gracz może teraz zrobić akcję taktyczną (tryb taktyczny, po ruchu, raz na turę). */
+export const moznaTaktyke = (s: StanAreny) => s.zasady === 'taktyczny' && s.faza === 'akcja' && !aktywny(s).taktyka;
+/** Ranking Chwały (malejąco); remis = kilku na szczycie. */
+export function rankingChwaly(s: StanAreny): { id: string; nazwa: string; chwala: number }[] {
+  return s.gracze.map((g) => ({ id: g.id, nazwa: g.nazwa, chwala: g.chwala ?? 0 })).sort((a, b) => b.chwala - a.chwala);
+}
 
 /**
  * Nowa runda z ziarna — czyste (test). Cel, pieczęcie, Piec i Kule rozstawione deterministycznie; przedmiot gracza bez
@@ -190,11 +253,13 @@ export function nowaRunda(ziarno: number, o: OpcjeRundy): StanAreny {
       if (!wzorzecGrywalny({ pieczecie, piec }, w, STARTY[i])) throw new Error(t('Z tym wzorcem nie dojdziesz do wszystkich pieczęci i Piedestału — wybierz inne pola.', 'With this pattern you cannot reach every seal and the Pedestal — pick other squares.'));
       g.wzorzec = w;
     } else g.wzorzec = losowyWzorzec({ pieczecie, piec }, ziarno, i);
+    Object.assign(g, { chwala: 0, zapas: { pulapka: 1, wiezyczka: 1 }, pomocnik: null, taktyka: false, kulePomocnika: [] });
   });
   const s: StanAreny = {
     wersja: 1, ziarno: ziarno >>> 0, zasady, cel, pieczecie, piec, kule, gracze, kolej: 0, tura: 1,
     faza: zKoscia(zasady) ? 'rzut' : 'ruch', rzut: null, zostalo: zasady === 'ruch' ? 1 : 0, los: L.stan(),
     zwyciezca: null, koniecPowod: null,
+    ...(zasady === 'taktyczny' ? { obiekty: [] } : {}),
     dziennik: [{ gracz: null, rodzaj: 'zagadka', tekst: t(`Zagadka rundy: wytwórz „${tytulCelu(cel)}”. Z czego? Powie Runa Materiału (pieczęć 1).`, `Round riddle: craft “${tytulCelu(cel)}”. Made of what? The Rune of Material (seal 1) will tell.`) }],
   };
   return s;
@@ -209,7 +274,11 @@ export type Ruch =
   | { typ: 'wytworz'; slowo: string }
   | { typ: 'piec'; cecha: Cecha; wartosc: string }
   | { typ: 'poloz' }
-  | { typ: 'koniec' };
+  | { typ: 'koniec' }
+  /** 🪤🗼 A5b: postaw pułapkę albo wieżyczkę na sąsiednim polu (akcja taktyczna, nie kończy tury) */
+  | { typ: 'postaw'; co: TypObiektu; pole: string }
+  /** 🧚 A5b: postaw pomocnika obok siebie albo przesuń go o 1 pole (akcja taktyczna, nie kończy tury) */
+  | { typ: 'pomocnik'; pole: string };
 
 export const aktywny = (s: StanAreny) => s.gracze[s.kolej];
 
@@ -281,7 +350,7 @@ export function trasy(s: StanAreny, od: Pole, max: number, kroki: readonly Krok[
       const p = droga[droga.length - 1];
       for (const [dk, dw] of kroki) {
         const q = { k: p.k + dk, w: p.w + dw };
-        if (!naPlanszy(q) || zablokowane(s, q) || wynik.has(klucz(q))) continue;
+        if (!naPlanszy(q) || zablokowane(s, q) || stoiObiekt(s, q) || wynik.has(klucz(q))) continue;
         const d2 = [...droga, q];
         wynik.set(klucz(q), d2); nowa.push(d2);
       }
@@ -314,11 +383,18 @@ export function dozwolone(s: StanAreny): Ruch[] {
   const r: Ruch[] = [];
   if (obokPieca(s, g)) for (const c of NAZWY_CECH) for (const w of CECHY[c]) if (g.przedmiot[c] !== w) r.push({ typ: 'piec', cecha: c, wartosc: w });
   if (obokPiedestalu(g) && g.pieczecie >= 3) r.push({ typ: 'poloz' });
+  if (moznaTaktyke(s)) {
+    for (const co of ['pulapka', 'wiezyczka'] as const) if ((g.zapas?.[co] ?? 0) > 0) for (const p of miejscaStawiania(s, co)) r.push({ typ: 'postaw', co, pole: nazwaPola(p) });
+    for (const p of miejscaPomocnika(s)) r.push({ typ: 'pomocnik', pole: nazwaPola(p) });
+  }
   r.push({ typ: 'koniec' });
   return r;
 }
 
 const KULA_POLE: [RodzajKuli, number][] = [['podpowiedz', 3], ['nagroda', 3], ['skrot', 2], ['pulapka', 2]];
+/** Tryb taktyczny: Kula daje też przedmiot taktyczny; pomocnik budzi tylko dobre strony Kuli. */
+const KULA_TAKTYCZNA: [RodzajKuli, number][] = [['podpowiedz', 3], ['nagroda', 2], ['przedmiot', 3], ['skrot', 2], ['pulapka', 2]];
+const KULA_POMOCNIKA: [RodzajKuli, number][] = [['podpowiedz', 3], ['nagroda', 3], ['przedmiot', 3]];
 const KULA_KRATKA: [RodzajKuli, number][] = [['nic', 12], ['podpowiedz', 2], ['nagroda', 2], ['skrot', 1], ['pulapka', 1]];
 
 export type Wynik = { ok: true; stan: StanAreny; zdarzenia: Zdarzenie[] } | { ok: false; blad: string };
@@ -343,6 +419,10 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
     } else if (r === 'nagroda') {
       g.bonus += zKoscia(s.zasady) ? 2 : 1;
       mow('kula', zKoscia(s.zasady) ? t('🔮 Kula: +2 do następnego rzutu.', '🔮 The Orb: +2 to your next roll.') : t('🔮 Kula: dodatkowy krok w następnej turze.', '🔮 The Orb: an extra step next turn.'));
+    } else if (r === 'przedmiot') {
+      const co: TypObiektu = L.int(2) ? 'wiezyczka' : 'pulapka';
+      if (g.zapas) g.zapas[co]++;
+      mow('kula', co === 'pulapka' ? t('🔮 Kula: znajdujesz pułapkę (🪤 +1).', '🔮 The Orb: you find a trap (🪤 +1).') : t('🔮 Kula: znajdujesz wieżyczkę (🗼 +1).', '🔮 The Orb: you find a turret (🗼 +1).'));
     } else if (r === 'pulapka') {
       g.czeka += 1;
       mow('kula', t('🔮 Kula: pułapka — tracisz następną turę.', '🔮 The Orb: a trap — you lose your next turn.'));
@@ -350,7 +430,7 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
       // na następną pieczęć (albo obok niej, gdy zajęta), po trzech — obok Piedestału
       const nast = g.pieczecie < 3 ? s.pieczecie[g.pieczecie] : null;
       const kand = Array.from({ length: BOK * BOK }, (_, i) => ({ k: Math.floor(i / BOK), w: i % BOK }))
-        .filter((p) => !zablokowane(s, p) && !zajetePrzez(s, p) && (nast ? rowne(p, nast) || obok(p, nast) : PIEDESTAL.some((c) => obok(p, c))))
+        .filter((p) => !zablokowane(s, p) && !stoiObiekt(s, p) && !zajetePrzez(s, p) && (nast ? rowne(p, nast) || obok(p, nast) : PIEDESTAL.some((c) => obok(p, c))))
         .sort((a, b) => (Math.abs(a.k - g.pole.k) + Math.abs(a.w - g.pole.w)) - (Math.abs(b.k - g.pole.k) + Math.abs(b.w - g.pole.w)) || klucz(a) - klucz(b));
       if (kand.length) {
         g.pole = kand[0];
@@ -365,6 +445,7 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
     if (nr >= 0) {
       if (nr === g.pieczecie) {
         g.pieczecie++;
+        chwala(g, CHWALA.pieczec, t(`pieczęć ${nr + 1}`, `seal ${nr + 1}`));
         if (nr === 0) { g.wie.material = s.cel.material; mow('pieczec', t(`🗝️ Pieczęć 1 · Runa Materiału: przedmiot ma być z materiału: ${SLOWA[s.cel.material]}.`, `🗝️ Seal 1 · Rune of Material: the item must be made of ${SLOWA[s.cel.material]}.`)); }
         else if (nr === 1) {
           const z = zgodne(g.przedmiot, s.cel); g.sprawdzone = z;
@@ -374,20 +455,76 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
     }
     if (!budzKule) return;
     const naKuli = s.kule.some((p) => rowne(p, g.pole));
-    if (naKuli) kula(KULA_POLE);
+    if (naKuli) kula(s.zasady === 'taktyczny' ? KULA_TAKTYCZNA : KULA_POLE);
     else if (s.zasady === 'ruch') kula(KULA_KRATKA);
+  }
+  /** 🏅 Chwała (tryb taktyczny): dopisuje punkty; próg kończy rundę. */
+  function chwala(kto: Gracz, n: number, za: string) {
+    if (s.zasady !== 'taktyczny' || s.faza === 'koniec') return;
+    kto.chwala = (kto.chwala ?? 0) + n;
+    mow('chwala', t(`🏅 ${kto.nazwa}: +${n} Chwały (${za}) — razem ${kto.chwala}.`, `🏅 ${kto.nazwa}: +${n} Glory (${za}) — ${kto.chwala} in total.`), kto.id);
+    if (kto.chwala >= PROG_CHWALY) koniecChwaly(t(`${kto.nazwa} osiąga ${PROG_CHWALY} Chwały.`, `${kto.nazwa} reaches ${PROG_CHWALY} Glory.`));
+  }
+  /** Koniec rundy taktycznej: wygrywa najwięcej Chwały, równa na szczycie = remis. */
+  function koniecChwaly(powod: string) {
+    const r = rankingChwaly(s);
+    const remis = r.length > 1 && r[0].chwala === r[1].chwala;
+    s.faza = 'koniec'; s.zwyciezca = remis ? null : r[0].id;
+    s.koniecPowod = `${powod} ${remis
+      ? t(`Remis: ${r.filter((x) => x.chwala === r[0].chwala).map((x) => x.nazwa).join(' i ')} mają po ${r[0].chwala} Chwały.`, `A draw: ${r.filter((x) => x.chwala === r[0].chwala).map((x) => x.nazwa).join(' and ')} have ${r[0].chwala} Glory each.`)
+      : t(`🏆 Wygrywa ${r[0].nazwa} — ${r[0].chwala} Chwały.`, `🏆 ${r[0].nazwa} wins — ${r[0].chwala} Glory.`)}`;
+    mow('koniec', s.koniecPowod, null);
+  }
+  /** 🪤 Droga przez pułapkę rywala: stop na niej, tura stracona, Chwała dla właściciela. Zwraca pole zatrzymania albo null. */
+  function pulapkaNaDrodze(droga: Pole[]): Pole | null {
+    if (s.zasady !== 'taktyczny') return null;
+    for (const p of droga.slice(1)) {
+      const o = pulapkaNa(s, p);
+      if (!o || o.wlasciciel === g.id) continue;
+      s.obiekty = s.obiekty!.filter((x) => x !== o);
+      g.pole = p; g.czeka += 1;
+      const wl = s.gracze.find((x) => x.id === o.wlasciciel);
+      mow('pulapka', t(`🪤 ${g.nazwa} wpada w pułapkę na ${nazwaPola(p)} (${wl?.nazwa ?? '?'}) — traci turę.`, `🪤 ${g.nazwa} falls into a trap on ${nazwaPola(p)} (${wl?.nazwa ?? '?'}) — loses a turn.`));
+      if (wl) chwala(wl, CHWALA.pulapka, t('pułapka', 'trap'));
+      return p;
+    }
+    return null;
+  }
+  /** 🗼 Wieżyczki rywali obok pola, na którym gracz skończył ruch: odepchnięcie o 1 pole (jeśli się da), Chwała dla właściciela. */
+  function wiezyczki() {
+    if (s.zasady !== 'taktyczny') return;
+    for (const o of [...(s.obiekty ?? [])]) {
+      if (s.faza === 'koniec') return;
+      if (o.typ !== 'wiezyczka' || o.wlasciciel === g.id || !obok(o.pole, g.pole)) continue;
+      const q = { k: g.pole.k + Math.sign(g.pole.k - o.pole.k), w: g.pole.w + Math.sign(g.pole.w - o.pole.w) };
+      const wolne = naPlanszy(q) && !zablokowane(s, q) && !stoiObiekt(s, q) && !zajetePrzez(s, q);
+      const wl = s.gracze.find((x) => x.id === o.wlasciciel);
+      if (wolne) g.pole = q;
+      mow('wiezyczka', wolne
+        ? t(`🗼 Wieżyczka (${wl?.nazwa ?? '?'}) odpycha ${g.nazwa} na ${nazwaPola(q)}.`, `🗼 A turret (${wl?.nazwa ?? '?'}) pushes ${g.nazwa} to ${nazwaPola(q)}.`)
+        : t(`🗼 Wieżyczka (${wl?.nazwa ?? '?'}) trafia ${g.nazwa}.`, `🗼 A turret (${wl?.nazwa ?? '?'}) hits ${g.nazwa}.`));
+      o.ladunki = (o.ladunki ?? LADUNKI_WIEZYCZKI) - 1;
+      if (o.ladunki <= 0) { s.obiekty = s.obiekty!.filter((x) => x !== o); mow('wiezyczka', t(`🗼 Wieżyczka na ${nazwaPola(o.pole)} kruszy się.`, `🗼 The turret on ${nazwaPola(o.pole)} crumbles.`), null); }
+      if (wl) chwala(wl, CHWALA.wiezyczka, t('wieżyczka', 'turret'));
+      // zepchnięcie na pieczęć działa jak wejście (Kula — nie)
+      if (wolne && (s.faza as Faza) !== 'koniec') wejdz(false);
+    }
   }
   function nastepny() {
     s.rzut = null;
     for (let i = 0; i < s.gracze.length * 2; i++) {
       s.kolej = (s.kolej + 1) % s.gracze.length;
       if (s.kolej === 0) s.tura++;
-      if (s.tura > MAX_TUR) { s.faza = 'koniec'; s.koniecPowod = t(`Minęło ${MAX_TUR} tur — remis.`, `${MAX_TUR} turns passed — a draw.`); mow('koniec', s.koniecPowod, null); return; }
+      if (s.tura > MAX_TUR) {
+        if (s.zasady === 'taktyczny') return koniecChwaly(t(`Minęło ${MAX_TUR} tur.`, `${MAX_TUR} turns passed.`));
+        s.faza = 'koniec'; s.koniecPowod = t(`Minęło ${MAX_TUR} tur — remis.`, `${MAX_TUR} turns passed — a draw.`); mow('koniec', s.koniecPowod, null); return;
+      }
       const n = aktywny(s);
       if (n.czeka > 0) { n.czeka--; zd.push({ gracz: n.id, rodzaj: 'czeka', tekst: t(`${n.nazwa} stoi w pułapce (tura stracona).`, `${n.nazwa} is stuck in a trap (turn lost).`) }); continue; }
       break;
     }
     const n = aktywny(s);
+    if (s.zasady === 'taktyczny') n.taktyka = false;
     if (zKoscia(s.zasady)) { s.faza = 'rzut'; s.zostalo = 0; }
     else { s.faza = 'ruch'; s.zostalo = 1 + n.bonus; n.bonus = 0; }
   }
@@ -419,8 +556,14 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
       // 1 Ruch / Tura: KAŻDE pole drogi budzi Kulę (zwykle to jedno pole; nagroda daje więcej). Skrót Kuli kończy drogę.
       let przeniesiony = false;
       if (s.zasady === 'ruch') for (const p of x.droga.slice(1, -1)) { g.pole = p; wejdz(); if (!rowne(g.pole, p)) { przeniesiony = true; break; } }
-      if (!przeniesiony) { g.pole = cel; wejdz(); }
-      s.faza = 'akcja';
+      // 🪤 pułapka rywala na drodze zatrzymuje (A5b); pole zatrzymania działa jak zwykłe wejście
+      const stop = pulapkaNaDrodze(x.droga);
+      // faza może się zmienić w środku (Chwała → koniec rundy) — TS tego nie widzi przez wywołania funkcji
+      const skonczona = () => (s.faza as Faza) === 'koniec';
+      if (stop) { if (!skonczona()) wejdz(); }
+      else if (!przeniesiony) { g.pole = cel; wejdz(); }
+      if (!skonczona()) wiezyczki();
+      if (!skonczona()) s.faza = 'akcja';
       break;
     }
     case 'stoj': {
@@ -445,6 +588,13 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
       if (g.pieczecie < 3) return { ok: false, blad: t(`Piedestał zamknięty — brakuje pieczęci ${g.pieczecie + 1}.`, `The Pedestal is closed — seal ${g.pieczecie + 1} is missing.`) };
       if (!obokPiedestalu(g)) return { ok: false, blad: t('Stań obok Piedestału.', 'Stand next to the Pedestal.') };
       const z = zgodne(g.przedmiot, s.cel);
+      if (z.length === 3 && s.zasady === 'taktyczny') {
+        mow('piedestal', t(`🏛️ ${g.nazwa} kładzie „${tytulCelu(s.cel)}” na Piedestale!`, `🏛️ ${g.nazwa} places “${tytulCelu(s.cel)}” on the Pedestal!`));
+        g.chwala = (g.chwala ?? 0) + CHWALA.piedestal;
+        mow('chwala', t(`🏅 ${g.nazwa}: +${CHWALA.piedestal} Chwały (Piedestał) — razem ${g.chwala}.`, `🏅 ${g.nazwa}: +${CHWALA.piedestal} Glory (Pedestal) — ${g.chwala} in total.`));
+        koniecChwaly(t('Piedestał zamyka rundę.', 'The Pedestal closes the round.'));
+        break;
+      }
       if (z.length === 3) {
         s.faza = 'koniec'; s.zwyciezca = g.id; s.koniecPowod = t(`🏆 ${g.nazwa} kładzie „${tytulCelu(s.cel)}” (${SLOWA[s.cel.material]}) na Piedestale!`, `🏆 ${g.nazwa} places “${tytulCelu(s.cel)}” (${SLOWA[s.cel.material]}) on the Pedestal!`);
         mow('wygrana', s.koniecPowod);
@@ -453,6 +603,38 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
       g.sprawdzone = z;
       mow('piedestal', t(`⛔ Piedestał odrzuca: nie pasuje ${3 - z.length}/3 (${NAZWY_CECH.filter((c) => !z.includes(c)).map((c) => NAZWA_CECHY[c]).join(', ')}).`, `⛔ The Pedestal refuses: ${3 - z.length}/3 do not match (${NAZWY_CECH.filter((c) => !z.includes(c)).map((c) => NAZWA_CECHY[c]).join(', ')}).`));
       nastepny();
+      break;
+    }
+    case 'postaw': {
+      if (s.zasady !== 'taktyczny') return { ok: false, blad: t('Pułapki i wieżyczki są w trybie taktycznym.', 'Traps and turrets belong to the tactical mode.') };
+      if (s.faza !== 'akcja') return { ok: false, blad: t('Stawia się po ruchu.', 'You place things after moving.') };
+      if (g.taktyka) return { ok: false, blad: t('Jedna akcja taktyczna na turę.', 'One tactical action per turn.') };
+      if (ruch.co !== 'pulapka' && ruch.co !== 'wiezyczka') return { ok: false, blad: t('Postawić można pułapkę albo wieżyczkę.', 'You can place a trap or a turret.') };
+      if ((g.zapas?.[ruch.co] ?? 0) < 1) return { ok: false, blad: ruch.co === 'pulapka' ? t('Nie masz pułapki.', 'You have no trap.') : t('Nie masz wieżyczki.', 'You have no turret.') };
+      const p = pole(ruch.pole);
+      if (!p || !miejscaTaktyki(s, g.pole).some((q) => rowne(q, p))) return { ok: false, blad: t('Stawiasz tylko obok siebie, na wolnym polu (nie na pieczęci, Kuli ani przy Piedestale).', 'Only next to you, on a free square (not on a seal, an Orb or by the Pedestal).') };
+      if (ruch.co === 'wiezyczka' && !nieOdcina(s, p)) return { ok: false, blad: t('Wieżyczka na tym polu odcięłaby komuś drogę — wybierz inne.', 'A turret there would cut someone off — choose another square.') };
+      g.zapas![ruch.co]--; g.taktyka = true;
+      const obiekty = s.obiekty ?? (s.obiekty = []);
+      obiekty.push({ id: Math.max(0, ...obiekty.map((o) => o.id)) + 1, typ: ruch.co, wlasciciel: g.id, pole: p, ...(ruch.co === 'wiezyczka' ? { ladunki: LADUNKI_WIEZYCZKI } : {}) });
+      // tekst pułapki bez pola — rywale nie wiedzą, gdzie (scena pokazuje właścicielowi)
+      mow('postaw', ruch.co === 'pulapka' ? t(`🪤 ${g.nazwa} zastawia ukrytą pułapkę.`, `🪤 ${g.nazwa} sets a hidden trap.`) : t(`🗼 ${g.nazwa} stawia wieżyczkę na ${nazwaPola(p)}.`, `🗼 ${g.nazwa} builds a turret on ${nazwaPola(p)}.`));
+      break;
+    }
+    case 'pomocnik': {
+      if (s.zasady !== 'taktyczny') return { ok: false, blad: t('Pomocnik jest w trybie taktycznym.', 'The helper belongs to the tactical mode.') };
+      if (s.faza !== 'akcja') return { ok: false, blad: t('Pomocnik rusza po Twoim ruchu.', 'The helper moves after your move.') };
+      if (g.taktyka) return { ok: false, blad: t('Jedna akcja taktyczna na turę.', 'One tactical action per turn.') };
+      const p = pole(ruch.pole);
+      const skad = g.pomocnik ?? g.pole;
+      if (p && miejscaTaktyki(s, skad, true).some((q) => rowne(q, p)) && !nieOdcina(s, p, g.pomocnik ?? undefined)) return { ok: false, blad: t('Pomocnik na tym polu odciąłby komuś drogę.', 'The helper there would cut someone off.') };
+      if (!p || !miejscaTaktyki(s, skad, true).some((q) => rowne(q, p))) return { ok: false, blad: g.pomocnik ? t('Pomocnik idzie o 1 pole, na wolne (nie pieczęć, nie przy Piedestale).', 'The helper moves 1 square, onto a free one (not a seal, not by the Pedestal).') : t('Pomocnika stawiasz obok siebie, na wolnym polu.', 'Place the helper next to you, on a free square.') };
+      const nowy = !g.pomocnik;
+      g.pomocnik = p; g.taktyka = true;
+      mow('pomocnik', nowy ? t(`🧚 ${g.nazwa} wzywa pomocnika na ${nazwaPola(p)}.`, `🧚 ${g.nazwa} calls a helper to ${nazwaPola(p)}.`) : t(`🧚 Pomocnik (${g.nazwa}) → ${nazwaPola(p)}.`, `🧚 Helper (${g.nazwa}) → ${nazwaPola(p)}.`));
+      // pomocnik na Kuli budzi ją dla właściciela — każdą Kulę raz na rundę, tylko dobre strony
+      const nr = s.kule.findIndex((k) => rowne(k, p));
+      if (nr >= 0 && !(g.kulePomocnika ?? []).includes(nr)) { g.kulePomocnika = [...(g.kulePomocnika ?? []), nr]; kula(KULA_POMOCNIKA); }
       break;
     }
     case 'koniec': {
@@ -481,8 +663,10 @@ export function ruchBota(s: StanAreny): Ruch {
   if (poziom !== 'latwy' && moznaWytworzyc(s) && zle.length && (poziom !== 'trudny' || znaWszystko)) return { typ: 'wytworz', slowo: NAZWY_CECH.map((c) => g.wie[c] ?? g.przedmiot[c]).join(' ') };
   if (s.faza === 'rzut') return { typ: 'rzut' };
   if (s.faza === 'akcja') {
-    if (zle.length && obokPieca(s, g)) return { typ: 'piec', cecha: zle[0], wartosc: g.wie[zle[0]]! };
     if (g.pieczecie >= 3 && !zle.length && znaWszystko && obokPiedestalu(g)) return { typ: 'poloz' };
+    // 🏅 A5b: akcja taktyczna przed Piecem (Piec kończy turę); łatwy jej nie zna
+    if (poziom !== 'latwy' && moznaTaktyke(s)) { const r = taktykaBota(s, g, poziom); if (r) return r; }
+    if (zle.length && obokPieca(s, g)) return { typ: 'piec', cecha: zle[0], wartosc: g.wie[zle[0]]! };
     return { typ: 'koniec' };
   }
   // faza ruch — dokąd: znana, a niezgodna cecha → do Pieca; inaczej następna pieczęć; po trzech → obok Piedestału
@@ -508,6 +692,31 @@ export function ruchBota(s: StanAreny): Ruch {
   const bok = najlepsze.filter((o) => o.d === najlepsze[0].d);
   return { typ: 'idz', pole: nazwaPola(bok[(s.tura + s.kolej) % bok.length].x.pole) };
 }
+/**
+ * 🪤🗼🧚 A5b: akcja taktyczna bota. Pułapka/wieżyczka tam, gdzie rywal ma najbliżej do swojej następnej pieczęci (albo
+ * Piedestału) — średni tylko, gdy to ≤ 2 pola, trudny zawsze najlepsze miejsce. Pomocnik: idzie do najbliższej Kuli, której
+ * jeszcze nie budził. Pułapki rywali są dla bota tak samo niewidoczne jak dla ludzi (nie omija ich).
+ */
+function taktykaBota(s: StanAreny, g: Gracz, poziom: Poziom): Ruch | null {
+  const celRywala = (r: Gracz) => r.pieczecie < 3 ? [s.pieczecie[r.pieczecie]] : PIEDESTAL;
+  const rywale = s.gracze.filter((r) => r.id !== g.id);
+  const ocena = (p: Pole) => Math.min(99, ...rywale.flatMap((r) => celRywala(r).map((c) => Math.abs(c.k - p.k) + Math.abs(c.w - p.w))));
+  const prog = poziom === 'trudny' ? 3 : 2;
+  for (const co of ['wiezyczka', 'pulapka'] as const) {
+    if ((g.zapas?.[co] ?? 0) < 1) continue;
+    const miejsca = miejscaStawiania(s, co).map((p) => ({ p, o: ocena(p) })).sort((a, b) => a.o - b.o || klucz(a.p) - klucz(b.p));
+    if (miejsca.length && miejsca[0].o <= prog) return { typ: 'postaw', co, pole: nazwaPola(miejsca[0].p) };
+  }
+  const wolneKule = s.kule.filter((_, i) => !(g.kulePomocnika ?? []).includes(i));
+  if (!wolneKule.length) return null;
+  const skad = g.pomocnik ?? g.pole;
+  const dl = (p: Pole) => Math.min(...wolneKule.map((k) => Math.max(Math.abs(k.k - p.k), Math.abs(k.w - p.w))));
+  const kroki = miejscaPomocnika(s).sort((a, b) => dl(a) - dl(b) || klucz(a) - klucz(b));
+  // średni wzywa pomocnika tylko, gdy Kula jest blisko; trudny prowadzi go zawsze
+  if (!kroki.length || (poziom === 'sredni' && !g.pomocnik && dl(kroki[0]) > 3)) return null;
+  if (g.pomocnik && dl(kroki[0]) >= dl(skad)) return null;
+  return { typ: 'pomocnik', pole: nazwaPola(kroki[0]) };
+}
 /** Liczba z kilku liczb (mieszanie jak w mulberry32) — wybory bota bez zmiany losu rundy. */
 function hasz(...l: number[]): number {
   let h = 0x9e3779b9;
@@ -531,7 +740,7 @@ function odleglosci(s: StanAreny, cele: Pole[], kroki: readonly Krok[] = KROKI):
     const nowa: Pole[] = [];
     for (const p of fala) for (const [dk, dw] of kroki) {
       const q = { k: p.k + dk, w: p.w + dw };
-      if (!naPlanszy(q) || zablokowane(s, q) || d.has(klucz(q))) continue;
+      if (!naPlanszy(q) || zablokowane(s, q) || stoiObiekt(s, q) || d.has(klucz(q))) continue;
       d.set(klucz(q), n); nowa.push(q);
     }
     fala = nowa;

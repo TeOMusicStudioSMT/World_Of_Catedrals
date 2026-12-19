@@ -32,10 +32,12 @@ import {
   nowaRunda, wykonaj, dozwolone, osiagalne, aktywny, ruchBota, nazwaPola, tytulCelu, opisPrzedmiotu,
   przedmiotZeSlowa, moznaWytworzyc, SLOWO_SCULTY, MAX_SLOWA, POZIOMY, czytajPoziom, MAX_TUR,
   czytajZasady, czytajWzorzec, wzorzecGrywalny, krokiWzorca, krokPola, losowyWzorzec, MAX_GRACZY, STARTY,
-  type Poziom,
+  PROG_CHWALY, CHWALA, LADUNKI_WIEZYCZKI, rankingChwaly,
+  type Poziom, type TypObiektu,
   type StanAreny, type Ruch, type Pole, type Zasady, type Cecha,
 } from './zasady.ts';
 
+const KOLOR_POSWIATY = '#7fd8ff';
 const XZ = (p: Pole) => new THREE.Vector3(p.k - (BOK - 1) / 2, 0, (BOK - 1) / 2 - p.w);
 const ZLOTO = '#ffd27a';
 
@@ -89,6 +91,7 @@ const STYL = `
 #arena-stado .g small { display: block; color: #b9a98a; font-size: 11px; }
 #arena-dziennik { max-height: 30vh; overflow: auto; padding: 10px 12px; font-size: 12px; line-height: 1.45; }
 #arena-dziennik p { margin: 0 0 4px; } #arena-dziennik p:last-child { color: #fff0c8; }
+#arena-stado .chwala { float: right; color: #ffd27a; font-weight: 700; }
 #arena-dol { bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 7px; align-items: center; flex-wrap: wrap; justify-content: center; width: max-content; max-width: min(620px, calc(100vw - 560px)); min-width: 300px; }
 #arena-kosc { width: 38px; height: 38px; display: grid; place-items: center; font-size: 22px; font-weight: 700; color: #2a1d0f;
   background: radial-gradient(circle at 35% 30%, #fff8e6, #e8cf9a); border-radius: 9px; box-shadow: 0 0 14px rgba(255,210,120,.5); }
@@ -139,7 +142,10 @@ function kartaZasad(zasady: Zasady, solo: boolean, poziom: Poziom): string {
   const tryb = zasady === 'taktyczny'
     ? [t('<b>Taktyczny</b> (A5) — każdy gracz ma własny wzorzec ruchu „3 z 9”: 3 pola z siatki 3×3 wokół pionka.', '<b>Tactical</b> (A5) — each player has their own “3 of 9” move pattern: 3 squares of the 3×3 grid around the piece.'),
       t('Każde pole działa też w stronę przeciwną (odbicie); środek = „zostań”. Rywale dostają losowe wzorce z ziarna.', 'Each square also works in the opposite direction (mirror); the centre = “stay”. Rivals get random patterns from the seed.'),
-      t('Rzut kością (1–6), potem tyle kroków — tylko po kierunkach wzorca. Słowo raz na rundę, przed rzutem.', 'Roll the die (1–6), then that many steps — only along your pattern. The word once per round, before the roll.')]
+      t('Rzut kością (1–6), potem tyle kroków — tylko po kierunkach wzorca. Słowo raz na rundę, przed rzutem.', 'Roll the die (1–6), then that many steps — only along your pattern. The word once per round, before the roll.'),
+      t(`Po ruchu jedna akcja taktyczna (tura trwa): 🪤 ukryta pułapka obok siebie — rywal, który przez nią przejdzie, staje i traci turę; 🗼 wieżyczka obok siebie — odpycha rywala kończącego ruch obok niej (${LADUNKI_WIEZYCZKI} strzały) i blokuje pole; 🧚 pomocnik — staje obok Ciebie i co turę idzie o 1 pole, a na Kuli budzi ją dla Ciebie (bez złych stron).`, `After moving, one tactical action (the turn goes on): 🪤 a hidden trap next to you — a rival walking through stops and loses a turn; 🗼 a turret next to you — pushes a rival ending next to it (${LADUNKI_WIEZYCZKI} shots) and blocks the square; 🧚 a helper — stands next to you and moves 1 square a turn; on an Orb it wakes it for you (no bad sides).`),
+      t(`Na start 1 pułapka i 1 wieżyczka; Kule dają kolejne. Nic nie może odciąć nikomu drogi.`, `You start with 1 trap and 1 turret; Orbs give more. Nothing may cut anyone off.`),
+      t(`🏅 Wygrywa najwięcej Chwały: pieczęć +${CHWALA.pieczec}, pułapka/wieżyczka +1, Piedestał +${CHWALA.piedestal} i koniec rundy; ${PROG_CHWALY} Chwały też kończy rundę.`, `🏅 The most Glory wins: a seal +${CHWALA.pieczec}, trap/turret +1, the Pedestal +${CHWALA.piedestal} and the round ends; ${PROG_CHWALY} Glory ends it too.`)]
     : zasady === 'ruch'
     ? [t('<b>1 Ruch / Tura</b> — bez kości: co turę jeden krok (w 4 strony).', '<b>1 Move / Turn</b> — no die: one step per turn (in 4 directions).'),
       t('Magiczna Kula może się obudzić przy każdym kroku (rzadko), na polach Kul — zawsze; nagroda to dodatkowy krok.', 'The Magic Orb may wake on any step (rarely), always on Orb squares; a reward is an extra step.'),
@@ -150,7 +156,7 @@ function kartaZasad(zasady: Zasady, solo: boolean, poziom: Poziom): string {
   const wspolne = [
     t('Pieczęcie po kolei: 1 zdradza materiał celu, 2 mówi, ile cech pasuje, 3 otwiera Piedestał.', 'Seals in order: 1 reveals the target material, 2 tells how many traits match, 3 opens the Pedestal.'),
     t('Piec Alchemiczny (stań obok): przekuwa jedną cechę i kończy turę.', 'Alchemical Furnace (stand next to it): reforges one trait and ends the turn.'),
-    t(`Wygrywa, kto pierwszy położy pasujący przedmiot obok Piedestału. Po ${MAX_TUR} turach — remis.`, `The first to place a matching item next to the Pedestal wins. After ${MAX_TUR} turns — a draw.`),
+    ...(zasady === 'taktyczny' ? [] : [t(`Wygrywa, kto pierwszy położy pasujący przedmiot obok Piedestału. Po ${MAX_TUR} turach — remis.`, `The first to place a matching item next to the Pedestal wins. After ${MAX_TUR} turns — a draw.`)]),
   ];
   const bot = solo
     ? t('🏅 Solo: liczy się liczba tur — rekord każdej planszy zostaje w tej przeglądarce.', '🏅 Solo: turns count — each board’s record stays in this browser.')
@@ -197,7 +203,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   /** Człowiek w trybie taktycznym gra dopiero po wyborze wzorca (karta 3×3). */
   const czekaNaWzorzec = zasady === 'taktyczny' && !AI && (!wzorzecZAdresu || !!bladWzorca);
   const gra = (window as unknown as { __gra: Record<string, unknown> }).__gra;
-  const zglos = () => { gra.arena = { ai: AI, bieg: zBiegu, ruchyModelu, zapasy, ksiega, ziarno, zasady, faza: stan.faza, tura: stan.tura, kolej: aktywny(stan).id, zwyciezca: stan.zwyciezca, gracze: stan.gracze.map((g) => ({ id: g.id, pole: nazwaPola(g.pole), pieczecie: g.pieczecie })) }; };
+  const zglos = () => { gra.arena = { ai: AI, bieg: zBiegu, ruchyModelu, zapasy, ksiega, ziarno, zasady, faza: stan.faza, tura: stan.tura, kolej: aktywny(stan).id, zwyciezca: stan.zwyciezca, gracze: stan.gracze.map((g) => ({ id: g.id, pole: nazwaPola(g.pole), pieczecie: g.pieczecie, ...(stan.zasady === 'taktyczny' ? { chwala: g.chwala ?? 0, pomocnik: g.pomocnik ? nazwaPola(g.pomocnik) : null } : {}) })), ...(stan.zasady === 'taktyczny' ? { obiekty: (stan.obiekty ?? []).map((o) => `${o.typ}:${o.wlasciciel}:${nazwaPola(o.pole)}`) } : {}) }; };
 
   // ── scena ──
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -246,7 +252,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   for (let k = 0; k < BOK; k++) for (let w = 0; w < BOK; w++) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.06, 0.98), (k + w) % 2 ? matJasne : matCiemne);
     m.position.copy(XZ({ k, w })).setY(0.03); m.receiveShadow = true; m.userData.pole = { k, w }; scena.add(m); pola.push(m);
-    const ps = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ color: '#7fd8ff', transparent: true, opacity: 0, depthWrite: false }));
+    const ps = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ color: KOLOR_POSWIATY, transparent: true, opacity: 0, depthWrite: false }));
     ps.rotation.x = -Math.PI / 2; ps.position.copy(XZ({ k, w })).setY(0.065); ps.userData.pole = { k, w }; scena.add(ps); poswiata.push(ps);
   }
   for (let i = 0; i < BOK; i++) {
@@ -362,6 +368,9 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
       <button data-r="piec">🔥 ${t('PIEC ALCHEMICZNY', 'ALCHEMICAL FURNACE')}</button>
       <button data-r="poloz">🏛️ ${t('POŁÓŻ NA PIEDESTALE', 'PLACE ON PEDESTAL')}</button>
       <button data-r="koniec">➡ ${t('KONIEC TURY', 'END TURN')}</button>
+      ${zasady === 'taktyczny' ? `<button data-t="pulapka" title="${t('Ukryta pułapka na sąsiednim polu', 'A hidden trap on a neighbouring square')}">🪤 <span></span></button>
+      <button data-t="wiezyczka" title="${t('Wieżyczka na sąsiednim polu', 'A turret on a neighbouring square')}">🗼 <span></span></button>
+      <button data-t="pomocnik" title="${t('Pomocnik: wezwij obok siebie albo przesuń o 1 pole', 'Helper: call it next to you or move it 1 square')}">🧚 ${t('POMOCNIK', 'HELPER')}</button>` : ''}
       <button data-r="kula">🔮 ${t('MAGICZNA KULA', 'MAGIC ORB')}</button>
       <button data-r="slowo">✨ ${t('MINI-KATEDRA: SŁOWO', 'MINI-CATHEDRAL: WORD')}</button>
     </div>`;
@@ -373,6 +382,53 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   const dziennik: string[] = [...stan.dziennik.map((d) => d.tekst)];
   const mow = (tekst: string) => { dziennik.push(tekst); if (dziennik.length > 60) dziennik.shift(); };
 
+  // ── 🪤🗼🧚 A5b: tryb wyboru pola dla taktyki i obiekty na planszy ──
+  type Taktyka = TypObiektu | 'pomocnik';
+  let trybTaktyki: Taktyka | null = null;
+  /** Pola (nazwy), na które człowiek może teraz postawić `co` — z `dozwolone` (jedno źródło prawdy: zasady). */
+  function miejscaTaktykiGracza(co: Taktyka): string[] {
+    if (aktywny(stan).id !== 'ty' || AI || czekaNaWzorzec || stan.faza !== 'akcja') return [];
+    return dozwolone(stan).flatMap((r) => (co === 'pomocnik' ? r.typ === 'pomocnik' : r.typ === 'postaw' && r.co === co) ? [(r as { pole: string }).pole] : []);
+  }
+  const KOLORY_GRACZY = ['#7fe3ff', '#ff8a7a', '#b7f07a', '#ffd27a'];
+  const kolorGracza = (id: string) => KOLORY_GRACZY[Math.max(0, stan.gracze.findIndex((g) => g.id === id)) % KOLORY_GRACZY.length];
+  const obiekty3d = new Map<string, THREE.Object3D>();
+  function wiezyczka3d(kolor: string): THREE.Object3D {
+    const g = new THREE.Group();
+    const kam = new THREE.MeshStandardMaterial({ color: '#8d8173', roughness: 0.9 });
+    const trzon = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.7, 10), kam); trzon.position.y = 0.35; trzon.castShadow = true; g.add(trzon);
+    const blanki = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.12, 10), kam); blanki.position.y = 0.76; g.add(blanki);
+    const ogien = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), new THREE.MeshStandardMaterial({ color: kolor, emissive: kolor, emissiveIntensity: 1.6 }));
+    ogien.position.y = 0.98; ogien.name = 'ogien'; g.add(ogien);
+    return g;
+  }
+  function pulapka3d(kolor: string): THREE.Object3D {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.3, 6), new THREE.MeshBasicMaterial({ color: kolor, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.075; return m;
+  }
+  function pomocnik3d(kolor: string): THREE.Object3D {
+    const g = new THREE.Group();
+    const kula = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: kolor, emissiveIntensity: 1.4 }));
+    kula.name = 'ogien'; kula.position.y = 0.55; g.add(kula);
+    const sw = new THREE.PointLight(kolor, 1.6, 1.6, 2); sw.position.y = 0.55; g.add(sw);
+    return g;
+  }
+  /** Zgrywa obiekty 3D ze stanem. Pułapki — tylko pionka „ty” (rywali są ukryte). */
+  function rysujObiekty() {
+    const widoczne = new Map<string, { pole: Pole; zrob: () => THREE.Object3D }>();
+    for (const o of stan.obiekty ?? []) {
+      if (o.typ === 'pulapka' && o.wlasciciel !== 'ty') continue;
+      const kol = kolorGracza(o.wlasciciel);
+      widoczne.set(`o${o.id}`, { pole: o.pole, zrob: () => (o.typ === 'pulapka' ? pulapka3d(kol) : wiezyczka3d(kol)) });
+    }
+    for (const g of stan.gracze) if (g.pomocnik) widoczne.set(`p:${g.id}`, { pole: g.pomocnik, zrob: () => pomocnik3d(kolorGracza(g.id)) });
+    for (const [k, o] of obiekty3d) if (!widoczne.has(k)) { scena.remove(o); obiekty3d.delete(k); }
+    for (const [k, w] of widoczne) {
+      let o = obiekty3d.get(k);
+      if (!o) { o = w.zrob(); scena.add(o); obiekty3d.set(k, o); }
+      o.position.copy(XZ(w.pole)).setY(o.position.y || 0.06);
+    }
+  }
   function rysujHud() {
     const ja = stan.gracze.find((g) => g.id === 'ty')!;
     const akt = aktywny(stan);
@@ -399,7 +455,8 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     przyciskSlowa().disabled = !(mojaKolej && moznaWytworzyc(stan));
     el('arena-stado').innerHTML = `<h3>${t('Stado Teogochi / Sojusze', 'Teogochi herd / Alliances')}</h3>` + stan.gracze.map((g) => `
       <div class="g ${g === akt ? 'akt' : ''}">${g.bot ? '🤖' : '🐾'} <b>${g.nazwa}</b> · ${nazwaPola(g.pole)}
-      <small>${t('pieczęcie', 'seals')} ${g.pieczecie}/3${g.bonus ? ` · +${g.bonus}` : ''}${g.czeka ? ` · ${t('w pułapce', 'trapped')}` : ''}${g.bot ? '' : ` · ${opisPrzedmiotu(g.przedmiot)}`}</small>${g.wzorzec && !(czekaNaWzorzec && g.id === 'ty') ? siatkaWzorca(g.wzorzec) : ''}</div>`).join('')
+      ${stan.zasady === 'taktyczny' ? `<span class="chwala" title="${t('Chwała', 'Glory')}">🏅 ${g.chwala ?? 0}</span>` : ''}
+      <small>${t('pieczęcie', 'seals')} ${g.pieczecie}/3${stan.zasady === 'taktyczny' ? ` · 🪤${g.zapas?.pulapka ?? 0} 🗼${g.zapas?.wiezyczka ?? 0}` : ''}${g.bonus ? ` · +${g.bonus}` : ''}${g.czeka ? ` · ${t('w pułapce', 'trapped')}` : ''}${g.bot ? '' : ` · ${opisPrzedmiotu(g.przedmiot)}`}</small>${g.wzorzec && !(czekaNaWzorzec && g.id === 'ty') ? siatkaWzorca(g.wzorzec) : ''}</div>`).join('')
       + `<div class="g" style="opacity:.5">🧭 ${t('AI + Człowiek', 'AI + Human')} <small>${t('krok B1', 'step B1')}</small></div>`;
     el('arena-dziennik').innerHTML = `<h3>${t('Kronika rundy', 'Round chronicle')}</h3>` + dziennik.slice(-14).map((d) => `<p>${d}</p>`).join('');
     el('arena-dziennik').scrollTop = 1e6;
@@ -411,11 +468,25 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     przycisk('poloz').disabled = !moge.has('poloz');
     przycisk('koniec').disabled = !moge.has('koniec');
     przycisk('rzut').classList.toggle('wl', moge.has('rzut'));
+    // 🪤🗼🧚 A5b: przyciski taktyki — wybór, potem klik w podświetlone pole
+    if (trybTaktyki && !moge.has(trybTaktyki === 'pomocnik' ? 'pomocnik' : 'postaw')) trybTaktyki = null;
+    hud.querySelectorAll<HTMLButtonElement>('button[data-t]').forEach((b) => {
+      const co = b.dataset.t as Taktyka;
+      const ile = co === 'pomocnik' ? null : ja.zapas?.[co] ?? 0;
+      if (ile !== null) b.querySelector('span')!.textContent = String(ile);
+      b.disabled = !miejscaTaktykiGracza(co).length;
+      b.classList.toggle('wl', trybTaktyki === co);
+    });
     el('arena-kosc').textContent = stan.rzut ? String(stan.rzut) : (stan.zasady === 'ruch' ? '1' : '–');
     if (!moge.has('piec')) el('arena-piec').style.display = 'none';
     // podświetlenie pól, na które można wejść
-    const cel = new Set(mojaKolej ? osiagalne(stan).map((o) => nazwaPola(o.pole)) : []);
-    for (const ps of poswiata) (ps.material as THREE.MeshBasicMaterial).opacity = cel.has(nazwaPola(ps.userData.pole)) ? 0.38 : 0;
+    const cel = new Set(trybTaktyki ? miejscaTaktykiGracza(trybTaktyki) : mojaKolej ? osiagalne(stan).map((o) => nazwaPola(o.pole)) : []);
+    for (const ps of poswiata) {
+      const m = ps.material as THREE.MeshBasicMaterial;
+      m.opacity = cel.has(nazwaPola(ps.userData.pole)) ? 0.38 : 0;
+      m.color.set(trybTaktyki === 'pulapka' ? '#ff6a5a' : trybTaktyki === 'wiezyczka' ? '#ffb347' : trybTaktyki === 'pomocnik' ? '#b48cff' : KOLOR_POSWIATY);
+    }
+    rysujObiekty();
     pieczecie.forEach((p, i) => {
       const zdobyta = i < ja.pieczecie, nast = i === ja.pieczecie;
       (p.krag.material as THREE.MeshBasicMaterial).color.set(zdobyta ? '#7fe39b' : nast ? '#ffd27a' : '#8a6a3a');
@@ -424,7 +495,8 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     if (stan.faza === 'koniec') {
       el('arena-koniec').style.display = 'block';
       const r = rekordSolo();
-      el('arena-koniec').innerHTML = `<h3>${stan.zwyciezca === 'ty' ? t('Wygrana', 'Victory') : stan.zwyciezca ? t('Porażka', 'Defeat') : t('Remis', 'Draw')}</h3><p>${stan.koniecPowod}</p>
+      const rank = stan.zasady === 'taktyczny' ? `<p class="rekord">${rankingChwaly(stan).map((r, i) => `${i + 1}. ${r.nazwa} — 🏅 ${r.chwala}`).join('<br>')}</p>` : '';
+      el('arena-koniec').innerHTML = `<h3>${stan.zwyciezca === 'ty' ? t('Wygrana', 'Victory') : stan.zwyciezca ? t('Porażka', 'Defeat') : t('Remis', 'Draw')}</h3><p>${stan.koniecPowod}</p>${rank}
         ${r ? `<p class="rekord">${r.nowy ? t(`🏅 Nowy rekord tej planszy: ${r.tury} tur!`, `🏅 New record for this board: ${r.tury} turns!`) : t(`Rekord tej planszy: ${r.tury} tur (teraz ${stan.tura}).`, `Record for this board: ${r.tury} turns (now ${stan.tura}).`)}</p>` : ''}
         <button onclick="location.search='${adres({ ziarno: String((ziarno * 48271 + 11) % 2147483647) }).slice(1)}'">↻ ${t('Nowa runda', 'New round')}</button>`;
     }
@@ -509,7 +581,10 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     if (!w.ok) { mow(`⚠ ${w.blad}`); rysujHud(); return; }
     zajety = true;
     const kto = aktywny(przed).id;
-    if (droga) await przesun(kto, droga);
+    // 🪤 pułapka na drodze: animacja kończy się tam, gdzie pionek stanął
+    const stoi = w.stan.gracze.find((g) => g.id === kto)!.pole;
+    const doPulapki = w.zdarzenia.some((z) => z.rodzaj === 'pulapka') ? droga?.findIndex((p) => p.k === stoi.k && p.w === stoi.w) ?? -1 : -1;
+    if (droga) await przesun(kto, doPulapki > 0 ? droga.slice(0, doPulapki + 1) : droga);
     stan = w.stan;
     for (const z of w.zdarzenia) mow(z.tekst);
     ostatnio.push(`${kto === 'ty' ? '' : `${aktywny(przed).nazwa}: `}${opiszRuchAreny(r)} → ${w.zdarzenia.map((z) => z.tekst).join(' ').replace(/<[^>]+>/g, '').slice(0, 160) || 'ok'}`);
@@ -589,11 +664,18 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     ksiega = w; mow(w); rysujHud();
   }
 
+  hud.querySelectorAll<HTMLButtonElement>('button[data-t]').forEach((b) => b.addEventListener('click', () => {
+    const co = b.dataset.t as Taktyka;
+    trybTaktyki = trybTaktyki === co ? null : co;
+    if (trybTaktyki) mow(co === 'pomocnik' ? t('🧚 Wskaż pole pomocnika (fioletowe).', '🧚 Pick the helper’s square (purple).') : co === 'pulapka' ? t('🪤 Wskaż pole pułapki (czerwone) — rywale jej nie zobaczą.', '🪤 Pick the trap square (red) — rivals will not see it.') : t('🗼 Wskaż pole wieżyczki (pomarańczowe).', '🗼 Pick the turret square (orange).'));
+    rysujHud();
+  }));
   hud.querySelectorAll<HTMLButtonElement>('button[data-r]').forEach((b) => b.addEventListener('click', () => {
     const r = b.dataset.r!;
+    trybTaktyki = null;
     if (czekaNaWzorzec) return;
     if (r === 'piec') return pokazPiec();
-    if (r === 'kula') { mow(t(`🔮 Magiczna Kula budzi się sama: ${stan.zasady === 'ruch' ? 'w trybie 1 Ruch / Tura przy każdym kroku (rzadko), na polach Kul (zawsze)' : 'na polach Kul'} — podpowiedź, nagroda, skrót albo pułapka. Wszystko z ziarna rundy.`, `🔮 The Magic Orb wakes by itself: ${stan.zasady === 'ruch' ? 'in 1 Move / Turn on every step (rarely), on Orb squares (always)' : 'on Orb squares'} — a hint, a reward, a shortcut or a trap. All from the round seed.`)); return rysujHud(); }
+    if (r === 'kula') { mow(t(`🔮 Magiczna Kula budzi się sama: ${stan.zasady === 'ruch' ? 'w trybie 1 Ruch / Tura przy każdym kroku (rzadko), na polach Kul (zawsze)' : 'na polach Kul'} — podpowiedź, nagroda, skrót${stan.zasady === 'taktyczny' ? ', przedmiot taktyczny (🪤/🗼)' : ''} albo pułapka. Wszystko z ziarna rundy.`, `🔮 The Magic Orb wakes by itself: ${stan.zasady === 'ruch' ? 'in 1 Move / Turn on every step (rarely), on Orb squares (always)' : 'on Orb squares'} — a hint, a reward, a shortcut or a trap. All from the round seed.`)); return rysujHud(); }
     if (r === 'slowo') return pokazSlowo();
     zagraj({ typ: r } as Ruch);
   }));
@@ -610,6 +692,12 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     const traf = rc.intersectObjects(pola)[0];
     if (!traf || aktywny(stan).bot || AI || czekaNaWzorzec) return;
     const p = traf.object.userData.pole as Pole;
+    if (trybTaktyki) {
+      const co = trybTaktyki;
+      if (!miejscaTaktykiGracza(co).includes(nazwaPola(p))) return;
+      trybTaktyki = null;
+      return void zagraj(co === 'pomocnik' ? { typ: 'pomocnik', pole: nazwaPola(p) } : { typ: 'postaw', co, pole: nazwaPola(p) });
+    }
     if (stan.faza === 'ruch') zagraj({ typ: 'idz', pole: nazwaPola(p) });
   });
   addEventListener('keydown', (e) => {
@@ -630,6 +718,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     promien.intensity = 16 + Math.sin(czas * 2.1) * 3;
     zar.intensity = 5 + Math.sin(czas * 9) * 1.2 + Math.sin(czas * 23) * 0.6;
     kule.forEach((k, i) => { k.position.y = 1.5 + Math.sin(czas * 1.4 + i) * 0.05; (k.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.1 + Math.sin(czas * 2 + i) * 0.4; });
+    for (const o of obiekty3d.values()) { const f = o.getObjectByName('ogien'); if (f) { f.rotation.y = czas * 2; f.position.y = (f.position.y > 0.8 ? 0.98 : 0.55) + Math.sin(czas * 3 + o.id) * 0.04; } }
     pieczecie.forEach((p, i) => { p.krag.rotation.z = czas * (0.6 + i * 0.1); p.nr.position.y = 0.6 + Math.sin(czas * 2 + i) * 0.05; });
     for (const [id, p] of pionki) {
       const st = poprzednie.get(id) ?? p.grupa.position.clone();

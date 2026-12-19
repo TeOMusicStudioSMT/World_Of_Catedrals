@@ -308,6 +308,114 @@ test('A5a tryb taktyczny: wzorzec „3 z 9” z odbiciem, grywalność, losowe w
   for (let z = 1; z <= 60; z++) {
     let t = nowaRunda(z, { zasady: 'taktyczny', gracze: [0, 1, 2, 3].map((i) => ({ id: 'b' + i, nazwa: 'B', postac: 'x', bot: true, poziom: ['latwy', 'sredni', 'trudny', 'sredni'][i] })) });
     for (let i = 0; i < 20000 && t.faza !== 'koniec'; i++) t = zrob(t, ruchBota(t));
-    assert.ok(t.zwyciezca, `ziarno ${z}`);
+    // A5b: koniec na Chwałę — remis przy równej możliwy, ale nie limit tur
+    assert.equal(t.faza, 'koniec', `ziarno ${z}`);
+    assert.doesNotMatch(t.koniecPowod, /Minęło/, `ziarno ${z}`);
+  }
+});
+
+test('A5b Chwała, pułapki, wieżyczki, pomocnik (tylko tryb taktyczny)', () => {
+  const gr = () => [{ id: 'ty', nazwa: 'Ty', postac: 'x', wzorzec: [1, 3, 5] }, { id: 'bot', nazwa: 'Bot', postac: 'y', bot: true, wzorzec: [1, 3, 5] }];
+  const s0 = nowaRunda(5, { zasady: 'taktyczny', gracze: gr() });
+  assert.deepEqual(s0.obiekty, []);
+  assert.deepEqual(s0.gracze.map((g) => [g.chwala, g.zapas.pulapka, g.zapas.wiezyczka, g.pomocnik]), [[0, 1, 1, null], [0, 1, 1, null]]);
+  // inne tryby: bez Chwały i bez akcji taktycznych
+  const adv = nowaRunda(5, { gracze: gr().map(({ wzorzec, ...g }) => g) });
+  assert.equal(adv.obiekty, undefined); assert.equal(adv.gracze[0].chwala, undefined);
+  /** Ustaw stan: aktywny „ty” w fazie akcji na polu `na`, bot na `bot`. */
+  const ustaw = (na, bot, faza = 'akcja') => { const s = structuredClone(s0); s.gracze[0].pole = pole(na); s.gracze[1].pole = pole(bot); s.faza = faza; s.kolej = 0; s.zostalo = 6; return s; };
+  // wolne pole obok siebie, z dala od pieczęci/Kul/Piedestału
+  const wolneObok = (s) => A.miejscaStawiania(s, 'pulapka')[0];
+  let s = ustaw('A1', 'H8');
+  const naW = A.miejscaStawiania(s, 'wiezyczka');
+  assert.ok(naW.length);
+  // jedna akcja taktyczna na turę, tura trwa
+  s = zrob(s, { typ: 'postaw', co: 'wiezyczka', pole: k(naW[0]) });
+  assert.equal(s.faza, 'akcja'); assert.equal(s.gracze[0].zapas.wiezyczka, 0); assert.equal(s.obiekty[0].ladunki, A.LADUNKI_WIEZYCZKI);
+  assert.equal(wykonaj(s, { typ: 'postaw', co: 'pulapka', pole: k(wolneObok(s) ?? { k: 0, w: 1 }) }).ok, false);
+  assert.ok(!dozwolone(s).some((r) => r.typ === 'postaw' || r.typ === 'pomocnik'));
+  assert.equal(wykonaj(s, { typ: 'postaw', co: 'wiezyczka', pole: 'H1' }).ok, false);
+  // wieżyczka blokuje drogę
+  assert.ok(A.stoiObiekt(s, naW[0]));
+  // dalej niż obok — odmowa; w Adventure — odmowa
+  assert.equal(wykonaj(ustaw('A1', 'H8'), { typ: 'postaw', co: 'pulapka', pole: 'A4' }).ok, false);
+  const a2 = structuredClone(adv); a2.faza = 'akcja';
+  assert.equal(wykonaj(a2, { typ: 'postaw', co: 'pulapka', pole: 'B1' }).ok, false);
+
+  // 🪤 pułapka bota na drodze: zatrzymuje, tura stracona, +1 Chwały dla bota
+  s = ustaw('A1', 'H8', 'ruch');
+  const droga = osiagalne(s).find((o) => o.droga.length >= 3 && !s.pieczecie.some((p) => o.droga.slice(1).some((q) => q.k === p.k && q.w === p.w)) && !s.kule.some((p) => o.droga.slice(1).some((q) => q.k === p.k && q.w === p.w)));
+  const p1 = droga.droga[1];
+  s.obiekty = [{ id: 1, typ: 'pulapka', wlasciciel: 'bot', pole: p1 }];
+  s = zrob(s, { typ: 'idz', pole: k(droga.pole) });
+  assert.deepEqual(s.gracze[0].pole, p1);
+  assert.equal(s.gracze[0].czeka, 1); assert.equal(s.gracze[1].chwala, A.CHWALA.pulapka); assert.deepEqual(s.obiekty, []);
+  // własna pułapka nie łapie
+  s = ustaw('A1', 'H8', 'ruch');
+  s.obiekty = [{ id: 1, typ: 'pulapka', wlasciciel: 'ty', pole: p1 }];
+  s = zrob(s, { typ: 'idz', pole: k(droga.pole) });
+  assert.deepEqual(s.gracze[0].pole, droga.pole); assert.equal(s.gracze[0].czeka, 0);
+
+  // 🗼 wieżyczka bota obok pola końca ruchu: odpycha, +1, ładunek mniej; po ostatnim kruszy się
+  s = ustaw('A1', 'H8', 'ruch');
+  const cel = droga.pole;
+  const wPole = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([dk, dw]) => ({ k: cel.k + dk, w: cel.w + dw }))
+    .find((q) => q.k >= 0 && q.w >= 0 && q.k < 8 && q.w < 8 && !zablokowane(s, q) && !droga.droga.some((d) => d.k === q.k && d.w === q.w) && !(q.k === 0 && q.w === 0));
+  s.obiekty = [{ id: 1, typ: 'wiezyczka', wlasciciel: 'bot', pole: wPole, ladunki: 1 }];
+  s = zrob(s, { typ: 'idz', pole: k(cel) });
+  assert.equal(s.gracze[1].chwala, A.CHWALA.wiezyczka);
+  assert.deepEqual(s.obiekty, [], 'ostatni ładunek → wieżyczka się kruszy');
+  assert.ok(s.dziennik.some((d) => d.rodzaj === 'wiezyczka'));
+
+  // nieOdcina: wieżyczka, która zamknęłaby jedyne wejście, jest zabroniona
+  s = ustaw('A1', 'H8');
+  const zamkniety = structuredClone(s);
+  // otocz pieczęć 1 wieżyczkami z trzech stron, czwarta — kandydat
+  const p0 = s.pieczecie[0];
+  const wokol = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([dk, dw]) => ({ k: p0.k + dk, w: p0.w + dw })).filter((q) => q.k >= 0 && q.w >= 0 && q.k < 8 && q.w < 8 && !zablokowane(s, q));
+  zamkniety.obiekty = wokol.slice(1).map((q, i) => ({ id: i + 1, typ: 'wiezyczka', wlasciciel: 'bot', pole: q, ladunki: 3 }));
+  assert.equal(A.nieOdcina(zamkniety, wokol[0]), false);
+  assert.equal(A.nieOdcina(s, wokol[0]), true);
+
+  // 🧚 pomocnik: wezwanie obok siebie, potem 1 pole; na Kuli budzi ją raz
+  s = ustaw('A1', 'H8');
+  const mp = A.miejscaPomocnika(s);
+  s = zrob(s, { typ: 'pomocnik', pole: k(mp[0]) });
+  assert.deepEqual(s.gracze[0].pomocnik, mp[0]); assert.equal(s.gracze[0].taktyka, true);
+  s = zrob(s, { typ: 'koniec' });
+  assert.equal(s.gracze[s.kolej].taktyka, false);
+  // pomocnik postawiony tuż przy Kuli i przesunięty na nią
+  s = ustaw('A1', 'H8');
+  const kula = s.kule[0];
+  const przy = [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dk, dw]) => ({ k: kula.k + dk, w: kula.w + dw }))
+    .find((q) => q.k >= 0 && q.w >= 0 && q.k < 8 && q.w < 8 && A.miejscaTaktyki(s, q, true).some((x) => x.k === kula.k && x.w === kula.w) && !zablokowane(s, q));
+  s.gracze[0].pomocnik = przy;
+  const ile = s.dziennik.length;
+  s = zrob(s, { typ: 'pomocnik', pole: k(kula) });
+  assert.deepEqual(s.gracze[0].kulePomocnika, [0]);
+  assert.ok(s.dziennik.slice(ile).some((d) => d.rodzaj === 'kula'), 'pomocnik na Kuli ją budzi');
+  assert.ok(!s.dziennik.slice(ile).some((d) => /pułapka — tracisz/.test(d.tekst)), 'pomocnik budzi tylko dobre strony Kuli');
+
+  // 🏅 próg Chwały kończy rundę, wygrywa najwięcej; Piedestał +5 i koniec
+  s = ustaw('A1', 'H8', 'ruch');
+  s.gracze[1].chwala = A.PROG_CHWALY - 1;
+  s.obiekty = [{ id: 1, typ: 'pulapka', wlasciciel: 'bot', pole: p1 }];
+  s = zrob(s, { typ: 'idz', pole: k(droga.pole) });
+  assert.equal(s.faza, 'koniec'); assert.equal(s.zwyciezca, 'bot'); assert.match(s.koniecPowod, /Chwały/);
+  s = ustaw('D3', 'H8'); s.gracze[0].pieczecie = 3; s.gracze[0].przedmiot = { ...s.cel }; s.gracze[1].chwala = 4;
+  s = zrob(s, { typ: 'poloz' });
+  assert.equal(s.faza, 'koniec'); assert.equal(s.gracze[0].chwala, A.CHWALA.piedestal); assert.equal(s.zwyciezca, 'ty');
+  s = ustaw('D3', 'H8'); s.gracze[0].pieczecie = 3; s.gracze[0].przedmiot = { ...s.cel }; s.gracze[1].chwala = 5;
+  s = zrob(s, { typ: 'poloz' });
+  assert.equal(s.zwyciezca, null, 'równa Chwała = remis'); assert.match(s.koniecPowod, /Remis/);
+
+  // bot: łatwy bez taktyki, trudny z nią; ruchy botów zawsze dozwolone (graj sprawdza)
+  for (const [poziom, ma] of [['latwy', false], ['trudny', true]]) {
+    let n = 0;
+    for (let z = 1; z <= 20; z++) {
+      const t = graj(nowaRunda(z, { zasady: 'taktyczny', gracze: [0, 1].map((i) => ({ id: 'b' + i, nazwa: 'B' + i, postac: 'x', bot: true, poziom })) }));
+      n += t.dziennik.filter((d) => d.rodzaj === 'postaw' || d.rodzaj === 'pomocnik').length;
+    }
+    assert.equal(n > 0, ma, poziom);
   }
 });
