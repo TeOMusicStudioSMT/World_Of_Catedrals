@@ -34,6 +34,13 @@ export interface FaktyBiegu {
   model: string; kroki: number; odkrycia: number; koniec: string;
   /** Nazwy pokojów w kolejności przejścia (bez powtórzeń). */ pokoje: string[];
   /** Ostatnie ruchy z wynikami (krótkie linie). */ ruchy: string[];
+  /** ♟️ ACH SQUER: wynik drugiej fazy biegu (arena Kratko-Achy), jeśli była. */
+  arena?: FaktAreny;
+}
+export interface FaktAreny {
+  wynik: 'wygrana' | 'porazka' | 'remis'; zasady: 'adventure' | 'ruch'; ziarno: number; tury: number;
+  /** Tytuł celu („Lampa Wiatru”) i opis przedmiotu, który Towarzysz położył albo miał przy sobie. */ cel: string; przedmiot: string;
+  ruchyModelu: number; zapasy: number;
 }
 
 const SYSTEM_PL = `Jesteś Towarzyszem AI, który właśnie skończył bieg po pokojach gry RooM Companion.
@@ -58,6 +65,9 @@ export function promptFinalu(f: FaktyBiegu): string {
     `${t('pokoje', 'rooms')}: ${f.pokoje.join(' → ') || '—'}`,
     `${t('kroki', 'steps')}: ${f.kroki} · ${t('odkrycia', 'discoveries')}: ${f.odkrycia}`,
     `${t('koniec', 'end')}: ${f.koniec}`,
+    ...(f.arena ? [t(
+      `ARENA KRATKO-ACHY (druga faza): ${({ wygrana: 'wygrana', porazka: 'porażka', remis: 'remis' })[f.arena.wynik]} w ${f.arena.tury} turach (${f.arena.zasady === 'ruch' ? '1 Ruch / Tura' : 'Adventure'}), cel „${f.arena.cel}”, przedmiot: ${f.arena.przedmiot}; ruchy modelu ${f.arena.ruchyModelu}, za model zagrała Wyrocznia ${f.arena.zapasy}×.`,
+      `ACH SQUER ARENA (second phase): ${({ wygrana: 'victory', porazka: 'defeat', remis: 'draw' })[f.arena.wynik]} in ${f.arena.tury} turns (${f.arena.zasady === 'ruch' ? '1 Move / Turn' : 'Adventure'}), goal “${f.arena.cel}”, item: ${f.arena.przedmiot}; model moves ${f.arena.ruchyModelu}, the Oracle played for the model ${f.arena.zapasy}×.`)] : []),
     t('OSTATNIE RUCHY:', 'LAST MOVES:'),
     ...f.ruchy.slice(-12).map((r) => `- ${r}`),
     '',

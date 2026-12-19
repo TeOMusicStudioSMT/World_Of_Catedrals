@@ -16,6 +16,7 @@ import type { WpisBiegu } from './agent/wyrocznia.ts';
 import type { SwiatAgenta } from './agent/widok.ts';
 import { czytajKlucz, czytajUstawienia, OPIS_SILNIKA } from './ustawienia.ts';
 import { finalBiegu, wyslijDoKsiegi, zapiszZbudowany, zbudujZBlueprintu, ziarnoZ, type FaktyBiegu } from './ksiegaAI.ts';
+import { adresGry } from '../start/ekranStartowy.ts';
 import { nagrywarkaDostepna, mostZnaEskapady, zacznijNagrywanie, type Nagrywarka, type PowodKonca } from './nagrywarka.ts';
 
 export const LIMIT_POKOJU = 60, LIMIT_BIEGU = 250, BEZ_POSTEPU = 10;
@@ -51,6 +52,74 @@ export interface StanBiegu {
   odcinki?: string[];
   /** 🌙 odcinki, które NIE dotarły do mostu: {pokoj, tekst} — status paska nadpisuje następny krok, a noc ma to zobaczyć */
   bledyOdcinkow?: { pokoj: string; tekst: string }[];
+  /** ♟️ ACH SQUER (A3): druga faza biegu — arena Kratko-Achy po pokojach, potem finał Księgi. */
+  arena?: ArenaBiegu;
+}
+
+/** ♟️ Faza areny w biegu: `czeka` (pokoje trwają) → `gra` (strona areny) → `gotowa` (wynik do Księgi). */
+export interface ArenaBiegu {
+  faza: 'czeka' | 'gra' | 'gotowa';
+  ziarno: number;
+  zasady: 'adventure' | 'ruch';
+  /** Ostatni pokój biegu — finał Księgi podpisuje się nim (świat, pokój, odcinek, odkrycia). */
+  swiat?: string; pokoj?: string; nazwaPokoju?: string; eskapada?: string | null; odkrycia?: number;
+  wynik?: 'wygrana' | 'porazka' | 'remis';
+  tury?: number; cel?: string; przedmiot?: string; slowo?: string;
+  /** Ruchy, które wybrał model, i te, które za niego zagrała Wyrocznia (zła odpowiedź dwa razy / milczenie). */
+  ruchyModelu?: number; zapasy?: number;
+  powod?: string;
+}
+
+/** ♟️ Bieg z areną (`?towarzysz=1&ach=1`): ziarno planszy z punktu startu (ta sama trasa = ta sama arena). */
+export function arenaBiegu(start: { swiat: string; pokoj: string }, zasady: 'adventure' | 'ruch' = 'adventure'): ArenaBiegu {
+  return { faza: 'czeka', ziarno: ziarnoZ(`arena|${start.swiat}/${start.pokoj}|${Date.now() >>> 10}`) % 1_000_000 || 1, zasady };
+}
+
+/** 📜 Fakt areny do Księgi (czyste — test): jedna linijka, bez wnętrzności stanu. */
+export function faktArenyKsiegi(a: ArenaBiegu | undefined): FaktyBiegu['arena'] | undefined {
+  if (!a || a.faza !== 'gotowa' || !a.wynik) return undefined;
+  return { wynik: a.wynik, zasady: a.zasady, ziarno: a.ziarno, tury: a.tury ?? 0, cel: a.cel ?? '', przedmiot: a.przedmiot ?? '', ruchyModelu: a.ruchyModelu ?? 0, zapasy: a.zapasy ?? 0 };
+}
+
+/**
+ * 📜 Krok finałowy biegu (raz na bieg): wpis do Księgi + blueprint następnego pokoju. Jedno dodatkowe pytanie do modelu.
+ * Fakty (model, kroki, odkrycia, data, arena) daje gra; ziarno — hasz biegu. „AI od razu buduje” → generator + zapis
+ * w moście. Wspólny dla pokoju (tryb oglądania) i areny (A3). Zwraca linijkę stanu Księgi; `null` = przerwany.
+ */
+export async function finalKsiegi(stan: StanBiegu, o: {
+  zapytaj: (system: string, prompt: string) => Promise<string>; signal: AbortSignal;
+  odkrycia: number; swiat: string; pokoj: string; nazwaPokoju: string; eskapada: string | null;
+}): Promise<string | null> {
+  if (stan.final) return null;
+  stan.final = 'robi'; zapiszBieg(stan);
+  const arena = faktArenyKsiegi(stan.arena);
+  const fakty: FaktyBiegu = {
+    model: stan.opis, kroki: stan.kroki, odkrycia: o.odkrycia, koniec: stan.koniec, pokoje: stan.pokoje ?? [o.nazwaPokoju],
+    ruchy: stan.dziennik.slice(-12).map((w) => `${w.ruch} → ${w.wynik.tekst.replace(/\s+/g, ' ').slice(0, 90)}`),
+    ...(arena ? { arena } : {}),
+  };
+  let ksiega: string;
+  try {
+    const w = await finalBiegu(o.zapytaj, fakty);
+    if (!w.ok) throw new Error(w.blad);
+    const ziarno = ziarnoZ(`${stan.start.swiat}/${stan.start.pokoj}|${fakty.pokoje.join('>')}|${stan.kroki}|${w.blueprint?.tytul ?? ''}`);
+    const z = await wyslijDoKsiegi({ fakty, wpis: w.wpis, blueprint: w.blueprint, uwagaBlueprintu: w.uwagaBlueprintu, muzyka: w.muzyka, ziarno, swiat: o.swiat, pokoj: o.pokoj, eskapada: o.eskapada, jezyk: EN ? 'en' : 'pl' });
+    ksiega = w.blueprint
+      ? t(`📜 Wpis w Księdze + projekt „${w.blueprint.tytul}” (📜 Księga Projektów AI w Mini Katedrze).`, `📜 Entry in the Book + project “${w.blueprint.tytul}” (📜 AI Project Book in the Mini Cathedral).`)
+      : t(`📜 Wpis w Księdze (bez projektu: ${w.uwagaBlueprintu}).`, `📜 Entry in the Book (no project: ${w.uwagaBlueprintu}).`);
+    if (w.blueprint && z.projekt && autobudowa()) {
+      const b = zbudujZBlueprintu(w.blueprint, ziarno, z.projekt.id);
+      if (!b.ok) ksiega += t(` 🔨 Nie zbudował: ${b.bledy[0]}`, ` 🔨 Not built: ${b.bledy[0]}`);
+      else { await zapiszZbudowany(z.projekt.id, b.manifest); ksiega += t(' 🔨 Pokój zbudowany.', ' 🔨 Room built.'); }
+    }
+    stan.final = 'gotowe';
+  } catch (e) {
+    if (o.signal.aborted) return null;
+    stan.final = 'blad';
+    ksiega = t(`⚠️ Księga: ${(e as Error).message}`, `⚠️ Book: ${(e as Error).message}`);
+  }
+  zapiszBieg(stan);
+  return ksiega;
 }
 
 /** 📜 Przełącznik „AI od razu buduje pokój” (domyślnie wyłączony). */
@@ -212,32 +281,22 @@ export function uruchomOgladanie(o: {
    */
   async function krokFinalowy() {
     if (stan.final) return;
-    stan.final = 'robi'; zapiszBieg(stan);
     ksiega = t('📜 Towarzysz wpisuje się do Księgi…', '📜 The Companion is signing the Book…'); rysuj();
-    const fakty: FaktyBiegu = {
-      model: stan.opis, kroki: stan.kroki, odkrycia: odkrycia(), koniec: stan.koniec, pokoje: stan.pokoje ?? [o.nazwaPokoju],
-      ruchy: stan.dziennik.slice(-12).map((w) => `${w.ruch} → ${w.wynik.tekst.replace(/\s+/g, ' ').slice(0, 90)}`),
-    };
-    try {
-      const w = await finalBiegu((s, p) => zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, s, p, kontroler.signal), fakty);
-      if (!w.ok) throw new Error(w.blad);
-      const ziarno = ziarnoZ(`${stan.start.swiat}/${stan.start.pokoj}|${fakty.pokoje.join('>')}|${stan.kroki}|${w.blueprint?.tytul ?? ''}`);
-      const z = await wyslijDoKsiegi({ fakty, wpis: w.wpis, blueprint: w.blueprint, uwagaBlueprintu: w.uwagaBlueprintu, muzyka: w.muzyka, ziarno, swiat: o.swiatId ?? '', pokoj: o.pokoj, eskapada: ostatniOdcinek, jezyk: EN ? 'en' : 'pl' });
-      ksiega = w.blueprint
-        ? t(`📜 Wpis w Księdze + projekt „${w.blueprint.tytul}” (📜 Księga Projektów AI w Mini Katedrze).`, `📜 Entry in the Book + project “${w.blueprint.tytul}” (📜 AI Project Book in the Mini Cathedral).`)
-        : t(`📜 Wpis w Księdze (bez projektu: ${w.uwagaBlueprintu}).`, `📜 Entry in the Book (no project: ${w.uwagaBlueprintu}).`);
-      if (w.blueprint && z.projekt && autobudowa()) {
-        const b = zbudujZBlueprintu(w.blueprint, ziarno, z.projekt.id);
-        if (!b.ok) ksiega += t(` 🔨 Nie zbudował: ${b.bledy[0]}`, ` 🔨 Not built: ${b.bledy[0]}`);
-        else { await zapiszZbudowany(z.projekt.id, b.manifest); ksiega += t(' 🔨 Pokój zbudowany.', ' 🔨 Room built.'); }
-      }
-      stan.final = 'gotowe';
-    } catch (e) {
-      if (kontroler.signal.aborted) return;
-      stan.final = 'blad';
-      ksiega = t(`⚠️ Księga: ${(e as Error).message}`, `⚠️ Book: ${(e as Error).message}`);
-    }
-    zapiszBieg(stan); rysuj();
+    const w = await finalKsiegi(stan, {
+      zapytaj: (s, p) => zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, s, p, kontroler.signal), signal: kontroler.signal,
+      odkrycia: odkrycia(), swiat: o.swiatId ?? '', pokoj: o.pokoj, nazwaPokoju: o.nazwaPokoju, eskapada: ostatniOdcinek,
+    });
+    if (w === null) return;
+    ksiega = w; rysuj();
+  }
+  /** ♟️ Druga faza biegu: arena Kratko-Achy (strona `?arena=1&towarzysz=1`); finał Księgi robi już arena. */
+  function naArene(): boolean {
+    if (stan.arena?.faza !== 'czeka' || stan.final) return false;
+    stan.arena = { ...stan.arena, faza: 'gra', swiat: o.swiatId ?? '', pokoj: o.pokoj, nazwaPokoju: o.nazwaPokoju, eskapada: ostatniOdcinek, odkrycia: odkrycia() };
+    zapiszBieg(stan);
+    ksiega = t('♟️ Druga faza: arena Kratko-Achy…', '♟️ Second phase: the Ach Squer arena…'); rysuj();
+    setTimeout(() => { location.href = adresGry({ arena: '1', towarzysz: '1', ziarno: String(stan.arena!.ziarno), ...(stan.arena!.zasady === 'ruch' ? { zasady: 'ruch' } : {}) }); }, 2500);
+    return true;
   }
   async function przelaczNagrywanie() {
     if (nagr) { stan.nagrywaj = false; zapiszBieg(stan); await zakonczOdcinek('stop', t('⏺ Nagrywanie zatrzymane.', '⏺ Recording stopped.')); return; }
@@ -249,7 +308,7 @@ export function uruchomOgladanie(o: {
     await czekaj(1200);   // pokój się dorysowuje (bryły), widz łapie oddech
     while (dziala) {
       rysuj();
-      if (stan.koniec) { dymek = null; await zakonczOdcinek(stan.kroki >= limit ? 'limit' : 'koniec', stan.koniec); rysuj(); await krokFinalowy(); return; }
+      if (stan.koniec) { dymek = null; await zakonczOdcinek(stan.kroki >= limit ? 'limit' : 'koniec', stan.koniec); rysuj(); if (!naArene()) await krokFinalowy(); return; }
       if (stan.kroki >= limit) { stan.koniec = t(`⏹ Limit biegu: ${limit} kroków.`, `⏹ Run limit: ${limit} steps.`); zapiszBieg(stan); continue; }
       if (stan.samodzielny && !stan.pauza && ((stan.krokiPokoju[o.pokoj] ?? 0) >= LIMIT_POKOJU || stan.cisza >= BEZ_POSTEPU)) {
         const p = pauzaSamodzielna((stan.krokiPokoju[o.pokoj] ?? 0) >= LIMIT_POKOJU ? 'pokoj' : 'cisza');

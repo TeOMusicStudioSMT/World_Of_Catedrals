@@ -7,6 +7,9 @@
  * (słowo rodzaju; nieznane — model gracza z Panelu, inaczej zalążek). Słowo z Ołtarza Mini-Katedry przychodzi z biegu
  * (sessionStorage, przedmiotBiegu.ts). Wygrana przenosi bryłę na Piedestał.
  * Sojusze i Multiplayer to B2/B3 — zakładki widać, są wyłączone.
+ *
+ * 🤖 A3: `&towarzysz=1` — pionkiem „ty” gra Towarzysz AI (model z Panelu, arena/towarzysz.ts); człowiek patrzy.
+ * W biegu (`?towarzysz=1&ach=1` po pokojach) wynik trafia do biegu, a stąd rusza finał Księgi z polem `arena`.
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -20,6 +23,9 @@ import { utworzOltarzSlowa } from '../silnik/oltarzSlowa.ts';
 import { czytajUstawienia, czytajKlucz } from '../towarzysz/ustawienia.ts';
 import { zapytajModel } from '../towarzysz/agent/model.ts';
 import { czytajSlowo } from './przedmiotBiegu.ts';
+import { utworzMozgAreny, opiszRuchAreny } from './towarzysz.ts';
+import { czytajBieg, zapiszBieg, finalKsiegi } from '../towarzysz/ogladanie.ts';
+import { POSTACIE } from '../towarzysz/ustawienia.ts';
 import {
   BOK, KOLUMNY, PIEDESTAL, CECHY, NAZWY_CECH, NAZWA_CECHY, SLOWA, K,
   nowaRunda, wykonaj, dozwolone, osiagalne, aktywny, ruchBota, nazwaPola, tytulCelu, opisPrzedmiotu,
@@ -102,7 +108,11 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   const zasady: Zasady = parametry.get('zasady') === 'ruch' ? 'ruch' : 'adventure';
   const solo = parametry.get('gracze') === 'solo';
   const postac = (parametry.get('postac') ?? 'miniziarna') as Postac;
-  const mojaPostac: Postac = postac in POSTACI ? postac : 'miniziarna';
+  const AI = parametry.has('towarzysz');
+  const bieg = AI ? czytajBieg() : null;
+  const zBiegu = !!bieg?.arena && bieg.arena.faza === 'gra' && bieg.arena.ziarno === ziarno;
+  const cialoAI = POSTACIE[ziarno % POSTACIE.length] as string;
+  const mojaPostac: Postac = parametry.has('postac') && postac in POSTACI ? postac : AI && cialoAI in POSTACI ? cialoAI as Postac : 'miniziarna';
   document.title = t('Kratko-Achy: Eskapada · RooM Companion', 'Ach Squer: Escapade · RooM Companion');
   for (const id of ['hud', 'pomoc', 'odnowa']) { const e = document.getElementById(id); if (e) e.style.display = 'none'; }
 
@@ -110,12 +120,12 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   let stan: StanAreny = nowaRunda(ziarno, {
     zasady,
     gracze: [
-      { id: 'ty', nazwa: t('Teogochi', 'Teogochi'), postac: mojaPostac, ...(slowoBiegu ? { slowo: slowoBiegu } : {}) },
+      { id: 'ty', nazwa: AI ? t('Towarzysz AI', 'AI Companion') : t('Teogochi', 'Teogochi'), postac: mojaPostac, ...(slowoBiegu ? { slowo: slowoBiegu } : {}) },
       ...(solo ? [] : [{ id: 'bot', nazwa: t('Rywal Bot', 'Rival Bot'), postac: 'babelmgla', bot: true }]),
     ],
   });
   const gra = (window as unknown as { __gra: Record<string, unknown> }).__gra;
-  const zglos = () => { gra.arena = { ziarno, zasady, faza: stan.faza, tura: stan.tura, kolej: aktywny(stan).id, zwyciezca: stan.zwyciezca, gracze: stan.gracze.map((g) => ({ id: g.id, pole: nazwaPola(g.pole), pieczecie: g.pieczecie })) }; };
+  const zglos = () => { gra.arena = { ai: AI, bieg: zBiegu, ruchyModelu, zapasy, ksiega, ziarno, zasady, faza: stan.faza, tura: stan.tura, kolej: aktywny(stan).id, zwyciezca: stan.zwyciezca, gracze: stan.gracze.map((g) => ({ id: g.id, pole: nazwaPola(g.pole), pieczecie: g.pieczecie })) }; };
 
   // ── scena ──
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -286,7 +296,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   function rysujHud() {
     const ja = stan.gracze.find((g) => g.id === 'ty')!;
     const akt = aktywny(stan);
-    const mojaKolej = akt.id === 'ty' && stan.faza !== 'koniec';
+    const mojaKolej = akt.id === 'ty' && stan.faza !== 'koniec' && !AI;
     const ozn = (c: Cecha) => {
       const znam = ja.wie[c];
       if (!znam) return 'nie';
@@ -343,7 +353,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   // ✨ Mini-Katedra: Słowo — karta z podglądem cech na żywo
   function pokazSlowo() {
     const ja = stan.gracze.find((g) => g.id === 'ty')!;
-    if (aktywny(stan).id !== 'ty' || !moznaWytworzyc(stan)) return;
+    if (aktywny(stan).id !== 'ty' || !moznaWytworzyc(stan) || AI) return;
     const k = el('arena-slowo');
     k.style.display = 'block';
     k.innerHTML = `<h3>✨ ${t('Mini-Katedra: Słowo — wytwórz przedmiot', 'Mini-Cathedral: Word — craft the item')}</h3>
@@ -412,11 +422,15 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     if (droga) await przesun(kto, droga);
     stan = w.stan;
     for (const z of w.zdarzenia) mow(z.tekst);
+    ostatnio.push(`${kto === 'ty' ? '' : `${aktywny(przed).nazwa}: `}${opiszRuchAreny(r)} → ${w.zdarzenia.map((z) => z.tekst).join(' ').replace(/<[^>]+>/g, '').slice(0, 160) || 'ok'}`);
+    if (ostatnio.length > 12) ostatnio.shift();
+    if (AI && kto === 'ty' && r.typ === 'wytworz') void wyrzezb();
     // skrót Kuli albo pole po drodze mogły przenieść pionek gdzie indziej
     for (const g of stan.gracze) pionki.get(g.id)!.grupa.position.copy(XZ(g.pole)).setY(0.06);
     rysujHud();
     zajety = false;
     if (stan.zwyciezca === 'ty') naPiedestal();
+    if (stan.faza === 'koniec') void koniecWBiegu();
     tura();
   }
   /** 🏆 Wygrana: bryła przedmiotu płynie z Ołtarza na Piedestał. */
@@ -434,9 +448,55 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   async function tura() {
     if (stan.faza === 'koniec') return;
     const a = aktywny(stan);
+    if (AI && a.id === 'ty') return void turaTowarzysza();
     if (!a.bot) return;
     await czekaj(stan.faza === 'rzut' ? 700 : 450);
     await zagraj(ruchBota(stan));
+  }
+
+  // ── 🤖 Towarzysz AI (A3) ──
+  const ostatnio: string[] = [];
+  let ruchyModelu = 0, zapasy = 0, mysli = false, ksiega = '';
+  const kontroler = new AbortController();
+  addEventListener('pagehide', () => kontroler.abort());
+  const mozg = utworzMozgAreny((system, prompt) => {
+    const u = czytajUstawienia();
+    return zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, system, prompt, AbortSignal.any([kontroler.signal, AbortSignal.timeout(90_000)]));
+  });
+  async function turaTowarzysza() {
+    if (mysli || zajety) return;
+    mysli = true;
+    el('arena-tura').insertAdjacentHTML('beforeend', `<span id="arena-mysli">🧠 ${t('Towarzysz myśli…', 'The Companion is thinking…')}</span>`);
+    const d = await mozg(stan, 'ty', ostatnio);
+    mysli = false;
+    if (kontroler.signal.aborted) return;
+    if (d.zapas) { zapasy++; mow(t(`🔮 Wyrocznia zagrała za Towarzysza (${d.powod}).`, `🔮 The Oracle played for the Companion (${d.powod}).`)); }
+    else { ruchyModelu++; mow(`🤖 ${opiszRuchAreny(d.ruch)}${d.mysl ? ` — <i>„${d.mysl.replace(/[<>&]/g, '')}”</i>` : ''}`); }
+    rysujHud();
+    await czekaj(500);
+    await zagraj(d.ruch);
+  }
+  /** ♟️ Koniec rundy w biegu: wynik → bieg → finał Księgi (raz). Poza biegiem nic nie wychodzi z gry. */
+  let zapisanyWynik = false;
+  async function koniecWBiegu() {
+    if (!AI || !zBiegu || !bieg?.arena || zapisanyWynik) return;
+    zapisanyWynik = true;
+    const ja = stan.gracze.find((g) => g.id === 'ty')!;
+    bieg.arena = {
+      ...bieg.arena, faza: 'gotowa', wynik: stan.zwyciezca === 'ty' ? 'wygrana' : stan.zwyciezca ? 'porazka' : 'remis',
+      tury: stan.tura, cel: tytulCelu(stan.cel), przedmiot: opisPrzedmiotu(ja.przedmiot), ...(ja.slowo ? { slowo: ja.slowo } : {}),
+      ruchyModelu, zapasy, powod: (stan.koniecPowod ?? "").replace(/<[^>]+>/g, '').slice(0, 200),
+    };
+    bieg.koniec = `${bieg.koniec ? `${bieg.koniec} ` : ''}${t(`♟️ Arena: ${({ wygrana: 'wygrana', porazka: 'porażka', remis: 'remis' })[bieg.arena.wynik!]}.`, `♟️ Arena: ${({ wygrana: 'victory', porazka: 'defeat', remis: 'draw' })[bieg.arena.wynik!]}.`)}`;
+    zapiszBieg(bieg);
+    ksiega = t('📜 Towarzysz wpisuje się do Księgi…', '📜 The Companion is signing the Book…'); mow(ksiega); rysujHud();
+    const u = czytajUstawienia();
+    const w = await finalKsiegi(bieg, {
+      zapytaj: (system, prompt) => zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, system, prompt, kontroler.signal), signal: kontroler.signal,
+      odkrycia: bieg.arena.odkrycia ?? 0, swiat: bieg.arena.swiat ?? '', pokoj: bieg.arena.pokoj ?? '', nazwaPokoju: bieg.arena.nazwaPokoju ?? '', eskapada: bieg.arena.eskapada ?? null,
+    });
+    if (w === null) return;
+    ksiega = w; mow(w); rysujHud();
   }
 
   hud.querySelectorAll<HTMLButtonElement>('button[data-r]').forEach((b) => b.addEventListener('click', () => {
@@ -456,12 +516,12 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     mysz.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     rc.setFromCamera(mysz, kamera);
     const traf = rc.intersectObjects(pola)[0];
-    if (!traf || aktywny(stan).bot) return;
+    if (!traf || aktywny(stan).bot || AI) return;
     const p = traf.object.userData.pole as Pole;
     if (stan.faza === 'ruch') zagraj({ typ: 'idz', pole: nazwaPola(p) });
   });
   addEventListener('keydown', (e) => {
-    if (aktywny(stan).bot) return;
+    if (aktywny(stan).bot || AI) return;
     if (e.code === 'Space' && stan.faza === 'rzut') { e.preventDefault(); zagraj({ typ: 'rzut' }); }
     if (e.code === 'Enter' && stan.faza === 'akcja') zagraj({ typ: 'koniec' });
   });
@@ -493,7 +553,10 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   void PIEDESTAL; void K;
   gra.stan = 'gotowa';
   if (slowoBiegu) mow(t(`✨ Przedmiot z Mini-Katedry („${slowoBiegu}”): ${opisPrzedmiotu(stan.gracze[0].przedmiot)}.`, `✨ Item from the Mini-Cathedral (“${slowoBiegu}”): ${opisPrzedmiotu(stan.gracze[0].przedmiot)}.`));
+  if (AI) mow(zBiegu
+    ? t('♟️ Druga faza biegu: Towarzysz AI wchodzi na arenę. Po rundzie — wpis do Księgi.', '♟️ Second phase of the run: the AI Companion enters the arena. After the round — the Book entry.')
+    : t('🤖 Pionkiem gra Towarzysz AI (model z Panelu Katedry AI). Ty patrzysz.', '🤖 The AI Companion plays the piece (model from the Cathedral AI Panel). You watch.'));
   rysujHud();
   if (slowoBiegu) void wyrzezb();
-  tura();
+  setTimeout(() => tura(), AI ? 1500 : 0);
 }

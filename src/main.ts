@@ -40,7 +40,7 @@ import { zasil, zbierzOdkrycia } from './towarzysz/punkty.ts';
 import { aura as auraNasiona } from './towarzysz/drzewko.ts';
 import { pokazStart, adresGry, KLUCZ_OSTATNIEGO } from './start/ekranStartowy.ts';
 import { utworzSwiatGry } from './towarzysz/agent/wGrze.ts';
-import { uruchomOgladanie, czytajBieg, nowyBieg, zapomnijBieg, type Ogladanie } from './towarzysz/ogladanie.ts';
+import { uruchomOgladanie, czytajBieg, nowyBieg, zapomnijBieg, zapiszBieg, arenaBiegu, type Ogladanie } from './towarzysz/ogladanie.ts';
 
 interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[]; /** 🎧 domyślny album świata (pokój może nadpisać) */ spotify?: string }
 
@@ -599,6 +599,8 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   if (AGENT) {
     // 🌙 `?nocny=1` (Nocny Bieg mostu): bieg bez człowieka, nagrywany, z własnym limitem kroków
     const stan = czytajBieg() ?? nowyBieg({ swiat: m.swiat, pokoj: m.id }, parametry.has('nocny') ? { limit: Number(parametry.get('limit') ?? '') } : null);
+    // ♟️ `&ach=1` (ACH SQUER A3): po pokojach druga faza — arena Kratko-Achy, dopiero potem finał Księgi
+    if (parametry.get('ach') === '1' && !stan.arena && !stan.kroki) { stan.arena = arenaBiegu(stan.start, parametry.get('zasady') === 'ruch' ? 'ruch' : 'adventure'); zapiszBieg(stan); }
     const swiatAgenta = utworzSwiatGry({
       m, elementy: pokoj.elementy, zebrane: skarbiec.zebrane, flagi, polozenie: (id) => pokretla.polozenie(id), zniczeStan: () => znicze.stan(),
       karta, okno, filmOtwarty: () => filmy.otwarty(), pozycja: () => ({ x: gracz.grupa.position.x, z: gracz.grupa.position.z }),
