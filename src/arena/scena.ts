@@ -21,6 +21,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { t } from '../jezyk.ts';
 import { poczekalnia, type Siec } from './siec.ts';
+import { czytajPaczke, type PaczkaStada } from './stado.ts';
 import { adresBryly } from '../silnik/adresy.ts';
 import { doWysokosci } from '../silnik/pokoj.ts';
 import { materialPowierzchni } from '../silnik/tekstury.ts';
@@ -115,6 +116,7 @@ const STYL = `
 #arena-oferta { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 40px)); padding: 16px; font-size: 13px; display: none; text-align: center; z-index: 6; }
 #arena-oferta button { margin: 6px 4px; }
 #arena-stado .soj { color: #9fe0ff; }
+#arena-zagadka .zagadka-stada { margin: 4px 0 8px; font-size: 12px; line-height: 1.4; color: #e9d9a8; border-left: 2px solid #c9a24a; padding-left: 8px; }
 #arena-gierka .wynik { font-size: 16px; margin-top: 8px; min-height: 22px; color: #ffe08a; }
 #arena-slowo { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 40px)); padding: 16px; font-size: 13px; display: none; }
 #arena-slowo input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 8px 10px; margin: 6px 0 8px; color: #fff4d6;
@@ -232,8 +234,14 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
 
   const slowoBiegu = czytajSlowo();
   const POSTACI_BOTOW = STWORKI_AI.filter((x) => x !== cialoAI).slice(ziarno % 3, ziarno % 3 + 3);
+  // 📜🔮 C: zagadki i wróżby Stada przyjęte w Izbie (`arena/stado.json` obok gry). W sali B3 — bez nich: gość z innej
+  // Katedry ma inny plik, a rundę liczy każdy u siebie (inny cel = rozjazd). `&stado=0` wyłącza.
+  let paczka: PaczkaStada | undefined;
+  if (!SIEC && parametry.get('stado') !== '0') {
+    try { const r = await fetch('./arena/stado.json', { cache: 'no-store' }); if (r.ok) paczka = czytajPaczke(await r.json()); } catch { /* brak pliku = bez treści Stada */ }
+  }
   const runda = (wzorzec: number[] | null) => nowaRunda(ziarno, {
-    zasady, sojusze: SOJUSZE,
+    zasady, sojusze: SOJUSZE, stado: paczka,
     gracze: [
       ...(SIEC ? SIEC.gracze.map((g) => ({ id: g.id, nazwa: g.nazwa, postac: (g.postac in POSTACI ? g.postac : 'miniziarna') as Postac })) : [{ id: JA, nazwa: AI ? t('Towarzysz AI', 'AI Companion') : RAZEM ? t('Człowiek', 'Human') : t('Teogochi', 'Teogochi')   /* B1: model widzi rywala „Człowiek”, nie „Ty” */, postac: mojaPostac, ...(slowoBiegu ? { slowo: slowoBiegu } : {}), ...(wzorzec ? { wzorzec } : {}) }]),
       ...(RAZEM ? [{ id: 'ai', nazwa: t('Towarzysz AI', 'AI Companion'), postac: cialoAI }] : []),
@@ -592,7 +600,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
       <span>${t('FAZA', 'PHASE')}: ${({ rzut: t('rzut', 'roll'), ruch: t(`ruch (${stan.zostalo})`, `move (${stan.zostalo})`), akcja: t('akcja', 'action'), koniec: t('koniec', 'over') })[stan.faza]}</span>
       <span>${t('SESJA', 'SESSION')} <b id="arena-czas">0:00</b></span><span style="opacity:.6">#${ziarno}</span>`;
     el('arena-zagadka').innerHTML = `<h3>${t('Zagadka rundy (Mini-Katedra: Słowo)', 'Round riddle (Mini-Cathedral: Word)')}</h3>
-      <div>${t('Wytwórz przedmiot:', 'Craft the item:')}</div><div class="cel">„${tytulCelu(stan.cel)}”</div>
+      ${stan.zagadka ? `<div class="zagadka-stada" title="${t('Zagadka Stada', 'Riddle of the Herd')}${stan.zagadka.autor ? ` · ${stan.zagadka.autor}` : ''}">📜 <b>${stan.zagadka.tytul}</b><br><i>${stan.zagadka.wiersz}</i></div>` : ''}<div>${t('Wytwórz przedmiot:', 'Craft the item:')}</div><div class="cel">„${tytulCelu(stan.cel)}”</div>
       <table><tr><td></td><td>${t('cel', 'target')}</td><td>${t('Twój', 'yours')}</td></tr>
       ${NAZWY_CECH.map((c) => `<tr><td>${NAZWA_CECHY[c]}</td><td class="${ja.wie[c] ? '' : 'nie'}">${ja.wie[c] ? SLOWA[ja.wie[c]!] : '?'}</td><td class="${ozn(c)}">${SLOWA[ja.przedmiot[c]]}</td></tr>`).join('')}</table>
       <div>${t('Pieczęcie', 'Seals')}: ${[0, 1, 2].map((i) => (i < ja.pieczecie ? '◆' : '◇')).join(' ')} · ${t('następna', 'next')}: ${ja.pieczecie < 3 ? `${ja.pieczecie + 1} (${nazwaPola(stan.pieczecie[ja.pieczecie])})` : t('Piedestał D4–E5', 'Pedestal D4–E5')}</div>

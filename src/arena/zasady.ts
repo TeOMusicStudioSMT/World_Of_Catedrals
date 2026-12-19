@@ -17,6 +17,7 @@
  * = ta sama gra (nagranie, boty, później multiplayer z jednym sędzią). `wykonaj` nie zmienia stanu wejściowego.
  */
 import { t } from '../jezyk.ts';
+import type { PaczkaStada } from './stado.ts';
 
 // ── plansza ──
 export const BOK = 8;
@@ -177,8 +178,12 @@ export interface StanAreny {
   budowle?: Budowla[];
   /** 🤝 B2: sojusze w tej rundzie; `zwyciezcy` — wspólna wygrana sojuszu (zwycięzca i jego sojusznik) */
   sojusze?: boolean; zwyciezcy?: string[];
+  /** 📜 C: zagadka Stada, która wybrała cel tej rundy (tekst już w języku gry) */
+  zagadka?: { id: string; tytul: string; wiersz: string; autor?: string };
+  /** 🔮 C: wróżby Kuli od Stada (zdanie nastroju przed zdarzeniem; mechanika bez zmian) */
+  wrozby?: { rodzaj: RodzajKuli; tekst: string }[];
 }
-export interface OpcjeRundy { zasady?: Zasady; /** 🤝 B2: sojusze dozwolone (≥ 3 graczy) */ sojusze?: boolean; gracze: { id: string; nazwa: string; postac: string; bot?: boolean; poziom?: Poziom; wzorzec?: number[]; przedmiot?: Przedmiot; slowo?: string }[] }
+export interface OpcjeRundy { zasady?: Zasady; /** 📜🔮 C: zagadki i wróżby Stada (po ✓ w Izbie) */ stado?: PaczkaStada; /** 🤝 B2: sojusze dozwolone (≥ 3 graczy) */ sojusze?: boolean; gracze: { id: string; nazwa: string; postac: string; bot?: boolean; poziom?: Poziom; wzorzec?: number[]; przedmiot?: Przedmiot; slowo?: string }[] }
 
 const zajetePrzez = (s: StanAreny, p: Pole) => s.gracze.find((g) => rowne(g.pole, p)) ?? null;
 /** Pole, na które się nie wchodzi: Piedestał i Piec. */
@@ -274,7 +279,12 @@ export function nowaRunda(ziarno: number, o: OpcjeRundy): StanAreny {
   if (!o.gracze.length || o.gracze.length > MAX_GRACZY) throw new Error(t(`Graczy ma być 1–${MAX_GRACZY}.`, `There must be 1–${MAX_GRACZY} players.`));
   const L = losowacz(ziarno);
   const wybierz = <T,>(l: readonly T[]) => l[L.int(l.length)];
-  const cel: Przedmiot = { rodzaj: wybierz(CECHY.rodzaj), material: wybierz(CECHY.material), zywiol: wybierz(CECHY.zywiol) };
+  let cel: Przedmiot = { rodzaj: wybierz(CECHY.rodzaj), material: wybierz(CECHY.material), zywiol: wybierz(CECHY.zywiol) };
+  // 📜 C: zagadka Stada wybiera cel haszem ziarna — losowania rundy zostają te same (plansza bez zmian)
+  const zs = o.stado?.zagadki ?? [];
+  const zagadka = zs.length ? zs[hasz(ziarno >>> 0, 7177) % zs.length] : null;
+  if (zagadka) cel = { ...zagadka.cel };
+  const wrozby = (o.stado?.wrozby ?? []).map((w) => ({ rodzaj: w.rodzaj, tekst: t(w.pl, w.en) }));
   const zajete = new Set([...PIEDESTAL, ...STARTY].map(klucz));
   const wolne = () => Array.from({ length: BOK * BOK }, (_, i) => ({ k: Math.floor(i / BOK), w: i % BOK })).filter((p) => !zajete.has(klucz(p)));
   const dystMety = (p: Pole) => Math.min(...PIEDESTAL.map((x) => Math.max(Math.abs(x.k - p.k), Math.abs(x.w - p.w))));
@@ -318,7 +328,10 @@ export function nowaRunda(ziarno: number, o: OpcjeRundy): StanAreny {
     zwyciezca: null, koniecPowod: null,
     ...(zasady === 'taktyczny' ? { obiekty: [], budowle } : {}),
     ...(o.sojusze && gracze.length >= 3 ? { sojusze: true } : {}),
-    dziennik: [{ gracz: null, rodzaj: 'zagadka', tekst: t(`Zagadka rundy: wytwórz „${tytulCelu(cel)}”. Z czego? Powie Runa Materiału (pieczęć 1).`, `Round riddle: craft “${tytulCelu(cel)}”. Made of what? The Rune of Material (seal 1) will tell.`) }],
+    ...(zagadka ? { zagadka: { id: zagadka.id, tytul: t(zagadka.tytul, zagadka.tytulEn), wiersz: t(zagadka.wiersz, zagadka.wierszEn), ...(zagadka.autor ? { autor: zagadka.autor } : {}) } } : {}),
+    ...(wrozby.length ? { wrozby } : {}),
+    dziennik: [...(zagadka ? [{ gracz: null, rodzaj: 'zagadka', tekst: `📜 ${t('Zagadka Stada', 'Riddle of the Herd')} „${t(zagadka.tytul, zagadka.tytulEn)}”${zagadka.autor ? ` (${zagadka.autor})` : ''}: <i>${t(zagadka.wiersz, zagadka.wierszEn)}</i>` }] : []),
+      { gracz: null, rodzaj: 'zagadka', tekst: t(`Zagadka rundy: wytwórz „${tytulCelu(cel)}”. Z czego? Powie Runa Materiału (pieczęć 1).`, `Round riddle: craft “${tytulCelu(cel)}”. Made of what? The Rune of Material (seal 1) will tell.`) }],
   };
   return s;
 }
@@ -503,6 +516,9 @@ export function wykonaj(s0: StanAreny, ruch: Ruch): Wynik {
   function kula(tab: [RodzajKuli, number][]) {
     const r = losKuli(tab);
     if (r === 'nic') return;
+    // 🔮 C: wróżba Stada przed zdarzeniem — haszem (los rundy nietknięty, ta sama gra z wróżbami i bez)
+    const wr = s.wrozby?.filter((w) => w.rodzaj === r) ?? [];
+    if (wr.length) mow('kula', `🔮 <i>„${wr[hasz(s.ziarno, s.tura, s.kolej, 31) % wr.length].tekst}”</i>`);
     if (r === 'podpowiedz') {
       const nie = NAZWY_CECH.filter((c) => g.wie[c] === undefined);
       if (nie.length) { const c = nie[0]; g.wie[c] = s.cel[c]; mow('kula', t(`🔮 Kula szepcze: ${NAZWA_CECHY[c]} celu to ${SLOWA[s.cel[c]]}.`, `🔮 The Orb whispers: the target's ${NAZWA_CECHY[c]} is ${SLOWA[s.cel[c]]}.`)); }
@@ -966,6 +982,7 @@ export function opisStanu(s: StanAreny, dla: string): string {
   const wie = NAZWY_CECH.map((c) => `${NAZWA_CECHY[c]}: ${g.wie[c] ? SLOWA[g.wie[c]!] : '?'}`).join(', ');
   return [
     t(`Zagadka: „${tytulCelu(s.cel)}” (cel — ${wie}).`, `Riddle: “${tytulCelu(s.cel)}” (target — ${wie}).`),
+    ...(s.zagadka ? [`📜 ${s.zagadka.tytul}: ${s.zagadka.wiersz}`] : []),
     t(`Twój przedmiot: ${opisPrzedmiotu(g.przedmiot)}. Pieczęcie: ${g.pieczecie}/3. Stoisz na ${nazwaPola(g.pole)}.`, `Your item: ${opisPrzedmiotu(g.przedmiot)}. Seals: ${g.pieczecie}/3. You stand on ${nazwaPola(g.pole)}.`),
     t(`Pieczęcie: ${s.pieczecie.map((p, i) => `${i + 1}=${nazwaPola(p)}`).join(', ')} · Piec: ${nazwaPola(s.piec)} · Kule: ${s.kule.map(nazwaPola).join(', ')} · Piedestał: D4–E5.`, `Seals: ${s.pieczecie.map((p, i) => `${i + 1}=${nazwaPola(p)}`).join(', ')} · Furnace: ${nazwaPola(s.piec)} · Orbs: ${s.kule.map(nazwaPola).join(', ')} · Pedestal: D4–E5.`),
   ].join('\n');
