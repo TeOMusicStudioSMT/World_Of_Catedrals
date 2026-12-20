@@ -154,7 +154,17 @@ async function start() {
   await wczytajKatalog();
   if (PROBA !== null) return startProby(PROBA);
   // ♟️ ACH SQUER (A1): arena 8×8 — osobna scena, ładowana dopiero na życzenie
-  if (parametry.get('arena') === '1') return (await import('./arena/scena.ts')).startAreny($('gra'), parametry);
+  // ♟️ D1: osobna gra ACH SQUER (ach-squer.html, `<body data-gra="ach">`) — własne menu i muzyka, ta sama arena
+  const ACH = document.body.dataset.gra === 'ach';
+  if (parametry.get('arena') === '1') {
+    if (ACH) {
+      void (await import('./ach/start.ts')).muzykaMeczu(Number(parametry.get('ziarno')) >>> 0);
+      const m = $('menu') as HTMLAnchorElement;   // ⌂ powrót do menu ACH SQUER (lewy dół — góra należy do paska trybów areny)
+      m.hidden = false; m.classList.add('ach-menu');
+    }
+    return (await import('./arena/scena.ts')).startAreny($('gra'), parametry);
+  }
+  if (ACH) return (await import('./ach/start.ts')).pokazStartAch($('start'));
   // 🌌 RooM Companion: goły adres gry = ekran startowy (linki z ?swiat= idą prosto do pokoju, jak dotąd)
   if (!parametry.has('swiat') && !parametry.has('pokoj') && !KADR) return pokazStart($('start'));
   const swiatId = parametry.get('swiat') ?? 'one-jo-puso';

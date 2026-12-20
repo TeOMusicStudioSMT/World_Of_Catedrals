@@ -55,6 +55,10 @@ export interface Nagrywarka {
   zakoncz(powod: PowodKonca, o: { kroki: number; odkrycia: number; opis: string }): Promise<{ ok: boolean; tekst: string }>;
 }
 
+/** 🎥 Ile odcinków nagrywa się teraz — arena zbliża wtedy kamerę do gracza (Suweren 2026-12-20). */
+let nagrywanych = 0;
+export const trwaNagranie = () => nagrywanych > 0;
+
 const json = async (r: Response) => { const j = await r.json().catch(() => ({})) as { success?: boolean; message?: string; paczka?: { id: string } }; if (!r.ok || !j.success) throw new Error(j.message ?? `HTTP ${r.status}`); return j; };
 
 /** Startuje nagrywanie odcinka. Błąd (brak mostu, brak MediaRecordera) = wyjątek z powodem — gra toczy się dalej. */
@@ -72,7 +76,7 @@ export async function zacznijNagrywanie(canvas: HTMLCanvasElement, bieg: BiegEsk
   rec.ondataavailable = (e) => { if (e.data.size) kawalki.push(e.data); };
   const t0 = performance.now(), start = new Date().toISOString();
   const zdarzenia: ZdarzenieEskapady[] = [{ t: 0, typ: 'start' }];
-  rec.start(1000);   // kawałek co sekundę — urwana karta nie gubi całości w pamięci jednego bloba
+  rec.start(1000); nagrywanych++;   // kawałek co sekundę — urwana karta nie gubi całości w pamięci jednego bloba
   let konczy: Promise<{ ok: boolean; tekst: string }> | null = null;
   return {
     id,
@@ -81,6 +85,7 @@ export async function zacznijNagrywanie(canvas: HTMLCanvasElement, bieg: BiegEsk
       konczy ??= (async () => {
         const dlugoscMs = Math.round(performance.now() - t0);
         zdarzenia.push({ t: dlugoscMs, typ: powod === 'wyjscie' ? 'wyjscie' : powod === 'stop' ? 'stop' : 'koniec', tekst: o.opis.slice(0, 300) });
+        nagrywanych = Math.max(0, nagrywanych - 1);
         await new Promise<void>((ok) => { if (rec.state === 'inactive') return ok(); rec.onstop = () => ok(); rec.stop(); });
         strumien.getTracks().forEach((t) => t.stop());
         const blob = new Blob(kawalki, { type: typ });

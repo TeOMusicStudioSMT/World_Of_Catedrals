@@ -1,0 +1,186 @@
+/* 🎨 Wspólny wygląd RooM Companion i ACH SQUER (dawniej <style> w index.html). */
+html, body { margin: 0; height: 100%; background: #07060a; color: #f1e8da; font-family: system-ui, sans-serif; overflow: hidden; }
+#gra { position: fixed; inset: 0; }
+#gra canvas { display: block; touch-action: none; }
+.panel { background: rgba(12, 8, 6, .78); border: 1px solid rgba(255, 194, 120, .28); border-radius: 10px; }
+#hud { position: fixed; top: 12px; left: 12px; padding: 8px 12px; font-size: 13px; line-height: 1.5; white-space: pre-line; pointer-events: none; }
+#szept { position: fixed; bottom: 116px; left: 50%; transform: translateX(-50%); padding: 6px 12px; font-size: 13px; font-style: italic; color: #ffd27a; pointer-events: none; }
+#podpowiedz { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); padding: 7px 14px; font-size: 14px; font-weight: 600; pointer-events: none; }
+#komunikat { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); max-width: min(560px, calc(100vw - 40px)); padding: 10px 14px; font-size: 14px; line-height: 1.45; pointer-events: none; }
+#pomoc { position: fixed; left: 12px; bottom: 12px; padding: 6px 10px; font-size: 11px; opacity: .75; pointer-events: none; }
+#dialog { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(620px, calc(100vw - 32px)); padding: 14px 16px 16px; }
+#dialog b { display: block; margin-bottom: 6px; color: #ffc27a; font-size: 14px; }
+#dialog p { margin: 0 0 12px; font-size: 14.5px; line-height: 1.5; }
+#dialog .urwane { color: #ff8f7a; }
+#dialog .opcje { display: flex; flex-direction: column; gap: 6px; }
+#dialog button { text-align: left; padding: 8px 10px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13.5px;
+  color: #f1e8da; background: rgba(60, 38, 20, .7); border: 1px solid rgba(255, 194, 120, .3); }
+#dialog button:hover { border-color: rgba(255, 194, 120, .9); background: rgba(80, 50, 26, .9); }
+#blad { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto;
+  padding: 16px 18px; border-color: rgba(255, 143, 122, .6); }
+#blad h2 { margin: 0 0 8px; font-size: 16px; color: #ff8f7a; }
+#blad li { font-size: 13px; line-height: 1.5; font-family: ui-monospace, monospace; }
+#dialog:not([hidden]) ~ #pomoc { display: none; }
+#karta { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto;
+  padding: 16px 18px 18px; border-color: rgba(255, 194, 120, .55); box-shadow: 0 12px 40px rgba(0, 0, 0, .6); }
+#karta b { display: block; margin-bottom: 8px; color: #ffc27a; font-size: 16px; }
+#karta p { margin: 0 0 12px; font-size: 14.5px; line-height: 1.55; white-space: pre-line; }
+#karta.plansza { width: min(960px, calc(100vw - 32px)); padding: 10px; }
+#karta.plansza img { max-height: calc(100vh - 110px); border-radius: 4px; }
+#karta img { display: block; width: 100%; max-height: 52vh; object-fit: contain; margin: 0 0 12px; border-radius: 6px; background: #1a120c; }
+#karta .odpowiedz { display: flex; gap: 8px; margin-bottom: 8px; }
+#karta input { flex: 1; padding: 8px 10px; border-radius: 8px; font: inherit; color: #f1e8da; background: rgba(0, 0, 0, .45); border: 1px solid rgba(255, 194, 120, .4); }
+#karta button { padding: 8px 12px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13.5px; color: #f1e8da; background: rgba(90, 56, 24, .85); border: 1px solid rgba(255, 194, 120, .5); }
+#karta .tarcza { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+#karta .cele { display: grid; gap: 8px; margin: 0 0 12px; }
+#karta button.cel { text-align: left; padding: 10px 14px; font-size: 15px; }
+#karta button.cel small { display: block; margin-top: 3px; font-size: 12.5px; opacity: .75; }
+#karta .tarcza .nazwa { flex: 1; font-size: 14px; }
+#karta .tarcza .wartosc { min-width: 170px; text-align: center; color: #ffd9a3; font-size: 14px; }
+#karta .tarcza button.drugi { margin: 0; padding: 6px 10px; }
+#karta button.drugi { margin: 4px 8px 0 0; background: rgba(40, 26, 14, .7); border-color: rgba(255, 194, 120, .25); }
+#karta .wynik:empty { display: none; }
+#karta .zle { color: #ff8f7a; }
+#karta .dobrze { color: #9be29b; }
+#karta .podp { color: #ffd27a; font-style: italic; }
+#karta .urwane { color: #ff8f7a; }
+#odnowa { position: fixed; right: 12px; bottom: 12px; padding: 6px 10px; font: inherit; font-size: 11px; cursor: pointer; color: #f1e8da; opacity: .7; }
+#odnowa:hover { opacity: 1; }
+#udostepnij { position: fixed; right: 12px; bottom: 44px; padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer; color: #f1e8da; }
+/* 🌌 RooM Companion: ekran startowy i Panel Katedry AI (src/start, src/towarzysz) */
+#start { position: fixed; inset: 0; z-index: 30; overflow: auto; color: #f1e8da; background: radial-gradient(ellipse at 50% 115%, #4a2a10 0%, #1a0f08 38%, #07060b 75%); }
+#start[hidden], #menu[hidden] { display: none; }
+.tlo-startu { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.tlo-startu::before { content: ''; position: absolute; left: 50%; top: -20%; width: 120vmax; height: 120vmax; transform: translateX(-50%); background: conic-gradient(from 180deg at 50% 50%, transparent 0 40%, rgba(255, 210, 122, .07) 45%, transparent 50% 90%, rgba(255, 210, 122, .05) 95%, transparent); animation: obrot-startu 60s linear infinite; }
+.kula-startu { position: absolute; left: calc(8% + var(--i) * 13%); bottom: -40px; width: calc(10px + var(--i) * 3px); height: calc(10px + var(--i) * 3px); border-radius: 50%; background: radial-gradient(circle, #fff6dc 0%, #ffd27a 35%, rgba(255, 160, 60, 0) 70%); filter: blur(.5px); opacity: .75; animation: wznies-startu calc(14s + var(--i) * 3s) linear infinite; animation-delay: calc(var(--i) * -4s); }
+@keyframes wznies-startu { from { transform: translateY(0); opacity: 0; } 10% { opacity: .8; } 90% { opacity: .6; } to { transform: translateY(-110vh); opacity: 0; } }
+@keyframes obrot-startu { to { transform: translateX(-50%) rotate(360deg); } }
+.scena-startu { position: relative; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 32px 16px; text-align: center; }
+.tytul-startu small { letter-spacing: .3em; text-transform: uppercase; color: #ffc27a; opacity: .8; font-size: 12px; }
+.tytul-startu h1 { margin: 8px 0 6px; font: 600 clamp(40px, 9vw, 84px)/1.05 Georgia, 'Times New Roman', serif; letter-spacing: .02em; background: linear-gradient(180deg, #fff3d6 0%, #ffc27a 55%, #b46a22 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: 0 0 40px rgba(255, 194, 122, .25); }
+.tytul-startu p { margin: 0; opacity: .8; font-size: 15px; }
+.menu-startu { display: flex; flex-direction: column; gap: 10px; width: min(360px, 100%); }
+.przycisk-startu { display: block; padding: 13px 18px; border-radius: 12px; font: inherit; font-size: 16px; text-decoration: none; text-align: center; cursor: pointer; color: #f1e8da; background: rgba(40, 26, 14, .75); border: 1px solid rgba(255, 194, 120, .35); backdrop-filter: blur(4px); transition: background .2s, border-color .2s, transform .2s; }
+.przycisk-startu:hover, .przycisk-startu:focus-visible { background: rgba(90, 56, 24, .9); border-color: #ffc27a; transform: translateY(-1px); }
+.przycisk-startu.glowny { background: linear-gradient(180deg, rgba(160, 100, 40, .9), rgba(100, 60, 22, .9)); border-color: #ffc27a; }
+.przycisk-startu.maly { padding: 10px 14px; font-size: 14.5px; }
+.wybor-czlowieka { display: grid; gap: 8px; padding: 0 0 0 14px; border-left: 2px solid rgba(255, 194, 120, .35); }
+.wybor-czlowieka[hidden] { display: none; }
+.intro-startu { padding: 6px 12px; border-radius: 8px; font: inherit; font-size: 12.5px; cursor: pointer; color: #f1e8da; opacity: .75; background: transparent; border: 1px solid rgba(255, 194, 120, .25); }
+.intro-startu:hover { opacity: 1; }
+.intro-startu[hidden] { display: none; }
+.nasiono-startu { margin: 0; font-size: 14px; color: #9be29b; }
+.jezyk-startu { position: fixed; top: 14px; right: 14px; display: flex; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255, 194, 120, .45); z-index: 2; }
+.jezyk-startu button { padding: 6px 11px; font: 600 13px/1 system-ui, sans-serif; letter-spacing: .06em; cursor: pointer; color: #f1e8da; background: rgba(40, 26, 14, .75); border: 0; }
+.jezyk-startu button + button { border-left: 1px solid rgba(255, 194, 120, .35); }
+.jezyk-startu button.wybrany { background: rgba(150, 96, 38, .95); color: #fff; }
+.cisza-startu { position: fixed; right: 14px; bottom: 14px; width: 38px; height: 34px; border-radius: 8px; cursor: pointer; color: #f1e8da; background: rgba(40, 26, 14, .75); border: 1px solid rgba(255, 194, 120, .35); }
+#menu { position: fixed; right: 12px; top: 12px; width: 36px; height: 32px; display: flex; align-items: center; justify-content: center; text-decoration: none; color: #f1e8da; font-size: 17px; }
+.panel-ai { justify-content: flex-start; text-align: left; gap: 14px; max-width: 1040px; margin: 0 auto; }
+.gora-panelu { display: flex; align-items: center; gap: 12px; width: 100%; }
+.gora-panelu h2 { margin: 0; font: 600 22px Georgia, serif; color: #ffd9a3; }
+.siatka-panelu { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
+.siatka-panelu > div { display: grid; gap: 14px; align-content: start; }
+@media (max-width: 760px) { .siatka-panelu { grid-template-columns: 1fr; } }
+.karta-panelu { padding: 14px; border-radius: 12px; background: rgba(20, 14, 10, .78); border: 1px solid rgba(255, 194, 120, .22); }
+.karta-panelu h3 { margin: 0 0 10px; font-size: 16px; color: #ffc27a; }
+.karta-panelu select, .karta-panelu input:not([type=checkbox]) { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 9px 10px; border-radius: 8px; font: inherit; font-size: 14px; color: #f1e8da; background: rgba(0, 0, 0, .45); border: 1px solid rgba(255, 194, 120, .4); }
+.karta-panelu [hidden] { display: none !important; }
+.karta-panelu button, .gora-panelu button { padding: 8px 12px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13.5px; color: #f1e8da; background: rgba(90, 56, 24, .85); border: 1px solid rgba(255, 194, 120, .5); }
+.karta-panelu button.drugi, .gora-panelu button.drugi { background: rgba(40, 26, 14, .7); border-color: rgba(255, 194, 120, .25); }
+.karta-panelu button:disabled { opacity: .45; cursor: not-allowed; }
+.karta-panelu .rzad { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; }
+.karta-panelu .zapamietaj { display: flex; gap: 6px; align-items: center; font-size: 13.5px; margin: 0 0 4px; }
+.karta-panelu .podp { margin: 4px 0 8px; font-size: 12.5px; line-height: 1.45; opacity: .75; }
+.karta-panelu .wynik { margin: 6px 0 0; font-size: 13.5px; }
+.karta-panelu .wynik:empty { display: none; }
+.karta-panelu button.paruj { display: block; width: 100%; margin: 0 0 4px; padding: 11px 12px; font-size: 15px; font-weight: 600; background: linear-gradient(180deg, rgba(150, 100, 40, .95), rgba(100, 62, 24, .95)); border-color: rgba(255, 210, 140, .75); }
+.karta-panelu .zapamietaj + button, .karta-panelu select + .zapamietaj { margin-top: 6px; }
+.karta-panelu .dobrze { color: #9be29b; }
+.karta-panelu .zle { color: #ff8f7a; }
+/* 🔎 oględziny z bliska */
+.ogledziny { display: flex; flex-direction: column; gap: 8px; }
+.ogledziny h3 { margin: 0; }
+.podglad-ogledzin { display: block; width: 100%; aspect-ratio: 1 / .62; border-radius: 12px; background: radial-gradient(circle at 50% 55%, rgba(255, 214, 150, .18), rgba(0, 0, 0, .35) 75%); }
+.rozmowa-ogledzin { max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.rozmowa-ogledzin p { margin: 0; padding: 6px 8px; border-radius: 8px; background: rgba(255, 255, 255, .06); line-height: 1.4; }
+.rozmowa-ogledzin p.ja { align-self: flex-end; background: rgba(255, 194, 120, .14); }
+.rozmowa-ogledzin p.blad { color: #f3b38a; }
+.rozmowa-ogledzin p.czeka { opacity: .7; font-style: italic; }
+.rzad-ogledzin { display: flex; gap: 6px; }
+.rzad-ogledzin input { flex: 1; min-width: 0; }
+.podglad-postaci { display: block; width: min(240px, 100%); aspect-ratio: 1; margin: 0 auto 8px; border-radius: 50%; background: radial-gradient(circle at 50% 60%, rgba(255, 194, 120, .14), transparent 70%); }
+.skorki { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.skorki button.skorka { background: rgba(40, 26, 14, .7); border-color: rgba(255, 194, 120, .25); }
+.skorki button.skorka.wybrana { background: rgba(120, 76, 30, .95); border-color: #ffc27a; }
+.skorki.postacie { margin-bottom: 8px; }
+.stan-drzewka { margin: 0 0 4px; color: #9be29b; font-size: 14px; }
+.drzewko { display: block; width: 100%; max-width: 440px; margin: 0 auto; }
+.drzewko .napis { fill: #f1e8da; font: 11.5px system-ui, sans-serif; }
+.drzewko .napis.zamkniety { fill: rgba(241, 232, 218, .4); }
+.drzewko .nazwa-galezi { font: 600 12px system-ui, sans-serif; }
+.drzewko .galaz { cursor: pointer; outline: none; }
+.drzewko .galaz:hover line, .drzewko .galaz:focus-visible line { stroke-opacity: 1; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .5)); }
+.drzewko .rosnie { stroke-dasharray: 400; animation: rosnij 1.4s ease-out both; }
+.drzewko .galaz line[stroke-dasharray="3 4"] { animation: none; }
+@keyframes rosnij { from { stroke-dashoffset: 400; } to { stroke-dashoffset: 0; } }
+/* 🎧 Spotify i 🎬 sceny z YouTube (src/silnik/media.ts) */
+#spotify { position: fixed; right: 12px; bottom: 76px; width: 38px; height: 32px; padding: 0; font-size: 16px; cursor: pointer; opacity: .8; }
+#spotify.wlaczony, #spotify:hover { opacity: 1; border-color: #1db954; }
+#cisza { position: fixed; right: 12px; bottom: 108px; width: 38px; height: 32px; padding: 0; font-size: 16px; cursor: pointer; opacity: .8; z-index: 7; }
+#cisza:hover, #cisza[aria-pressed="true"] { opacity: 1; }
+#odtwarzacz { position: fixed; right: 12px; bottom: 114px; width: min(330px, calc(100vw - 24px)); padding: 6px; box-sizing: border-box; }
+#odtwarzacz[hidden], #film[hidden] { display: none; }
+#odtwarzacz iframe { display: block; width: 100%; border: 0; border-radius: 10px; }
+#film { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; box-sizing: border-box; background: rgba(5, 4, 7, .97); border: 0; border-radius: 0; }
+#film b { color: #ffc27a; font-size: 16px; }
+#film .kadr { width: min(1280px, 100%, calc((100vh - 130px) * 16 / 9)); aspect-ratio: 16 / 9; box-shadow: 0 0 60px rgba(255, 194, 120, .18); border-radius: 10px; }
+#film iframe, #film video { display: block; width: 100%; height: 100%; border: 0; border-radius: 10px; background: #000; object-fit: contain; }
+#film .dol-filmu { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+#film button.drugi { background: rgba(40, 26, 14, .85); border-color: rgba(255, 194, 120, .3); }
+#film button { padding: 10px 18px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 15px; color: #f1e8da; background: rgba(90, 56, 24, .9); border: 1px solid rgba(255, 194, 120, .5); }
+/* 🎲 Kreator Pokojów i Udostępnij (src/silnik/kreator.ts) */
+#karta select, #karta textarea { width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 14px; color: #f1e8da; background: rgba(0, 0, 0, .45); border: 1px solid rgba(255, 194, 120, .4); }
+#karta > input { display: block; width: 100%; box-sizing: border-box; margin: 0 0 6px; }
+#karta .mechaniki { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 10px; margin: 0 0 6px; font-size: 14px; }
+#karta .mechaniki input { flex: none; padding: 0; }
+#karta .mechaniki label:has(input:disabled) { opacity: .45; }
+#karta .wynik-kreatora button, #karta .rzad button { margin: 0 8px 8px 0; }
+#karta .lista-pokojow, #karta .wczytaj { margin: 14px 0 6px; padding-top: 10px; border-top: 1px solid rgba(255, 194, 120, .2); }
+#karta .pokoj-gracza { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+#karta .pokoj-gracza span { flex: 1; font-size: 14px; }
+#karta .pokoj-sklepu { margin: 0 0 10px; padding: 8px 0 6px; border-bottom: 1px solid rgba(255, 194, 120, .14); }
+#karta .pokoj-sklepu p { margin: 3px 0; }
+#karta .pokoj-gracza button.drugi { margin: 0; padding: 5px 9px; }
+#karta .wczytaj input[type=file] { display: block; margin: 8px 0; font-size: 12.5px; }
+#karta:not([hidden]) ~ #pomoc { display: none; }
+[hidden] { display: none !important; }
+/* 🤖 tryb oglądania (Faza 2c): panel Towarzysza po prawej, na telefonie pasek u dołu; dymek nad postacią */
+#towarzysz { position: fixed; top: 12px; right: 12px; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 24px); display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; font-size: 12.5px; z-index: 6; }
+#towarzysz .naglowek { display: flex; justify-content: space-between; align-items: center; }
+#towarzysz .naglowek b { color: #ffc27a; font-size: 14px; }
+#towarzysz .podp { opacity: .7; font-size: 11.5px; }
+#towarzysz .liczniki { font-variant-numeric: tabular-nums; opacity: .85; }
+#towarzysz .stan { min-height: 1.3em; color: #ffd27a; }
+#towarzysz .stan.pauza { color: #ffb36b; }
+#towarzysz .stan.koniec { color: #8dffb0; font-weight: 600; }
+#towarzysz .guziki { display: flex; gap: 5px; flex-wrap: wrap; }
+#towarzysz .guziki .nagraj { flex-basis: 100%; color: #ffb4a8; border-color: rgba(255, 110, 90, .45); }
+#towarzysz .guziki .nagraj.wlaczone { background: rgba(200, 30, 20, .35); color: #fff; animation: nagrywa 1.4s ease-in-out infinite; }
+@keyframes nagrywa { 50% { box-shadow: 0 0 0 3px rgba(255, 60, 40, .35); } }
+#towarzysz button { padding: 5px 9px; font-size: 13px; }
+#towarzysz .dziennik { margin: 0; padding: 0 0 0 4px; list-style: none; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+#towarzysz .dziennik li { line-height: 1.35; border-left: 2px solid rgba(255,255,255,.15); padding-left: 7px; }
+#towarzysz .dziennik li.postep { border-color: #8dffb0; }
+#towarzysz .dziennik li.zle { border-color: #ff8f7a; opacity: .8; }
+#towarzysz .dziennik .nr { opacity: .5; margin-right: 5px; font-variant-numeric: tabular-nums; }
+#towarzysz .dziennik code { color: #ffd9a0; }
+#towarzysz .dziennik i { display: block; opacity: .7; font-size: 11.5px; }
+#towarzysz.zwiniety .dziennik, #towarzysz.zwiniety .podp { display: none; }
+#dymek { position: fixed; transform: translate(-50%, -100%); max-width: 260px; padding: 7px 11px; font-size: 13px; line-height: 1.35; pointer-events: none; z-index: 5; border-radius: 12px; }
+#dymek::after { content: ""; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); border: 7px solid transparent; border-bottom: 0; border-top-color: rgba(12, 8, 6, .78); }
+body.tryb-towarzysza #pomoc, body.tryb-towarzysza #odnowa { display: none; }   /* Towarzysz ma własne ↺ i ⏹ */
+@media (max-width: 700px) {
+  #towarzysz { top: auto; bottom: 8px; right: 8px; left: 8px; width: auto; max-height: 42vh; }
+  #dymek { max-width: 200px; font-size: 12px; }
+}

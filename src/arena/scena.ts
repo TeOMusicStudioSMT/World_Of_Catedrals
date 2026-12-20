@@ -33,6 +33,7 @@ import { czytajSlowo } from './przedmiotBiegu.ts';
 import { najlepszy, zapiszRekord } from './rekordy.ts';
 import { utworzMozgAreny, opiszRuchAreny, wybierzWzorzecAI, strzalkiWzorca } from './towarzysz.ts';
 import { czytajBieg, zapiszBieg, finalKsiegi } from '../towarzysz/ogladanie.ts';
+import { trwaNagranie } from '../towarzysz/nagrywarka.ts';
 import { POSTACIE, STWORKI_AI } from '../towarzysz/ustawienia.ts';
 import {
   BOK, KOLUMNY, PIEDESTAL, CECHY, NAZWY_CECH, NAZWA_CECHY, SLOWA, K,
@@ -100,6 +101,12 @@ const STYL = `
 #arena-dziennik { max-height: 30vh; overflow: auto; padding: 10px 12px; font-size: 12px; line-height: 1.45; }
 #arena-dziennik p { margin: 0 0 4px; } #arena-dziennik p:last-child { color: #fff0c8; }
 #arena-stado .chwala { float: right; color: #ffd27a; font-weight: 700; }
+#arena-widok { top: 54px; left: 12px; display: flex; gap: 4px; padding: 4px; align-items: center; }
+#arena-widok button { padding: 4px 8px; font-size: 12px; }
+#arena-widok button.wyl { opacity: .5; }
+#arena-hud.bez-lewy #arena-zagadka, #arena-hud.bez-lewy #arena-wzorzec { display: none !important; }
+#arena-hud.bez-prawy #arena-prawa { display: none !important; }
+#arena-hud.bez-dol #arena-dol { display: none !important; }
 #arena-dol { bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 7px; align-items: center; flex-wrap: wrap; justify-content: center; width: max-content; max-width: min(620px, calc(100vw - 560px)); min-width: 300px; }
 #arena-kosc { width: 38px; height: 38px; display: grid; place-items: center; font-size: 22px; font-weight: 700; color: #2a1d0f;
   background: radial-gradient(circle at 35% 30%, #fff8e6, #e8cf9a); border-radius: 9px; box-shadow: 0 0 14px rgba(255,210,120,.5); }
@@ -229,7 +236,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   const cialoAI = STWORKI_AI[ziarno % STWORKI_AI.length] as string;
   void POSTACIE;
   const mojaPostac: Postac = parametry.has('postac') && postac in POSTACI ? postac : AI && cialoAI in POSTACI ? cialoAI as Postac : 'miniziarna';
-  document.title = t('Kratko-Achy: Eskapada · RooM Companion', 'Ach Squer: Escapade · RooM Companion');
+  document.title = document.body.dataset.gra === 'ach' ? t('ACH SQUER · Arena Katedry', 'ACH SQUER · Cathedral Arena') : t('Kratko-Achy: Eskapada · RooM Companion', 'Ach Squer: Escapade · RooM Companion');
   for (const id of ['hud', 'pomoc', 'odnowa']) { const e = document.getElementById(id); if (e) e.style.display = 'none'; }
 
   const slowoBiegu = czytajSlowo();
@@ -273,7 +280,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
   kamera.position.set(0, 10.5, 8.6);
   const sterowanie = new OrbitControls(kamera, renderer.domElement);
   sterowanie.target.set(0, 0, 0.9);
-  sterowanie.maxPolarAngle = 1.25; sterowanie.minDistance = 6; sterowanie.maxDistance = 22; sterowanie.enableDamping = true;
+  sterowanie.maxPolarAngle = 1.25; sterowanie.minDistance = 4; sterowanie.maxDistance = 22; sterowanie.enableDamping = true;
   addEventListener('resize', () => { kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
   scena.add(new THREE.HemisphereLight('#ffe9c4', '#1a1410', 0.55));
@@ -410,6 +417,12 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     <div id="arena-zasady" class="pan">${kartaZasad(zasady, solo, poziom)}</div>
     <div id="arena-wzorzec" class="pan"></div>
     <div id="arena-tura" class="pan"></div>
+    <div id="arena-widok" class="pan">
+      <button data-w="lewy" title="${t('Pokaż / schowaj lewy panel (zagadka)', 'Show / hide the left panel (riddle)')}">◧</button>
+      <button data-w="dol" title="${t('Pokaż / schowaj dolny pasek akcji', 'Show / hide the bottom action bar')}">⬓</button>
+      <button data-w="prawy" title="${t('Pokaż / schowaj prawy panel (stado, kronika)', 'Show / hide the right panel (herd, chronicle)')}">◨</button>
+      <button data-w="kamera"></button>
+    </div>
     <div id="arena-zagadka" class="pan"></div>
     <div id="arena-prawa"><div id="arena-stado" class="pan"></div><div id="arena-dziennik" class="pan"></div></div>
     <div id="arena-piec" class="pan"></div>
@@ -435,6 +448,34 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
       <button data-r="slowo">✨ ${t('MINI-KATEDRA: SŁOWO', 'MINI-CATHEDRAL: WORD')}</button>
     </div>`;
   const el = (id: string) => document.getElementById(id)!;
+  // 👁️ Widok (Suweren 2026-12-20): panele boczne i dolny chowane, kamera 🎥 przy graczu, którego jest kolej.
+  //   AUTO = blisko, gdy trwa nagrywanie (odcinek, Nocny Bieg), inaczej cała plansza; GRACZ = zawsze blisko; PLANSZA = wolna kamera.
+  const KLUCZ_WIDOKU = 'arena:widok';
+  type TrybKamery = 'auto' | 'gracz' | 'plansza';
+  const widok: { lewy: boolean; prawy: boolean; dol: boolean; kamera: TrybKamery } = { lewy: true, prawy: true, dol: true, kamera: 'auto' };
+  try { Object.assign(widok, JSON.parse(localStorage.getItem(KLUCZ_WIDOKU) ?? '{}')); } catch { /* domyślny */ }
+  if (!['auto', 'gracz', 'plansza'].includes(widok.kamera)) widok.kamera = 'auto';
+  const NOCNY = parametry.get('nocny') === '1';
+  const nagrywa = () => NOCNY || trwaNagranie() || !!window.__gra.bieg?.nagrywa;
+  const kameraBlisko = () => widok.kamera === 'gracz' || (widok.kamera === 'auto' && nagrywa());
+  const rysujWidok = () => {
+    for (const k of ['lewy', 'prawy', 'dol'] as const) {
+      hud.classList.toggle(`bez-${k}`, !widok[k]);
+      hud.querySelector(`[data-w="${k}"]`)?.classList.toggle('wyl', !widok[k]);
+    }
+    const b = hud.querySelector<HTMLButtonElement>('[data-w="kamera"]')!;
+    b.textContent = { auto: '🎥 AUTO', gracz: t('🎥 GRACZ', '🎥 PLAYER'), plansza: t('🎥 PLANSZA', '🎥 BOARD') }[widok.kamera] + (widok.kamera === 'auto' && nagrywa() ? ' 🔴' : '');
+    b.classList.toggle('wl', kameraBlisko());
+    b.title = t('Kamera: AUTO — blisko gracza, gdy trwa nagrywanie · GRACZ — zawsze blisko tego, czyja kolej · PLANSZA — cała plansza (klik zmienia)', 'Camera: AUTO — close to the player while recording · PLAYER — always close to whoever’s turn it is · BOARD — whole board (click to change)');
+  };
+  hud.querySelectorAll<HTMLButtonElement>('button[data-w]').forEach((b) => b.addEventListener('click', () => {
+    const k = b.dataset.w as 'lewy' | 'prawy' | 'dol' | 'kamera';
+    if (k === 'kamera') widok.kamera = widok.kamera === 'auto' ? 'gracz' : widok.kamera === 'gracz' ? 'plansza' : 'auto';
+    else widok[k] = !widok[k];
+    try { localStorage.setItem(KLUCZ_WIDOKU, JSON.stringify(widok)); } catch { /* prywatne okno */ }
+    rysujWidok();
+  }));
+  rysujWidok();
   el('arena-pokaz-zasady').addEventListener('click', () => { const z = el('arena-zasady'); z.style.display = z.style.display === 'block' ? 'none' : 'block'; });
   el('arena-zasady').addEventListener('click', () => { el('arena-zasady').style.display = 'none'; });
   hud.querySelectorAll<HTMLButtonElement>('button[data-a]').forEach((b) => b.addEventListener('click', () => { location.search = b.dataset.a!.slice(1); }));
@@ -954,12 +995,35 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     if (e.code === 'Enter' && stan.faza === 'akcja') zagraj({ typ: 'koniec' });
   });
 
+  // 🎥 kamera za graczem: cel płynnie jedzie do pionka, czyja kolej (zmiana kolejki = przejazd kamery do drugiego gracza);
+  //   kierunek patrzenia zostaje użytkownika (może obracać), zmienia się tylko odległość. Powrót do planszy też płynny.
+  const SRODEK = new THREE.Vector3(0, 0, 0.9), cel = new THREE.Vector3(), odstep = new THREE.Vector3();
+  let bylBlisko = false, wraca = false, nagrywalo = false;
+  function prowadzKamere(dt: number) {
+    const n = nagrywa();
+    if (n !== nagrywalo) { nagrywalo = n; rysujWidok(); }
+    const blisko = kameraBlisko();
+    if (bylBlisko && !blisko) wraca = true;
+    if (blisko) wraca = false;
+    bylBlisko = blisko;
+    if (!blisko && !wraca) return;
+    const p = pionki.get(aktywny(stan).id)?.grupa.position;
+    if (blisko && p) cel.set(p.x, 0.35, p.z); else cel.copy(SRODEK);
+    const dyst = blisko ? 5.2 : 13;
+    const k = 1 - Math.exp(-dt * 2.2);
+    odstep.copy(kamera.position).sub(sterowanie.target);
+    sterowanie.target.lerp(cel, k);
+    odstep.setLength(THREE.MathUtils.lerp(odstep.length(), dyst, k));
+    kamera.position.copy(sterowanie.target).add(odstep);
+    if (wraca && sterowanie.target.distanceTo(SRODEK) < 0.03 && Math.abs(odstep.length() - dyst) < 0.05) wraca = false;
+  }
+
   // ── pętla ──
   const zegar = new THREE.Clock();
   const poprzednie = new Map<string, THREE.Vector3>();
   renderer.setAnimationLoop(() => {
     const dt = Math.min(zegar.getDelta(), 0.1), czas = zegar.elapsedTime;
-    sterowanie.update();
+    sterowanie.update(); prowadzKamere(dt);
     oltarz.krok(dt, czas);
     krysztal.rotation.y = czas * 0.8; krysztal.position.y = 1.25 + Math.sin(czas * 1.6) * 0.06;
     (wiazka.material as THREE.MeshBasicMaterial).opacity = 0.18 + Math.sin(czas * 1.3) * 0.05;
