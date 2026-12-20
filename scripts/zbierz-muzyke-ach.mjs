@@ -47,7 +47,8 @@ for (const k of katalogi) {
   const zrodlo = path.join(ALBUM, k, 'original.mp3');
   if (!fsSync.existsSync(zrodlo)) continue;
   const meta = JSON.parse(await fs.readFile(path.join(ALBUM, k, 'meta.json'), 'utf8').catch(() => '{}'));
-  const plik = `${String(++n).padStart(2, '0')}.mp3`;
+  const plik = `${String(Number(k.slice(0, 3))).padStart(2, '0')}.mp3`;   // NN = numer albumu (tak samo nazywa most, D3)
+  n++;
   const wyj = path.join(cele[0], plik);
   await uruchom('ffmpeg', ['-y', '-v', 'error', '-i', zrodlo, '-map_metadata', '-1', '-vn', '-c:a', 'libmp3lame', '-b:a', '128k', wyj]);
   for (const d of cele.slice(1)) await fs.copyFile(wyj, path.join(d, plik));
