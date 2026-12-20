@@ -43,6 +43,8 @@ export interface MuzykaAch {
   stan(): StanMuzykiAch;
   tytul(): string;
   przelaczCisze(): void;
+  /** 🎬 film na ekranie: wstrzymaj (true) / wznów (false) — bez ruszania zapisu ciszy */
+  wstrzymaj(tak: boolean): void;
   /** callback przy każdej zmianie utworu / stanu (napis „🎵 …”) */
   naZmiane(f: () => void): void;
 }
@@ -50,7 +52,7 @@ export interface MuzykaAch {
 /** Odtwarzacz: jeden utwór w pętli (menu) albo lista po kolei od `start` (arena). */
 export function utworzMuzykeAch(utwory: Utwor[], { petla = false, start = 0, glosnosc = 0.45 } = {}): MuzykaAch {
   let sluchacz: () => void = () => {};
-  if (!utwory.length) return { stan: () => 'brak', tytul: () => '', przelaczCisze() {}, naZmiane() {} };
+  if (!utwory.length) return { stan: () => 'brak', tytul: () => '', przelaczCisze() {}, wstrzymaj() {}, naZmiane() {} };
   const audio = new Audio();
   audio.preload = 'auto';
   audio.loop = petla && utwory.length === 1;
@@ -97,6 +99,7 @@ export function utworzMuzykeAch(utwory: Utwor[], { petla = false, start = 0, glo
       else { localStorage.setItem(KLUCZ_CISZY, '1'); audio.pause(); stan = 'cisza'; }
       sluchacz();
     },
+    wstrzymaj(tak) { if (stan !== 'gra') return; if (tak) audio.pause(); else void audio.play().catch(() => {}); },
     naZmiane(f) { sluchacz = f; },
   };
 }

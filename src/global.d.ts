@@ -2,6 +2,8 @@
 export {};
 declare global {
   interface Window {
+    /** 🎼 muzyka meczu ACH SQUER (film zwycięstwa ją wstrzymuje) */
+    __muzykaAch?: { wstrzymaj(tak: boolean): void };
     /** Tylko z ?test: n klatek po dt sekund, bez czekania na przeglądarkę. */
     __klatki?: (n: number, dt?: number) => { x: number; z: number };
     __gra: {

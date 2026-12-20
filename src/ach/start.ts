@@ -10,6 +10,7 @@ import { t, JEZYK, ustawJezyk } from '../jezyk.ts';
 import { otworzPanel } from '../towarzysz/panel.ts';
 import { wczytajListe, utworzMuzykeAch, type MuzykaAch } from './muzyka.ts';
 import { adresMeczu, type OpcjeMeczu } from './adres.ts';
+import { tloFilmowe, pokazFilm, FILM } from './filmy.ts';
 
 export { adresMeczu };
 
@@ -40,6 +41,7 @@ export async function pokazStartAch(el: HTMLElement) {
   for (let i = 0; i < 7; i++) { const k = nowy('span', 'kula-startu'); k.style.setProperty('--i', String(i)); tlo.append(k); }
   const plansza = nowy('div', 'ach-plansza-tla');
   tlo.append(plansza);
+  tloFilmowe(tlo);   // 🎬 ASq1: cicha Sala Areny w pętli za menu
   const scena = nowy('div', 'scena-startu');
   el.append(tlo, scena);
 
@@ -123,7 +125,10 @@ export async function pokazStartAch(el: HTMLElement) {
       jezyki.append(b);
     }
     const dol = nowy('div', 'ach-dol');
-    dol.append(panel, room);
+    const zwiastun = nowy('button', 'intro-startu', t('🎬 Zwiastun', '🎬 Trailer'));
+    zwiastun.type = 'button';
+    zwiastun.addEventListener('click', () => void pokazFilm(FILM('zwiastun'), { start: () => muzyka.wstrzymaj(true), koniec: () => muzyka.wstrzymaj(false) }));
+    dol.append(zwiastun, panel, room);
     scena.append(jezyki, naglowek, przyciski, ust, dol);
   };
   menu();
@@ -145,6 +150,7 @@ export async function muzykaMeczu(ziarno: number): Promise<void> {
     napis.textContent = m.stan() === 'gra' && m.tytul() ? `🎵 ${m.tytul()}` : '';
     (window.__gra as unknown as Record<string, unknown>).muzyka = m.stan();
   };
+  window.__muzykaAch = m;
   m.naZmiane(odswiez);
   cisza.addEventListener('click', (e) => { e.stopPropagation(); m.przelaczCisze(); });
   addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'm' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) m.przelaczCisze(); });

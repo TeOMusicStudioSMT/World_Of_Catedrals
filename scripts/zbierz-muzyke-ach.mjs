@@ -5,6 +5,7 @@
  *   · public/katalog/muzyka/ach-squer/lista.json — {menu, arena[]} z `meta.rola` (menu | arena; brak roli = arena),
  *   · to samo w dist/, gdy gra jest zbudowana (most serwuje dist bez przebudowy).
  * Pliki mp3 NIE idą do gita (public/katalog/ w .gitignore). Uruchom z katalogu gry: `node scripts/zbierz-muzyke-ach.mjs`.
+ *   · public/katalog/filmy/ach-squer/{sala,zwiastun,piedestal}.mp4 — z Składnicy `Filmy/Ach_Squer` (ASq1, ASq2+3, druga połowa ASq2+3),
  * Album rośnie (D3: Pracownia Dźwięku dokłada utwory) — skrypt bierze wszystko, co w nim leży, po numerze.
  */
 import fs from 'node:fs/promises';
@@ -18,6 +19,23 @@ const GRA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GENESIS = path.resolve(GRA, '..', '..', 'TeO_Genesis');
 const ALBUM = path.join(process.env.OTAKOS_MUZYKA || path.join(GENESIS, '_OtakOs_Muzyka'), 'ACH SQUER');
 const uruchom = promisify(execFile);
+const KLIPY = path.join(process.env.OTAKOS_SKLADNICA || path.join(GENESIS, '_OtakOs_Assety'), 'Filmy', 'Ach_Squer');
+
+// 🎬 filmy: 720p H.264 CRF 28 + faststart, AAC 96k (jak klipy RooM)
+const FILMY = [['sala', 'ASq1.mp4', []], ['zwiastun', 'ASq2+3.mp4', []], ['piedestal', 'ASq2+3.mp4', ['-ss', '10']]];
+const celeFilmow = ['public', 'dist'].map((b) => path.join(GRA, b, 'katalog', 'filmy', 'ach-squer')).filter((d, i) => i === 0 || fsSync.existsSync(path.join(GRA, 'dist')));
+for (const d of celeFilmow) await fs.mkdir(d, { recursive: true });
+let filmow = 0;
+for (const [nazwa, zrodlo, ciecie] of FILMY) {
+  const wej = path.join(KLIPY, zrodlo);
+  if (!fsSync.existsSync(wej)) continue;
+  const wyj = path.join(celeFilmow[0], `${nazwa}.mp4`);
+  await uruchom('ffmpeg', ['-y', '-v', 'error', ...ciecie, '-i', wej, '-map_metadata', '-1', '-c:v', 'libx264', '-preset', 'slow', '-crf', '28', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+    ...(nazwa === 'sala' ? ['-an'] : ['-c:a', 'aac', '-b:a', '96k']), wyj]);
+  for (const d of celeFilmow.slice(1)) await fs.copyFile(wyj, path.join(d, `${nazwa}.mp4`));
+  filmow++;
+}
+console.log(`ACH SQUER: filmy ${filmow}/${FILMY.length} → ${celeFilmow.map((d) => path.relative(GRA, d)).join(', ')}`);
 
 const katalogi = (await fs.readdir(ALBUM).catch(() => [])).filter((d) => /^\d{3}_/.test(d)).sort();
 if (!katalogi.length) { console.log(`Album pusty albo go nie ma: ${ALBUM}`); process.exit(0); }

@@ -709,7 +709,7 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
       p.nr.material.opacity = zdobyta ? 0.45 : 1;
     });
     if (stan.faza === 'koniec') {
-      el('arena-koniec').style.display = 'block';
+      el('arena-koniec').style.display = 'block'; filmZwyciestwa();
       const r = rekordSolo();
       const rank = stan.zasady === 'taktyczny' ? `<p class="rekord">${rankingChwaly(stan).map((r, i) => `${i + 1}. ${r.nazwa} — 🏅 ${r.chwala}`).join('<br>')}</p>` : '';
       el('arena-koniec').innerHTML = `<h3>${stan.zwyciezca === JA ? t('Wygrana', 'Victory') : stan.zwyciezcy?.includes(JA) ? t('🤝 Wspólna wygrana', '🤝 Shared victory') : RAZEM && stan.zwyciezca === 'ai' ? t('Wygrywa Towarzysz AI', 'The AI Companion wins') : stan.zwyciezca ? t('Porażka', 'Defeat') : t('Remis', 'Draw')}</h3><p>${stan.koniecPowod}</p>${rank}
@@ -1016,6 +1016,18 @@ export async function startAreny(kontener: HTMLElement, parametry: URLSearchPara
     odstep.setLength(THREE.MathUtils.lerp(odstep.length(), dyst, k));
     kamera.position.copy(sterowanie.target).add(odstep);
     if (wraca && sterowanie.target.distanceTo(SRODEK) < 0.03 && Math.abs(odstep.length() - dyst) < 0.05) wraca = false;
+  }
+
+  // 🎬 ACH SQUER: po wygranej (moja, wspólna albo Towarzysza w parze) raz film złotej kolumny Piedestału (ASq3); karta końca czeka pod nim
+  let filmPokazany = false;
+  function filmZwyciestwa() {
+    if (filmPokazany || document.body.dataset.gra !== 'ach') return;
+    filmPokazany = true;
+    if (stan.zwyciezca !== JA && !stan.zwyciezcy?.includes(JA) && !(RAZEM && stan.zwyciezca === 'ai')) return;
+    void import('../ach/filmy.ts').then(({ pokazFilm, FILM }) => {
+      const m = window.__muzykaAch;
+      return pokazFilm(FILM('piedestal'), { start: () => m?.wstrzymaj(true), koniec: () => m?.wstrzymaj(false) });
+    });
   }
 
   // ── pętla ──

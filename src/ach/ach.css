@@ -23,3 +23,9 @@ body[data-gra="ach"] .jezyk-startu button.wybrany { background: rgba(30, 120, 11
 .ach-utwor-meczu { right: 58px; bottom: 116px; z-index: 7; }
 .ach-utwor:empty { display: none; }
 #menu.ach-menu { top: auto; right: auto; left: 12px; bottom: 12px; z-index: 8; }
+.ach-tlo-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s; filter: saturate(.9) brightness(.55); }
+.ach-tlo-film.gra { opacity: 1; }
+body[data-gra="ach"] .tlo-startu:has(.ach-tlo-film.gra) .ach-plansza-tla { opacity: .18; }
+.ach-film { position: fixed; inset: 0; z-index: 60; background: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.ach-film video { width: 100%; height: 100%; object-fit: contain; }
+.ach-film button { position: absolute; right: 18px; bottom: 18px; padding: 8px 14px; border-radius: 8px; font: inherit; color: #eafffb; background: rgba(10, 30, 38, .8); border: 1px solid rgba(126, 232, 220, .5); cursor: pointer; }
