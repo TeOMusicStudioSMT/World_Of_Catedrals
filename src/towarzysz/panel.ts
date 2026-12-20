@@ -8,7 +8,7 @@ import { utworzGracza } from '../silnik/ruch.ts';
 import { nalozSkorke, utworzAure, WYGLAD_SKOREK, type AuraPostaci } from '../silnik/postac.ts';
 import { zalozBohatera, POSTACI, type Bohater } from '../silnik/bohater.ts';
 import {
-  SILNIKI, OPIS_SILNIKA, SKORKI, czytajUstawienia, zapiszUstawienia, czytajKlucz, zapiszKlucz, zapomnijWszystkieKlucze,
+  SILNIKI, OPIS_SILNIKA, TYLKO_PRZEZ_KATEDRE, SKORKI, czytajUstawienia, zapiszUstawienia, czytajKlucz, zapiszKlucz, zapomnijWszystkieKlucze,
   POSTACIE, STWORKI, sprawdzPolaczenie, parujZKatedra, wybierzModelGry, ZE_SKARBCA, type Silnik, type Skorka, type Ustawienia, type IdPostaci, type IdStworka, type CialoAI,
 } from './ustawienia.ts';
 import { adresGry, KLUCZ_OSTATNIEGO } from '../start/ekranStartowy.ts';
@@ -134,7 +134,7 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
   const pokazPola = () => {
     const chmura = u.silnik !== 'lokalny';
     adres.hidden = u.silnik !== 'custom';
-    klucz.hidden = zapamietaj.hidden = ostrzezenie.hidden = !chmura;
+    klucz.hidden = zapamietaj.hidden = ostrzezenie.hidden = !chmura || TYLKO_PRZEZ_KATEDRE.includes(u.silnik);
     klucz.value = czytajKlucz(u.silnik);
     klucz.placeholder = u.silnik === 'custom' ? t('Klucz API (jeśli serwer go wymaga)', 'API key (if the server needs one)') : t('Klucz API — puste = klucz ze Skarbca Katedry', 'API key — empty = key from the Cathedral Vault');
   };
@@ -304,7 +304,7 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
     if (teraz.silnik === 'lokalny') {
       const w = await parujZKatedra();   // to samo co 🔗 — bez klikania „Sprawdź” przed każdą grą
       ok = w.ok; powod = w.tekst; teraz = w.ustawienia;
-    } else if (!czytajKlucz(teraz.silnik) && ZE_SKARBCA.includes(teraz.silnik)) {
+    } else if ((!czytajKlucz(teraz.silnik) || TYLKO_PRZEZ_KATEDRE.includes(teraz.silnik)) && ZE_SKARBCA.includes(teraz.silnik)) {
       // 🏛️ klucz ze Skarbca: most sprawdza dostawcę i sam dobiera model, gdy pusty albo z innego silnika
       const w = await sprawdzPolaczenie(teraz, '');
       ok = w.ok; powod = w.tekst;

@@ -80,7 +80,7 @@ export function zbudujPrompt(w: Widok, dziennik: readonly WpisBiegu[], o: { krok
   return `${tekst}\n\n${t('Twój ruch (jeden obiekt JSON):', 'Your move (one JSON object):')}`;
 }
 
-export interface Polaczenie { u: Ustawienia; klucz: string }
+export interface Polaczenie { u: Ustawienia; klucz: string; /** false = model dobrany przez most zostaje w `u`, nie w Panelu (D5 pojedynek) */ zapamietaj?: boolean }
 
 /** Jedno zapytanie do modelu; zwraca surowy tekst odpowiedzi. Błąd = wyjątek z powodem po polsku. */
 export async function zapytajModel(p: Polaczenie, system: string, prompt: string, signal?: AbortSignal): Promise<string> {
@@ -108,7 +108,7 @@ export async function zapytajModel(p: Polaczenie, system: string, prompt: string
     if (r.status === 404 && !j.message) throw new Error(t('most nie zna jeszcze Skarbca — zrestartuj most albo wpisz klucz w Panelu', 'the bridge does not know the Vault yet — restart it or enter a key in the Panel'));
     if (!r.ok || !j.success) throw new Error(`most: ${j.message ?? r.status}`);
     // most wybrał inny model (pusty albo z Ollamy) → zapamiętaj, żeby pasek i nagranie mówiły prawdę
-    if (j.model && j.model !== u.model) { u.model = j.model; zapiszUstawienia({ ...czytajUstawienia(), model: j.model }); }
+    if (j.model && j.model !== u.model) { u.model = j.model; if (p.zapamietaj !== false) zapiszUstawienia({ ...czytajUstawienia(), model: j.model }); }
     return j.tekst ?? '';
   }
   if (!u.model) throw new Error(t('wybierz model w Panelu Katedry AI', 'choose a model in the Cathedral AI Panel'));

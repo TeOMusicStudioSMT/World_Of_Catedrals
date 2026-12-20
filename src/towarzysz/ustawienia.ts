@@ -12,10 +12,10 @@
 import { t } from '../jezyk.ts';
 import { MOST } from '../silnik/adresy.ts';
 
-export const SILNIKI = ['lokalny', 'gemini', 'groq', 'gpt', 'custom'] as const;
+export const SILNIKI = ['lokalny', 'gemini', 'groq', 'gpt', 'claude', 'custom'] as const;
 export type Silnik = typeof SILNIKI[number];
 export const OPIS_SILNIKA: Record<Silnik, string> = {
-  lokalny: t('🏠 Lokalny (Most / Ollama)', '🏠 Local (Bridge / Ollama)'), gemini: '☁️ Gemini', groq: '☁️ Groq', gpt: '☁️ GPT (OpenAI)', custom: t('☁️ Własny adres (zgodny z OpenAI)', '☁️ Custom address (OpenAI-compatible)'),
+  lokalny: t('🏠 Lokalny (Most / Ollama)', '🏠 Local (Bridge / Ollama)'), gemini: '☁️ Gemini', groq: '☁️ Groq', gpt: '☁️ GPT (OpenAI)', claude: t('☁️ Claude (Anthropic, przez Katedrę)', '☁️ Claude (Anthropic, via the Cathedral)'), custom: t('☁️ Własny adres (zgodny z OpenAI)', '☁️ Custom address (OpenAI-compatible)'),
 };
 
 export const SKORKI = ['pierwotna', 'mosiadz', 'lod', 'obsydian', 'witraz'] as const;
@@ -38,8 +38,10 @@ const kluczApi = (s: Silnik) => `room-companion:klucz:${s}`;
 const DOMYSLNE: Ustawienia = { silnik: 'lokalny', model: '', adres: '', skorka: 'pierwotna', postac: 'kapitan', cialoAI: 'los', zapamietajKlucz: false };
 
 /** Silniki, które bez klucza w przeglądarce biorą klucz ze Skarbca Katedry (most). */
-export const ZE_SKARBCA: readonly Silnik[] = ['gemini', 'groq', 'gpt'];
-export const przezKatedre = (s: Silnik, klucz: string) => !klucz && ZE_SKARBCA.includes(s);
+export const ZE_SKARBCA: readonly Silnik[] = ['gemini', 'groq', 'gpt', 'claude'];
+/** ☁️🧠 Claude (D5) idzie ZAWSZE przez most: klucz Anthropic zostaje w Skarbcu, przeglądarka go nie dostaje. */
+export const TYLKO_PRZEZ_KATEDRE: readonly Silnik[] = ['claude'];
+export const przezKatedre = (s: Silnik, klucz: string) => TYLKO_PRZEZ_KATEDRE.includes(s) || (!klucz && ZE_SKARBCA.includes(s));
 
 export function czytajUstawienia(): Ustawienia {
   let u: Partial<Ustawienia> = {};
