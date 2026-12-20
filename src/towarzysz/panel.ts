@@ -3,13 +3,14 @@
  * Faza 2: „🔗 Paruj z własną Katedrą” (jedno kliknięcie: Most + Ollama + model do gry) i start trybu oglądania.
  */
 import { t, liczba } from '../jezyk.ts';
+import { GOSC_PRZEZ_TUNEL } from '../silnik/adresy.ts';
 import * as THREE from 'three';
 import { utworzGracza } from '../silnik/ruch.ts';
 import { nalozSkorke, utworzAure, WYGLAD_SKOREK, type AuraPostaci } from '../silnik/postac.ts';
 import { zalozBohatera, POSTACI, type Bohater } from '../silnik/bohater.ts';
 import {
   SILNIKI, OPIS_SILNIKA, TYLKO_PRZEZ_KATEDRE, SKORKI, czytajUstawienia, zapiszUstawienia, czytajKlucz, zapiszKlucz, zapomnijWszystkieKlucze,
-  POSTACIE, STWORKI, sprawdzPolaczenie, parujZKatedra, wybierzModelGry, ZE_SKARBCA, type Silnik, type Skorka, type Ustawienia, type IdPostaci, type IdStworka, type CialoAI,
+  POSTACIE, STWORKI, sprawdzPolaczenie, parujZKatedra, TEKST_GOSCIA, wybierzModelGry, ZE_SKARBCA, type Silnik, type Skorka, type Ustawienia, type IdPostaci, type IdStworka, type CialoAI,
 } from './ustawienia.ts';
 import { adresGry, KLUCZ_OSTATNIEGO } from '../start/ekranStartowy.ts';
 import { zapomnijBieg, autobudowa, KLUCZ_AUTOBUDOWY } from './ogladanie.ts';
@@ -99,7 +100,7 @@ export function otworzPanel(scena: HTMLElement, wroc: () => void) {
   const pokazParowanie = () => {
     sparowano.textContent = u.silnik === 'lokalny' && u.sparowano
       ? t(`🔗 Sparowano ${new Date(u.sparowano).toLocaleDateString('pl-PL')} · model do gry: ${u.model || '—'}`, `🔗 Paired ${new Date(u.sparowano).toLocaleDateString('en-GB')} · game model: ${u.model || '—'}`)
-      : t('Jedno kliknięcie: silnik lokalny, sprawdzenie mostu i Ollamy, model do gry wybrany i zapamiętany. Nic nie wychodzi z komputera.', 'One click: local engine, bridge and Ollama check, game model picked and remembered. Nothing leaves this computer.');
+      : GOSC_PRZEZ_TUNEL ? TEKST_GOSCIA : t('Jedno kliknięcie: silnik lokalny, sprawdzenie mostu i Ollamy, model do gry wybrany i zapamiętany. Nic nie wychodzi z komputera.', 'One click: local engine, bridge and Ollama check, game model picked and remembered. Nothing leaves this computer.');
   };
   silnik.append(paruj, sparowano);
   const wybor = nowy('select');

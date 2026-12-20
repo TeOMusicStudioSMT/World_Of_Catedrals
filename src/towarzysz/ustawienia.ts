@@ -10,7 +10,13 @@
  * przez most: `/api/towarzysz/*` dzwoni do dostawcy kluczem ze Skarbca 0.00G (albo Kibla) i klucz nie trafia do gry.
  */
 import { t } from '../jezyk.ts';
-import { MOST } from '../silnik/adresy.ts';
+import { MOST, GOSC_PRZEZ_TUNEL } from '../silnik/adresy.ts';
+
+/** 401/403 z mostu oglądanego przez tunel = Straż, nie dostawca. */
+const GRA_GOSCIA = location.pathname.match(/\/(?:wizytowka\/gra|apki)\/([a-z0-9-]+)/)?.[1] ?? 'ach-squer';
+export const TEKST_GOSCIA = t(
+  `🏝️ Grasz jako gość przez tunel — silnik lokalny i klucze ze Skarbca tej Katedry są tylko dla jej właściciela. Wybierz chmurę z własnym kluczem (Gemini, Groq, GPT) albo zagraj na swojej Katedrze: http://127.0.0.1:3001/apki/${GRA_GOSCIA}/`,
+  `🏝️ You are playing as a guest through a tunnel — this Cathedral’s local engine and Vault keys are for its owner only. Pick a cloud engine with your own key (Gemini, Groq, GPT) or play on your own Cathedral: http://127.0.0.1:3001/apki/${GRA_GOSCIA}/`);
 
 export const SILNIKI = ['lokalny', 'gemini', 'groq', 'gpt', 'claude', 'custom'] as const;
 export type Silnik = typeof SILNIKI[number];
@@ -115,6 +121,7 @@ export async function sprawdzPolaczenie(u: Ustawienia, klucz: string): Promise<W
   catch (e) {
     return { ok: false, tekst: u.silnik === 'lokalny' ? t('Most nie odpowiada — czy wiesio-bridge działa?', 'The bridge does not answer — is wiesio-bridge running?') : t(`Brak odpowiedzi (sieć albo dostawca nie wpuszcza zapytań z przeglądarki): ${(e as Error).message}`, `No answer (network, or the provider blocks browser requests): ${(e as Error).message}`) };
   }
+  if ((r.status === 401 || r.status === 403) && u.silnik === 'lokalny') return { ok: false, tekst: GOSC_PRZEZ_TUNEL ? TEKST_GOSCIA : t(`Most odmówił (${r.status}) — Straż wpuszcza do Ollamy tylko tę maszynę.`, `The bridge refused (${r.status}) — the Guard lets only this machine use Ollama.`) };
   if (r.status === 401 || r.status === 403) return { ok: false, tekst: t(`Dostawca odrzucił klucz (${r.status}).`, `The provider rejected the key (${r.status}).`) };
   if (!r.ok) return { ok: false, tekst: t(`Dostawca odpowiedział błędem ${r.status}.`, `The provider answered with error ${r.status}.`) };
   let j: Record<string, unknown>;
@@ -132,6 +139,7 @@ async function sprawdzSkarbiec(u: Ustawienia): Promise<WynikPolaczenia> {
   try { r = await fetch(`${MOST}/api/towarzysz/modele/${u.silnik}`, { signal: AbortSignal.timeout(20_000) }); }
   catch { return { ok: false, tekst: t('Most nie odpowiada — czy wiesio-bridge działa? (albo wpisz własny klucz)', 'The bridge does not answer — is wiesio-bridge running? (or enter your own key)') }; }
   const j = await r.json().catch(() => ({})) as { success?: boolean; message?: string; modele?: string[]; domyslny?: string };
+  if ((r.status === 401 || r.status === 403) && GOSC_PRZEZ_TUNEL) return { ok: false, tekst: TEKST_GOSCIA };
   if (r.status === 404) return { ok: false, tekst: t('Most jeszcze nie zna kluczy ze Skarbca — zrestartuj most (albo wpisz własny klucz).', 'The bridge does not know Vault keys yet — restart the bridge (or enter your own key).') };
   if (!r.ok || !j.success) return { ok: false, tekst: j.message ?? t(`Most odpowiedział błędem ${r.status}.`, `The bridge answered with error ${r.status}.`) };
   const modele = j.modele ?? [];

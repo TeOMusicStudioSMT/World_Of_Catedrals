@@ -12,9 +12,9 @@
  * dwie odmowy z rzędu = przypomnienie listy ruchów. Licznik kroków i stopy trzyma pętla (wyrocznia.ts `bieg`
  * i tryb oglądania), nie mózg.
  */
-import { MOST } from '../../silnik/adresy.ts';
+import { MOST, GOSC_PRZEZ_TUNEL } from '../../silnik/adresy.ts';
 import { EN, t } from '../../jezyk.ts';
-import { czytajUstawienia, poprawnyAdres, przezKatedre, zapiszUstawienia, type Ustawienia } from '../ustawienia.ts';
+import { czytajUstawienia, poprawnyAdres, przezKatedre, zapiszUstawienia, TEKST_GOSCIA, type Ustawienia } from '../ustawienia.ts';
 import { czytajRuch, nazwaRuchu, type Ruch } from './ruchy.ts';
 import { opiszWidok, type Widok } from './widok.ts';
 import type { WpisBiegu, Decyzja } from './wyrocznia.ts';
@@ -96,6 +96,7 @@ export async function zapytajModel(p: Polaczenie, system: string, prompt: string
       body: JSON.stringify({ model: u.model || undefined, system, prompt, json: true }),
     });
     const j = await r.json().catch(() => ({})) as { success?: boolean; tekst?: string; message?: string };
+    if ((r.status === 401 || r.status === 403) && GOSC_PRZEZ_TUNEL) throw new Error(TEKST_GOSCIA);
     if (!r.ok || !j.success) throw new Error(`most: ${j.message ?? r.status}`);
     return j.tekst ?? '';
   }
@@ -106,6 +107,7 @@ export async function zapytajModel(p: Polaczenie, system: string, prompt: string
     });
     const j = await r.json().catch(() => ({})) as { success?: boolean; tekst?: string; model?: string; message?: string };
     if (r.status === 404 && !j.message) throw new Error(t('most nie zna jeszcze Skarbca — zrestartuj most albo wpisz klucz w Panelu', 'the bridge does not know the Vault yet — restart it or enter a key in the Panel'));
+    if ((r.status === 401 || r.status === 403) && GOSC_PRZEZ_TUNEL) throw new Error(TEKST_GOSCIA);
     if (!r.ok || !j.success) throw new Error(`most: ${j.message ?? r.status}`);
     // most wybrał inny model (pusty albo z Ollamy) → zapamiętaj, żeby pasek i nagranie mówiły prawdę
     if (j.model && j.model !== u.model) { u.model = j.model; if (p.zapamietaj !== false) zapiszUstawienia({ ...czytajUstawienia(), model: j.model }); }

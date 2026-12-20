@@ -12,6 +12,11 @@
  * (Sala Portalu z Księgi dostawała 401 na 6 bryłach); odchudzone z nich gra bierze tylko poza tą maszyną.
  */
 export const MOST = (new URLSearchParams(location.search).get('most') ?? '').replace(/\/+$/, '');
+/**
+ * 🏝️ Gość: gra przyszła przez tunel cudzej (albo własnej, ale z internetu) Katedry, a most to ten sam origin.
+ * Straż wpuszcza do Ollamy i Skarbca tylko maszynę Suwerena — gość dostaje 401, więc mówimy mu prawdę zamiast „zły klucz”.
+ */
+export const GOSC_PRZEZ_TUNEL = !MOST && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
 const katalog: { bryly: Record<string, string>; muzyka: Record<string, string> } = { bryly: {}, muzyka: {} };
 
@@ -27,7 +32,7 @@ export async function wczytajKatalog(): Promise<void> {
 const zKatalogu = (plik: string) => `katalog/${plik.split('/').map(encodeURIComponent).join('/')}`;
 
 /** Ta maszyna (most na localhost) widzi Składnicę — odchudzone bryły światów (`swiaty/lekkie/`) są tylko dla gości przez tunel. */
-const NA_MASZYNIE = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+export const NA_MASZYNIE = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
 export function adresBryly(bryla: string): string {
   const k = katalog.bryly[bryla];
