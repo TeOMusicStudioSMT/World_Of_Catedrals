@@ -44,6 +44,10 @@ export const POSTACI = {
   zebatkowiec: { nazwa: t('Zębatkowiec', 'Cogling'), krotko: 'Zębatkowiec', emoji: '⚙️', wysokosc: 1.2, rodzaj: 'stworek', opis: 'mosiężny, mechaniczny stworek z koroną z zębatek, dworny i dokładny' },
   mroznik: { nazwa: t('Mroźnik', 'Rimeling'), krotko: 'Mroźnik', emoji: '💎', wysokosc: 1.0, rodzaj: 'stworek', opis: 'puszysty biały stworek z koroną błękitnych kryształów, radosny tancerz' },
   mglawiec: { nazwa: t('Mgławiec', 'Mistling'), krotko: 'Mgławiec', emoji: '☁️', wysokosc: 1.0, rodzaj: 'stworek', opis: 'miękki fioletowy stworek z chmurki, wesoły i rozbujany' },
+  // 🐾 3 nowe Ziemiakowate z Meshy (Suweren 2026-12-20) — warianty Krzemienisty, Księżycowy, Morski
+  krzemik: { nazwa: t('Krzemik', 'Flintling'), krotko: 'Krzemik', emoji: '🔮', wysokosc: 1.0, rodzaj: 'stworek', opis: 'lśniąca różowa kula z krzemienia w złotej koronie, twarda i rozbrykana' },
+  ksiezycak: { nazwa: t('Księżycak', 'Moonling'), krotko: 'Księżycak', emoji: '🌙', wysokosc: 1.0, rodzaj: 'stworek', opis: 'czarna jak nocne niebo kula w srebrnej koronie, cicha i tańczy do rana' },
+  morzyk: { nazwa: t('Morzyk', 'Tideling'), krotko: 'Morzyk', emoji: '🌊', wysokosc: 1.0, rodzaj: 'stworek', opis: 'błękitna kula jak kropla morza w srebrnej koronie, pogodna i rozkołysana' },
 } as const;
 export type Postac = keyof typeof POSTACI;
 const plik = (p: Postac) => `katalog/postaci/${p}.glb`;

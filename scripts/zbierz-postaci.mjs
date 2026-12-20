@@ -84,6 +84,10 @@ const POSTACI = {
   zebatkowiec: { zrodlo: 'mini-teogochi-ziemiakowate-wariant-z-3d1c', poza: /^Gentlemans_Bow$/ },
   mroznik: { zrodlo: 'mini-teogochi-ziemiakowate-wariant-m-9118', poza: /^Joyful_Dance_with_Hand_Sway$/ },
   mglawiec: { zrodlo: 'mini-teogochi-mglawiec-wesola-po-7dea', poza: /^Bubble_Dance$/ },
+  // 🐾 3 nowe Ziemiakowate (Suweren 2026-12-20, 174 kr.): Krzemienisty, Księżycowy, Morski
+  krzemik: { zrodlo: 'mini-teogochi-ziemiakowate-wariant-0643', poza: /Boom_Dance/i },
+  ksiezycak: { zrodlo: 'mini-teogochi-ziemiakowate-wariant-c7df', poza: /All_Night_Dance/i },
+  morzyk: { zrodlo: 'mini-teogochi-ziemiakowate-wariant-ee67', poza: /Shake_It_Off/i },
 };
 const tylko = process.argv.slice(2);   // `node scripts/zbierz-postaci.mjs bella` — jedna postać
 
