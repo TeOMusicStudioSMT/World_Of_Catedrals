@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>ACH SQUER · Arena Katedry</title>
+    <link rel="stylesheet" href="/src/styl.css" />
+    <link rel="stylesheet" href="/src/ach/ach.css" />
+  </head>
+  <body data-gra="ach">
+    <div id="gra"></div>
+    <div id="hud" class="panel">Ładuję arenę…</div>
+    <div id="szept" class="panel" hidden></div>
+    <div id="komunikat" class="panel" hidden></div>
+    <div id="towarzysz" class="panel" hidden></div>
+    <div id="dymek" class="panel" hidden></div>
+    <div id="podpowiedz" class="panel" hidden></div>
+    <div id="dialog" class="panel" hidden></div>
+    <div id="karta" class="panel" hidden></div>
+    <div id="blad" class="panel" hidden></div>
+    <div id="start" hidden></div>
+    <a id="menu" class="panel" href="./ach-squer.html" title="Menu ACH SQUER" hidden>⌂</a>
+    <div id="pomoc" class="panel">WASD / klik: ruch · Shift: bieg · przeciągnij: obrót · kółko: przybliż · E: akcja · O: obejrzyj z bliska · M: muzyka</div>
+    <button id="odnowa" class="panel" type="button" title="Zapomnij odkrycia i skarby tego świata">↺ Od nowa</button>
+    <button id="udostepnij" class="panel" type="button" title="Link, kod albo plik tego pokoju" hidden>📤 Udostępnij</button>
+    <button id="spotify" class="panel" type="button" title="Muzyka na Spotify" hidden>🎧</button>
+    <button id="cisza" class="panel" type="button" title="Wycisz muzykę (M)" hidden>🔈</button>
+    <div id="odtwarzacz" class="panel" hidden></div>
+    <div id="film" class="panel" role="dialog" aria-label="Scena" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

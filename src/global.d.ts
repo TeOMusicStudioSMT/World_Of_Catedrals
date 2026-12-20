@@ -2,6 +2,8 @@
 export {};
 declare global {
   interface Window {
+    /** 🎼 muzyka meczu ACH SQUER (film zwycięstwa ją wstrzymuje) */
+    __muzykaAch?: { wstrzymaj(tak: boolean): void };
     /** Tylko z ?test: n klatek po dt sekund, bez czekania na przeglądarkę. */
     __klatki?: (n: number, dt?: number) => { x: number; z: number };
     __gra: {
@@ -24,6 +26,10 @@ declare global {
       /** 🐾 ciało Towarzysza AI (id stworka) i 🔎 obiekt oglądany z bliska. */
       cialo?: string;
       ogledziny?: string | null;
+      /** 📖 `ksiega-solo` = wejście z Księgi teostory.studio (tylko ten pokój, jako człowiek) */
+      tryb?: 'ksiega-solo' | null;
+      /** 🌙 bieg Towarzysza dla mostu (Nocny Bieg): kroki, koniec, Księga, wysłane odcinki */
+      bieg?: { kroki: number; limit: number; koniec: string; final: string | null; nagrywa: boolean; samodzielny: boolean; odcinki: string[]; bledyOdcinkow: { pokoj: string; tekst: string }[]; status: string; pauza: boolean };
       zasieg?: number;
       /** 🗝️ Odkrycia gracza w tym świecie (flagi escape roomu) i otwarta karta wskazówki/zagadki (id obiektu). */
       flagi?: string[];

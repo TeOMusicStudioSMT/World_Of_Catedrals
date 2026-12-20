@@ -217,6 +217,8 @@ export const MOTYWY: Record<string, ZestawMotywu> = {
   },
 };
 export type IdMotywu = keyof typeof MOTYWY;
+/** Polskie hasła sprzed nakładki EN — `haslaPoPolsku` (nakładka EN pokoju zbudowanego po polsku). */
+const HASLA_PL: Record<string, string[]> = Object.fromEntries(Object.entries(MOTYWY).map(([id, m]) => [id, [...m.hasla]]));
 // 🌐 EN: te same motywy, podpisane po angielsku (listy tej samej długości — szczegóły w generatorEn.ts)
 if (EN) for (const [id, m] of Object.entries(MOTYWY)) {
   const e = MOTYWY_EN[id];
@@ -227,6 +229,15 @@ if (EN) for (const [id, m] of Object.entries(MOTYWY)) {
 }
 
 export const ID_MOTYWOW = Object.keys(MOTYWY) as IdMotywu[];
+
+/**
+ * 🌐 Hasła z powrotem po polsku (tylko proces nakładki EN, Budowniczy 2026-12-18). Angielskie hasło ma inną liczbę
+ * liter, a tasowanie liter zużywa los — rozstawienie by się rozjechało. Z polskim hasłem EN-owy generator stawia TEN
+ * SAM pokój co polski (te same id, pozycje, odpowiedzi), różnią się tylko napisy — z nich powstaje `<pokój>.en.json`.
+ */
+export function haslaPoPolsku(): void {
+  for (const [id, m] of Object.entries(MOTYWY)) if (HASLA_PL[id]) m.hasla = [...HASLA_PL[id]];
+}
 
 /** mulberry32 — mały, szybki i ten sam w każdej przeglądarce */
 function generatorLiczb(ziarno: number) {

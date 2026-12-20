@@ -10,14 +10,16 @@ const imp = (p) => import(pathToFileURL(path.join(GRA, p)).href);
 globalThis.location ??= { search: '', hash: '', pathname: '/' };
 const pamiec = new Map();
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => pamiec.get(k) ?? null, setItem: (k, v) => pamiec.set(k, String(v)), removeItem: (k) => pamiec.delete(k) } });
-const { sparowanaZKatedra, wybierzKodek, zlozScenariusz } = await imp('src/towarzysz/nagrywarka.ts');
+const { nagrywarkaDostepna, wybierzKodek, zlozScenariusz } = await imp('src/towarzysz/nagrywarka.ts');
 
-test('🔴 tylko z Katedrą sparowaną lokalnie', () => {
-  assert.equal(sparowanaZKatedra(), false, 'bez parowania');
-  localStorage.setItem('room-companion:ustawienia', JSON.stringify({ silnik: 'gemini', sparowano: '2026-12-16T10:00:00.000Z' }));
-  assert.equal(sparowanaZKatedra(), false, 'chmura to nie własna Katedra');
+test('🔴 lokalny po parowaniu albo silnik chmury', () => {
+  assert.equal(nagrywarkaDostepna(), false, 'lokalny bez parowania');
+  localStorage.setItem('room-companion:ustawienia', JSON.stringify({ silnik: 'gemini' }));
+  assert.equal(nagrywarkaDostepna(), true, 'chmura (Skarbiec) też nagrywa — paczka i tak w moście');
+  localStorage.setItem('room-companion:ustawienia', JSON.stringify({ silnik: 'groq' }));
+  assert.equal(nagrywarkaDostepna(), true);
   localStorage.setItem('room-companion:ustawienia', JSON.stringify({ silnik: 'lokalny', sparowano: '2026-12-16T10:00:00.000Z' }));
-  assert.equal(sparowanaZKatedra(), true);
+  assert.equal(nagrywarkaDostepna(), true);
   localStorage.removeItem('room-companion:ustawienia');
 });
 
@@ -25,6 +27,10 @@ test('kodek: vp9 → vp8 → webm, a bez WebM pusto', () => {
   assert.equal(wybierzKodek(() => true), 'video/webm;codecs=vp9');
   assert.equal(wybierzKodek((t) => !t.includes('vp9')), 'video/webm;codecs=vp8');
   assert.equal(wybierzKodek(() => false), '');
+  // 🔊 z dźwiękiem gry: obraz + Opus; bez Opusa w przeglądarce zostaje ogólny webm
+  assert.equal(wybierzKodek(() => true, true), 'video/webm;codecs=vp9,opus');
+  assert.equal(wybierzKodek((t) => !t.includes('vp9'), true), 'video/webm;codecs=vp8,opus');
+  assert.equal(wybierzKodek((t) => !t.includes('opus'), true), 'video/webm');
 });
 
 test('scenariusz: wersja 1, czas nigdy się nie cofa, wynik i bieg na miejscu', () => {

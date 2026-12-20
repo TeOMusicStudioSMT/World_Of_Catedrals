@@ -37,17 +37,35 @@ export const POSTACI = {
   miniziarna: { nazwa: t('Mini-Ziarna', 'Mini-Seeds'), krotko: 'Mini-Ziarna', emoji: '🌱', wysokosc: 1.0, rodzaj: 'stworek', opis: 'kulisty stworek z puszystej zieleni z kiełkami na głowie, wytrwały' },
   ziemiak: { nazwa: t('Ziemiakowate', 'Earthling'), krotko: 'Ziemiak', emoji: '🥔', wysokosc: 1.0, rodzaj: 'stworek', opis: 'mała, kulista bulwa z ziemi, uparta i ciepła' },
   babelwielka: { nazwa: t('Bąbel-Świnia Wielka', 'Great Bubble-Pig'), krotko: 'Bąbel Wielki', emoji: '🐽', wysokosc: 1.2, rodzaj: 'stworek', opis: 'duża, lśniąca świnia-bąbel, spokojna i odważna' },
+  // 🐾 6 stworków AI z Meshy (Suweren 2026-12-19) — każdy ma własny ruch `poza` na planszy
+  szronik: { nazwa: t('Szronik', 'Frostling'), krotko: 'Szronik', emoji: '❄️', wysokosc: 1.0, rodzaj: 'stworek', opis: 'pękaty stworek ze śniegu i lodu z kryształowym czubkiem, pogodny i rozgrzewa się pajacykami' },
+  klepsydrak: { nazwa: t('Klepsydrak', 'Hourglassling'), krotko: 'Klepsydrak', emoji: '⏳', wysokosc: 1.1, rodzaj: 'stworek', opis: 'zwinna klepsydra na sprężystych nóżkach, pilnuje czasu i kręci się jak bąk' },
+  lsniczek: { nazwa: t('Lśniczek', 'Glimmerling'), krotko: 'Lśniczek', emoji: '👁️', wysokosc: 1.1, rodzaj: 'stworek', opis: 'stworek z przezroczystej skóry z jednym świecącym okiem, ciekawski i wiecznie zdziwiony' },
+  zebatkowiec: { nazwa: t('Zębatkowiec', 'Cogling'), krotko: 'Zębatkowiec', emoji: '⚙️', wysokosc: 1.2, rodzaj: 'stworek', opis: 'mosiężny, mechaniczny stworek z koroną z zębatek, dworny i dokładny' },
+  mroznik: { nazwa: t('Mroźnik', 'Rimeling'), krotko: 'Mroźnik', emoji: '💎', wysokosc: 1.0, rodzaj: 'stworek', opis: 'puszysty biały stworek z koroną błękitnych kryształów, radosny tancerz' },
+  mglawiec: { nazwa: t('Mgławiec', 'Mistling'), krotko: 'Mgławiec', emoji: '☁️', wysokosc: 1.0, rodzaj: 'stworek', opis: 'miękki fioletowy stworek z chmurki, wesoły i rozbujany' },
+  // 🐾 3 nowe Ziemiakowate z Meshy (Suweren 2026-12-20) — warianty Krzemienisty, Księżycowy, Morski
+  krzemik: { nazwa: t('Krzemik', 'Flintling'), krotko: 'Krzemik', emoji: '🔮', wysokosc: 1.0, rodzaj: 'stworek', opis: 'lśniąca różowa kula z krzemienia w złotej koronie, twarda i rozbrykana' },
+  ksiezycak: { nazwa: t('Księżycak', 'Moonling'), krotko: 'Księżycak', emoji: '🌙', wysokosc: 1.0, rodzaj: 'stworek', opis: 'czarna jak nocne niebo kula w srebrnej koronie, cicha i tańczy do rana' },
+  morzyk: { nazwa: t('Morzyk', 'Tideling'), krotko: 'Morzyk', emoji: '🌊', wysokosc: 1.0, rodzaj: 'stworek', opis: 'błękitna kula jak kropla morza w srebrnej koronie, pogodna i rozkołysana' },
 } as const;
 export type Postac = keyof typeof POSTACI;
 const plik = (p: Postac) => `katalog/postaci/${p}.glb`;
-export type Akcja = 'mowi' | 'macha' | 'podnosi' | 'oglada';
-const JEDNORAZOWE: readonly string[] = ['mowi', 'macha', 'podnosi', 'oglada'];
+/** Ruchy jednorazowe; arena (A5b/A5c): cieszy, oberwal, skacze, poza (własny ruch stworka na planszy). */
+export type Akcja = 'mowi' | 'macha' | 'podnosi' | 'oglada' | 'cieszy' | 'oberwal' | 'skacze' | 'poza';
+const JEDNORAZOWE: readonly string[] = ['mowi', 'macha', 'podnosi', 'oglada', 'cieszy', 'oberwal', 'skacze', 'poza'];
+/** Zapas, gdy postać nie ma klipu: radość = machanie. */
+const ZAPAS: Partial<Record<Akcja, Akcja>> = { oglada: 'podnosi', podnosi: 'oglada', cieszy: 'macha' };
 
 export interface Bohater {
   /** Co klatkę: dt i prędkość pozioma gracza (m/s). */
   krok(dt: number, predkosc: number): void;
   /** Ruch jednorazowy (rozmowa, zebranie skarbu, 🔎 podniesienie i oglądanie z bliska). */
   akcja(a: Akcja): void;
+  /** Czy postać ma własny klip (bez zapasu) — np. `poza` mają tylko stworki AI. */
+  ma(a: Akcja): boolean;
+  /** Czy gra teraz ruch jednorazowy. */
+  zajety(): boolean;
   usun(): void;
 }
 
@@ -112,11 +130,13 @@ export async function zalozBohatera(grupa: THREE.Group, postac: Postac = 'kapita
       mikser.update(Math.min(dt, 0.1));
     },
     akcja(n) {
-      const a = akcje.get(n) ?? (n === 'oglada' ? akcje.get('podnosi') : n === 'podnosi' ? akcje.get('oglada') : undefined);   // 🔎 podnosi ⇄ oglada: zastępują się nawzajem
+      const a = akcje.get(n) ?? (ZAPAS[n] ? akcje.get(ZAPAS[n]!) : undefined);   // 🔎 podnosi ⇄ oglada, cieszy → macha
       if (!a) return;
       if (a === teraz) a.reset().play(); else przejdz(n, 0.2);
       jednorazowa = a;
     },
+    ma: (n) => akcje.has(n),
+    zajety: () => !!jednorazowa,
     usun() { mikser.stopAllAction(); grupa.remove(nosiciel); for (const c of pionek) c.visible = true; },
   };
 }

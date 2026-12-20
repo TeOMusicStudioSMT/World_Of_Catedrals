@@ -4,7 +4,7 @@
 import { nalozNaPokoj, nalozNaSwiat } from './silnik/tlumaczenie.ts';
 import { t, EN } from './jezyk.ts';
 import * as THREE from 'three';
-import { oczyscManifest, type ManifestPokoju, type Obiekt } from './silnik/manifest.ts';
+import { oczyscManifest, MUZYKA, type ManifestPokoju, type Obiekt } from './silnik/manifest.ts';
 import { zbudujPokoj, napisTablicy, type ElementPokoju } from './silnik/pokoj.ts';
 import { rysujPlansze } from './silnik/plansza.ts';
 import { utworzGracza, krokRuchu, ustawKamere, zatrzymaj, type Kamera } from './silnik/ruch.ts';
@@ -26,6 +26,7 @@ import { SWIAT_GRACZA } from './silnik/generator.ts';
 import { wczytajPokoj, znajdzMojPokoj, spakuj } from './silnik/udostepnianie.ts';
 import { kartaKreatora, kartaUdostepnij } from './silnik/kreator.ts';
 import { kartaSklepu } from './silnik/sklepPokojow.ts';
+import { kartaKsiegiAI } from './towarzysz/kartaKsiegi.ts';
 import { utworzSpotify, utworzFilmy } from './silnik/media.ts';
 import { spotifyPokoju } from './silnik/albumy.ts';
 import { nalozSkorke, utworzAure } from './silnik/postac.ts';
@@ -34,11 +35,12 @@ import { kartaOgledzin, daSiePodniesc } from './silnik/ogledziny.ts';
 import { wybierzCialo } from './towarzysz/cialo.ts';
 import { czytajUstawienia, czytajKlucz } from './towarzysz/ustawienia.ts';
 import { zapytajModel } from './towarzysz/agent/model.ts';
+import { zapamietajSlowo } from './arena/przedmiotBiegu.ts';
 import { zasil, zbierzOdkrycia } from './towarzysz/punkty.ts';
 import { aura as auraNasiona } from './towarzysz/drzewko.ts';
 import { pokazStart, adresGry, KLUCZ_OSTATNIEGO } from './start/ekranStartowy.ts';
 import { utworzSwiatGry } from './towarzysz/agent/wGrze.ts';
-import { uruchomOgladanie, czytajBieg, nowyBieg, zapomnijBieg, type Ogladanie } from './towarzysz/ogladanie.ts';
+import { uruchomOgladanie, czytajBieg, nowyBieg, zapomnijBieg, zapiszBieg, arenaBiegu, zasadyBiegu, type Ogladanie } from './towarzysz/ogladanie.ts';
 
 interface Swiat { id: string; nazwa: string; opis?: string; start: string; pokoje?: string[]; /** 🎧 domyślny album świata (pokój może nadpisać) */ spotify?: string }
 
@@ -64,7 +66,23 @@ const parametry = new URLSearchParams(location.search);
  */
 const PROBA = parametry.get('probaJson');
 /** 🤖 Tryb oglądania (Faza 2c): Towarzysz gra sam, na WŁASNYM zapisie (`towarzysz.<świat>`) — Twoje odkrycia, skarby, Paszport i Nasiono zostają nietknięte. */
-const AGENT = parametry.has('towarzysz') && PROBA === null;
+/**
+ * 📖 Tryb Księgi (Suweren 2026-12-17): `?pokoj=<id>&tryb=ksiega-solo` z kupionej Księgi eskapady na teostory.studio —
+ * TYLKO ten pokój i TYLKO człowiek: bez menu, przejść do innych pokoi, bram, kreatora, sklepu, Towarzysza AI i
+ * rozmów z modelem (oględziny, Ołtarz Słowa). Każda zablokowana droga mówi wprost, że pełnia jest z własną Katedrą.
+ * UCZCIWIE: to blokada w kodzie gry (zmiana adresu ją zdejmuje), nie zabezpieczenie po stronie serwera.
+ */
+export const SOLO = parametry.get('tryb') === 'ksiega-solo' && PROBA === null;
+const AGENT = parametry.has('towarzysz') && PROBA === null && !SOLO;
+/**
+ * 🧍 Postać z Księgi (Suweren 2026-12-19: „stała przypisana… grać tylko tą postacią co bot… trzymać się historii”):
+ * `?cialo=<id>` w trybie Księgi = ciało, którym Towarzysz AI przeszedł ten pokój w nagraniu. Czytelnik gra nim i
+ * nie wybiera innego (Panel i menu są w trybie Księgi zamknięte). Nieznane id = postać z Panelu, jak dotąd.
+ */
+const CIALO_KSIEGI = (() => {
+  const c = parametry.get('cialo') ?? '';
+  return SOLO && Object.hasOwn(POSTACI, c) ? c as keyof typeof POSTACI : null;
+})();
 const KADR = (() => {
   const t = (parametry.get('kadr') ?? '').split(',').map(Number);
   return t.length === 3 && t.every(Number.isFinite) && t[2] > 0 ? { x: t[0], z: t[1], r: t[2] } : null;
@@ -135,6 +153,18 @@ async function startGracza(pokojId: string) {
 async function start() {
   await wczytajKatalog();
   if (PROBA !== null) return startProby(PROBA);
+  // ♟️ ACH SQUER (A1): arena 8×8 — osobna scena, ładowana dopiero na życzenie
+  // ♟️ D1: osobna gra ACH SQUER (ach-squer.html, `<body data-gra="ach">`) — własne menu i muzyka, ta sama arena
+  const ACH = document.body.dataset.gra === 'ach';
+  if (parametry.get('arena') === '1') {
+    if (ACH) {
+      void (await import('./ach/start.ts')).muzykaMeczu(Number(parametry.get('ziarno')) >>> 0);
+      const m = $('menu') as HTMLAnchorElement;   // ⌂ powrót do menu ACH SQUER (lewy dół — góra należy do paska trybów areny)
+      m.hidden = false; m.classList.add('ach-menu');
+    }
+    return (await import('./arena/scena.ts')).startAreny($('gra'), parametry);
+  }
+  if (ACH) return (await import('./ach/start.ts')).pokazStartAch($('start'));
   // 🌌 RooM Companion: goły adres gry = ekran startowy (linki z ?swiat= idą prosto do pokoju, jak dotąd)
   if (!parametry.has('swiat') && !parametry.has('pokoj') && !KADR) return pokazStart($('start'));
   const swiatId = parametry.get('swiat') ?? 'one-jo-puso';
@@ -183,7 +213,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const pokoj = zbudujPokoj(scena, m);
   if (KADR) {
     scena.fog = null;   // Zimowa Nawa ma mgłę — z kamery nad pokojem zostałaby szara plama
-    for (const id of ['hud', 'szept', 'komunikat', 'podpowiedz', 'dialog', 'pomoc', 'odnowa', 'spotify', 'odtwarzacz', 'film']) $(id).style.display = 'none';
+    for (const id of ['hud', 'szept', 'komunikat', 'podpowiedz', 'dialog', 'pomoc', 'odnowa', 'spotify', 'cisza', 'odtwarzacz', 'film']) $(id).style.display = 'none';
   }
   const gracz = utworzGracza(scena, m.start.x, m.start.z, m.start.obrot);
   // 🧍 skórka i aura Towarzysza (z Panelu Katedry AI i Drzewka); próba Stada i kadry zostają w stroju pierwotnym
@@ -196,7 +226,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   // 🧍 postać z Panelu (domyślnie Kapitan Arkadiusz; lekki katalog, bez pliku zostaje pionek). Próba Stada i kadry — pionek.
   // 🐾 Towarzysz AI gra stworkiem Mini-TeOgochi: z Panelu, losowo albo wybranym przez sam model (cialo.ts)
   let bohater: Bohater | null = null;
-  const postac = czytajUstawienia().postac;
+  const postac = CIALO_KSIEGI ?? czytajUstawienia().postac;
   let imieGracza = postac === 'pionek' ? t('Towarzysz', 'Companion') : POSTACI[postac].krotko;
   if (PROBA === null && !KADR && AGENT) {
     void wybierzCialo(czytajUstawienia().cialoAI, (s, p) => { const u = czytajUstawienia(); return zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, s, p, AbortSignal.timeout(60_000)); })
@@ -212,7 +242,21 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const MOJ = m.swiat === SWIAT_GRACZA;
   const kluczSwiata = `${AGENT ? 'towarzysz.' : ''}${MOJ ? `${SWIAT_GRACZA}.${m.id}` : m.swiat}`;
   const skarbiec = utworzSkarbiec(kluczSwiata, m.id, pokoj.elementy);
-  const muzyka = utworzMuzyke(m.muzyka && PROBA === null ? adresMuzyki(m.muzyka.plik) : null, m.muzyka?.glosnosc ?? 0);
+  // 🎼 sztafeta muzyczna (M1): bieg AI dostaje `?muzyka=` = utwór zamówiony przez poprzedni bieg — gra w KAŻDYM pokoju biegu
+  const sztafeta = AGENT && MUZYKA.test(parametry.get('muzyka') ?? '') ? parametry.get('muzyka')! : null;
+  const muzyka = utworzMuzyke(sztafeta ? adresMuzyki(sztafeta) : m.muzyka && PROBA === null ? adresMuzyki(m.muzyka.plik) : null, sztafeta ? (m.muzyka?.glosnosc ?? 0.5) : m.muzyka?.glosnosc ?? 0);
+  if (AGENT && parametry.has('nocny')) muzyka.zagrajBezGestu();   // 🌙 bieg bez człowieka: muzyka bez kliknięcia (inaczej nagranie jest ciche)
+  // 🔈 klikalne wyciszenie (zakładka Chrome nie wycisza kliknięciem; M nie działa, gdy fokus jest w polu)
+  const ciszaEl = $('cisza') as HTMLButtonElement;
+  const odswiezCisze = () => {
+    const st = muzyka.stan();
+    ciszaEl.hidden = st === 'brak' || !!KADR;
+    ciszaEl.textContent = st === 'cisza' ? '🔇' : '🔈';
+    ciszaEl.title = st === 'cisza' ? t('Włącz muzykę (M)', 'Music on (M)') : t('Wycisz muzykę (M)', 'Mute music (M)');
+    ciszaEl.setAttribute('aria-pressed', String(st === 'cisza'));
+  };
+  ciszaEl.addEventListener('click', (e) => { e.stopPropagation(); muzyka.przelaczCisze(); odswiezCisze(); ciszaEl.blur(); });
+  odswiezCisze();
   const okno = utworzOknoDialogu($('dialog'), dialogi, () => {});
   // 🗝️ escape room: odkrycia świata (próba Stada zaczyna bez nich i nic nie zapisuje — patrzy na pokój „od wejścia”)
   const flagi = PROBA === null ? utworzFlagi(kluczSwiata) : { ma: () => false, spelnia: (w?: string[]) => !(w ?? []).length, daj: () => false, zabierz: () => false, lista: () => [] };
@@ -234,8 +278,20 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   };
   if (PROBA === null && !AGENT) odwiedz(m.swiat, m.id);   // 🛂 Paszport Gracza: pokój odwiedzony
   // ▶ „Kontynuuj” na ekranie startowym (pokoje gracza żyją w linku, więc ich nie zapamiętujemy)
-  if (PROBA === null && !MOJ && !AGENT) localStorage.setItem(KLUCZ_OSTATNIEGO, JSON.stringify({ swiat: m.swiat, pokoj: m.id, nazwa: m.nazwa }));
-  $('menu').hidden = PROBA !== null || !!KADR;
+  if (PROBA === null && !MOJ && !AGENT && !SOLO) localStorage.setItem(KLUCZ_OSTATNIEGO, JSON.stringify({ swiat: m.swiat, pokoj: m.id, nazwa: m.nazwa }));
+  $('menu').hidden = PROBA !== null || !!KADR || SOLO;
+  const zKatedra = () => komunikat(t('📖 Tryb Księgi: tylko ten pokój, jako człowiek. Pełne możliwości — inne pokoje, Towarzysz AI, rozmowy — daje własna Katedra (otakos.wtf).',
+    '📖 Book mode: this room only, as a human. The full experience — other rooms, the AI Companion, conversations — comes with your own Cathedral (otakos.wtf).'), 8000);
+  if (SOLO) {
+    const z = document.createElement('a');
+    z.id = 'tryb-ksiegi'; z.className = 'panel'; z.href = 'https://otakos.wtf'; z.target = '_blank'; z.rel = 'noopener';
+    z.textContent = t('📖 Tryb Księgi · tylko ten pokój', '📖 Book mode · this room only');
+    z.title = t('Pełne możliwości wymagają własnej Katedry', 'The full experience needs your own Cathedral');
+    Object.assign(z.style, { position: 'fixed', right: '12px', top: '12px', padding: '6px 12px', fontSize: '13px', color: '#f1e8da', textDecoration: 'none', zIndex: '20' });
+    document.body.append(z);
+    window.__gra.tryb = 'ksiega-solo';
+    if (CIALO_KSIEGI) window.__gra.cialo = CIALO_KSIEGI;
+  }
   ($('menu') as HTMLAnchorElement).href = adresGry({});   // ⌂ z zachowaniem ?most i ?test
   const karta = utworzKarte($('karta'));
   const zagadkowy = m.obiekty.some((o) => o.akcja?.wymaga || o.akcja?.daje) || m.skarby.some((s) => s.daje);
@@ -276,6 +332,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   // 🔎 oględziny z bliska (O): najbliższy obiekt albo świeżo zebrany skarb; rozmowa idzie modelem z Panelu
   let ostatniSkarb: ElementPokoju | null = null;
   const ogledaj = (el: ElementPokoju) => {
+    if (SOLO) { zKatedra(); return; }
     bohater?.akcja(daSiePodniesc(el) ? 'oglada' : 'mowi');   // duże ogląda się na stojąco, z gestem
     window.__gra.ogledziny = el.id;
     karta.wlasna(`ogledziny-${el.id}`, (k, zamknij) => kartaOgledzin(k, () => { window.__gra.ogledziny = null; zamknij(); }, el, { zapytaj: modelRzezbiarza, kto: imieGracza }));
@@ -316,14 +373,19 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       const p = pokretla.obroc(el.id);
       komunikat(opisPokretla(p, a, el.def.nazwa || el.id), 4000);
     }
+    else if (SOLO && ['stworz_ze_slowa', 'kreator', 'sklep_pokojow', 'brama'].includes(a.rodzaj)) zKatedra();
     else if (a.rodzaj === 'stworz_ze_slowa') {
       if (PROBA !== null) { komunikat(t('Ołtarz Słowa śpi w próbie Stada.', 'The Altar of the Word sleeps in the Herd trial.')); return; }
       karta.slowo(el.id, oltarz.slowa(), async (slowo, postep) => {
         const w = await oltarz.stworz(slowo, a.miejsce, a.wysokosc, { model: modelRzezbiarza, postep });
-        return w.ok && a.po ? { ...w, komunikat: `${w.komunikat} ${a.po}` } : w;
+        // ♟️ ACH SQUER: słowo z cechami przedmiotu idzie z graczem na arenę (sessionStorage biegu)
+        const naArene = w.ok && !AGENT && zapamietajSlowo(slowo) ? t(' ♟️ Ten przedmiot zabierzesz na arenę Kratko-Achy.', ' ♟️ You will take this item to the Ach Squer arena.') : '';
+        const w2 = naArene ? { ...w, komunikat: w.komunikat + naArene } : w;
+        return w2.ok && a.po ? { ...w2, komunikat: `${w2.komunikat} ${a.po}` } : w2;
       });
     }
-    else if (a.rodzaj === 'kreator') karta.wlasna(el.id, (k, z) => kartaKreatora(k, z, { graj: (p) => void grajPokoj(p), udostepnij }));
+    else if (a.rodzaj === 'kreator') karta.wlasna(el.id, (k, z) => kartaKreatora(k, z, { graj: (p) => void grajPokoj(p), udostepnij,
+      ksiega: () => karta.wlasna(`${el.id}:ksiega`, (k2, z2) => kartaKsiegiAI(k2, z2, { graj: (p) => void grajPokoj(p) })) }));
     else if (a.rodzaj === 'sklep_pokojow') karta.wlasna(el.id, (k, z) => kartaSklepu(k, z, { graj: (p) => void grajPokoj(p) }));
     else if (a.rodzaj === 'brama') {
       // 🛂 otwarta brama = wpis ukończenia (raz; próba Stada niczego nie zapisuje)
@@ -342,6 +404,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     else przejdz(a.swiat ?? m.swiat, a.pokoj);
   };
   function przejdz(swiatCelu: string, pokojCelu: string) {
+    if (SOLO) { zKatedra(); return; }
     const q = new URLSearchParams(location.search);
     q.set('swiat', swiatCelu);
     q.set('pokoj', pokojCelu);
@@ -359,6 +422,8 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   let oczekujaca: ElementPokoju | null = null;
   let agent: Ogladanie | null = null;   // 🤖 tryb oglądania (niżej, po scenie)
   addEventListener('keydown', (e) => {
+    // 🔇 M działa zawsze (też gdy gra Towarzysz), tylko nie w polu do pisania
+    if (e.code === 'KeyM' && !KADR && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) { muzyka.przelaczCisze(); odswiezCisze(); return; }
     if (zajete() || KADR || agent?.steruje()) return;
     klawisze.add(e.code);
     if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') {
@@ -366,7 +431,6 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       if (el) dzialaj(el);
       e.preventDefault();
     }
-    if (e.code === 'KeyM') muzyka.przelaczCisze();
     if (e.code === 'KeyO') {
       const el = najblizszyDoOgledzin(gracz.grupa.position, pokoj.elementy.values(), skarbiec.zebrane) ?? ostatniSkarb;
       e.preventDefault();   // „o” nie wpada do pola rozmowy
@@ -543,7 +607,10 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   };
   // 🤖 tryb oglądania: świat agenta nad tą sceną + panel, dziennik i pętla z modelem
   if (AGENT) {
-    const stan = czytajBieg() ?? nowyBieg({ swiat: m.swiat, pokoj: m.id });
+    // 🌙 `?nocny=1` (Nocny Bieg mostu): bieg bez człowieka, nagrywany, z własnym limitem kroków
+    const stan = czytajBieg() ?? nowyBieg({ swiat: m.swiat, pokoj: m.id }, parametry.has('nocny') ? { limit: Number(parametry.get('limit') ?? '') } : null);
+    // ♟️ `&ach=1` (ACH SQUER A3): po pokojach druga faza — arena Kratko-Achy, dopiero potem finał Księgi
+    if (parametry.get('ach') === '1' && !stan.arena && !stan.kroki) { stan.arena = arenaBiegu(stan.start, zasadyBiegu(parametry.get('zasady'))); zapiszBieg(stan); }
     const swiatAgenta = utworzSwiatGry({
       m, elementy: pokoj.elementy, zebrane: skarbiec.zebrane, flagi, polozenie: (id) => pokretla.polozenie(id), zniczeStan: () => znicze.stan(),
       karta, okno, filmOtwarty: () => filmy.otwarty(), pozycja: () => ({ x: gracz.grupa.position.x, z: gracz.grupa.position.z }),

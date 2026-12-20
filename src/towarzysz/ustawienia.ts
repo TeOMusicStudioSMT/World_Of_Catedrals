@@ -5,14 +5,17 @@
  * każda z nich. Dlatego klucz domyślnie żyje tylko do zamknięcia karty (sessionStorage); do localStorage idzie
  * dopiero po zaznaczeniu „Zapamiętaj na tym urządzeniu”. Klucz nie wychodzi nigdzie poza „Sprawdź połączenie”,
  * które wysyła go tylko do wybranego dostawcy (nagłówkiem, nigdy w adresie).
+ *
+ * 🏛️ Bez klucza w przeglądarce (Suweren 2026-12-16: „niech najlepiej bierze ze skarbca katedry”) gemini / groq / gpt idą
+ * przez most: `/api/towarzysz/*` dzwoni do dostawcy kluczem ze Skarbca 0.00G (albo Kibla) i klucz nie trafia do gry.
  */
 import { t } from '../jezyk.ts';
 import { MOST } from '../silnik/adresy.ts';
 
-export const SILNIKI = ['lokalny', 'gemini', 'groq', 'gpt', 'custom'] as const;
+export const SILNIKI = ['lokalny', 'gemini', 'groq', 'gpt', 'claude', 'custom'] as const;
 export type Silnik = typeof SILNIKI[number];
 export const OPIS_SILNIKA: Record<Silnik, string> = {
-  lokalny: t('🏠 Lokalny (Most / Ollama)', '🏠 Local (Bridge / Ollama)'), gemini: '☁️ Gemini', groq: '☁️ Groq', gpt: '☁️ GPT (OpenAI)', custom: t('☁️ Własny adres (zgodny z OpenAI)', '☁️ Custom address (OpenAI-compatible)'),
+  lokalny: t('🏠 Lokalny (Most / Ollama)', '🏠 Local (Bridge / Ollama)'), gemini: '☁️ Gemini', groq: '☁️ Groq', gpt: '☁️ GPT (OpenAI)', claude: t('☁️ Claude (Anthropic, przez Katedrę)', '☁️ Claude (Anthropic, via the Cathedral)'), custom: t('☁️ Własny adres (zgodny z OpenAI)', '☁️ Custom address (OpenAI-compatible)'),
 };
 
 export const SKORKI = ['pierwotna', 'mosiadz', 'lod', 'obsydian', 'witraz'] as const;
@@ -21,7 +24,9 @@ export type Skorka = typeof SKORKI[number];
 export const POSTACIE = ['kapitan', 'wiesio', 'bella', 'flashbob', 'jadziunia', 'mira', 'zefir', 'oddi', 'isted', 'czulkowiec', 'pionek'] as const;
 export type IdPostaci = typeof POSTACIE[number];
 /** 🐾 Ciała Towarzysza AI (Mini-TeOgochi, Suweren 2026-12-16: „ludzkie dla opcji ludzkiej, pozostałe — wybiera AI lub losuje”). */
-export const STWORKI = ['koralpustynia', 'koralburba', 'fungibulba', 'babelmgla', 'babelswinia', 'pecherzik', 'miniziarna', 'ziemiak', 'babelwielka'] as const;
+export const STWORKI = ['koralpustynia', 'koralburba', 'fungibulba', 'babelmgla', 'babelswinia', 'pecherzik', 'miniziarna', 'ziemiak', 'babelwielka', 'szronik', 'klepsydrak', 'lsniczek', 'zebatkowiec', 'mroznik', 'mglawiec', 'krzemik', 'ksiezycak', 'morzyk'] as const;
+/** 🐾 Stworki AI z własnym ruchem na planszy (Meshy, 2026-12-19) — rywale-boty areny i ciała Towarzysza na arenie. */
+export const STWORKI_AI = ['szronik', 'klepsydrak', 'lsniczek', 'zebatkowiec', 'mroznik', 'mglawiec', 'krzemik', 'ksiezycak', 'morzyk'] as const;
 export type IdStworka = typeof STWORKI[number];
 /** `los` = losowo na sesję, `ai` = model Towarzysza sam wybiera (błąd = los), albo konkretny stworek. */
 export type CialoAI = 'los' | 'ai' | IdStworka;
@@ -32,12 +37,21 @@ const KLUCZ = 'room-companion:ustawienia';
 const kluczApi = (s: Silnik) => `room-companion:klucz:${s}`;
 const DOMYSLNE: Ustawienia = { silnik: 'lokalny', model: '', adres: '', skorka: 'pierwotna', postac: 'kapitan', cialoAI: 'los', zapamietajKlucz: false };
 
+/** Silniki, które bez klucza w przeglądarce biorą klucz ze Skarbca Katedry (most). */
+export const ZE_SKARBCA: readonly Silnik[] = ['gemini', 'groq', 'gpt', 'claude'];
+/** ☁️🧠 Claude (D5) idzie ZAWSZE przez most: klucz Anthropic zostaje w Skarbcu, przeglądarka go nie dostaje. */
+export const TYLKO_PRZEZ_KATEDRE: readonly Silnik[] = ['claude'];
+export const przezKatedre = (s: Silnik, klucz: string) => TYLKO_PRZEZ_KATEDRE.includes(s) || (!klucz && ZE_SKARBCA.includes(s));
+
 export function czytajUstawienia(): Ustawienia {
   let u: Partial<Ustawienia> = {};
   try { const v: unknown = JSON.parse(localStorage.getItem(KLUCZ) ?? '{}'); if (v && typeof v === 'object') u = v as Partial<Ustawienia>; } catch { /* domyślne */ }
+  const silnik = SILNIKI.includes(u.silnik as Silnik) ? u.silnik as Silnik : DOMYSLNE.silnik;
+  const model = typeof u.model === 'string' ? u.model.slice(0, 200) : '';
   return {
-    silnik: SILNIKI.includes(u.silnik as Silnik) ? u.silnik as Silnik : DOMYSLNE.silnik,
-    model: typeof u.model === 'string' ? u.model.slice(0, 200) : '',
+    silnik,
+    // model Ollamy („gemma4:e4b”) został po przełączeniu na Gemini → 404 u Google; Gemini nie ma „:” w nazwach
+    model: silnik === 'gemini' && model.includes(':') ? '' : model,
     adres: typeof u.adres === 'string' ? u.adres.slice(0, 300) : '',
     skorka: SKORKI.includes(u.skorka as Skorka) ? u.skorka as Skorka : DOMYSLNE.skorka,
     postac: POSTACIE.includes(u.postac as IdPostaci) ? u.postac as IdPostaci : DOMYSLNE.postac,
@@ -77,11 +91,12 @@ export function poprawnyAdres(adres: string): string | null {
   } catch { return null; }
 }
 
-export interface WynikPolaczenia { ok: boolean; tekst: string; modele?: string[] }
+export interface WynikPolaczenia { ok: boolean; tekst: string; modele?: string[]; /** model do gry wybrany przez most (Skarbiec) */ domyslny?: string }
 
 /** Jedno krótkie zapytanie o listę modeli: czy silnik odpowiada i czy klucz pasuje. Nic nie generuje. */
 export async function sprawdzPolaczenie(u: Ustawienia, klucz: string): Promise<WynikPolaczenia> {
   let adres: string, naglowki: Record<string, string> = {};
+  if (przezKatedre(u.silnik, klucz)) return sprawdzSkarbiec(u);
   if (u.silnik === 'lokalny') adres = `${MOST}/api/ollama/models`;
   else {
     if (!klucz && u.silnik !== 'custom') return { ok: false, tekst: t('Wpisz klucz API.', 'Enter an API key.') };
@@ -109,6 +124,18 @@ export async function sprawdzPolaczenie(u: Ustawienia, klucz: string): Promise<W
     .filter((x: string) => x).map((x: string) => x.replace(/^models\//, '')).slice(0, 200);
   if (u.silnik === 'lokalny' && typeof j.error === 'string') return { ok: false, tekst: t(`Most działa, ale Ollama nie: ${j.error}`, `The bridge works, but Ollama does not: ${j.error}`) };
   return { ok: true, tekst: t(`✓ Połączono — ${modele.length} modeli do wyboru.`, `✓ Connected — ${modele.length} models to choose from.`), modele };
+}
+
+/** 🏛️ Klucz ze Skarbca: most sam pyta dostawcę o listę modeli; do gry wraca lista i model domyślny, klucz nigdy. */
+async function sprawdzSkarbiec(u: Ustawienia): Promise<WynikPolaczenia> {
+  let r: Response;
+  try { r = await fetch(`${MOST}/api/towarzysz/modele/${u.silnik}`, { signal: AbortSignal.timeout(20_000) }); }
+  catch { return { ok: false, tekst: t('Most nie odpowiada — czy wiesio-bridge działa? (albo wpisz własny klucz)', 'The bridge does not answer — is wiesio-bridge running? (or enter your own key)') }; }
+  const j = await r.json().catch(() => ({})) as { success?: boolean; message?: string; modele?: string[]; domyslny?: string };
+  if (r.status === 404) return { ok: false, tekst: t('Most jeszcze nie zna kluczy ze Skarbca — zrestartuj most (albo wpisz własny klucz).', 'The bridge does not know Vault keys yet — restart the bridge (or enter your own key).') };
+  if (!r.ok || !j.success) return { ok: false, tekst: j.message ?? t(`Most odpowiedział błędem ${r.status}.`, `The bridge answered with error ${r.status}.`) };
+  const modele = j.modele ?? [];
+  return { ok: true, tekst: t(`✓ Klucz ze Skarbca Katedry — ${modele.length} modeli, do gry: ${j.domyslny || '—'}.`, `✓ Key from the Cathedral Vault — ${modele.length} models, for the game: ${j.domyslny || '—'}.`), modele, domyslny: j.domyslny };
 }
 
 // ── 🔗 Parowanie z własną Katedrą (Most Wiesia) ──

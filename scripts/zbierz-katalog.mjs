@@ -72,10 +72,12 @@ for (const [zrodlo, nazwa] of Object.entries(FILMY)) {
   await uruchom('ffmpeg', ['-y', '-v', 'error', '-i', path.join(KLIPY, zrodlo), '-map_metadata', '-1', '-c:v', 'libx264', '-preset', 'slow', '-crf', '28',
     '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '96k', path.join(KATALOG, 'filmy', nazwa)]);
 }
-// NPC skierowane na lekkie postacie (scripts/zbierz-postaci.mjs) zostają w spisie
+// NPC skierowane na lekkie postacie (scripts/zbierz-postaci.mjs) i bryły światów (scripts/zbierz-swiaty.mjs) zostają w spisie
 try {
   const stary = JSON.parse(await fs.readFile(path.join(KATALOG, 'pliki.json'), 'utf8'));
-  for (const [k, v] of Object.entries(stary.bryly ?? {})) if (typeof v === 'string' && v.startsWith('postaci/')) pliki.bryly[k] = v;
+  for (const [k, v] of Object.entries(stary.bryly ?? {})) if (typeof v === 'string' && (v.startsWith('postaci/') || v.startsWith('swiaty/'))) pliki.bryly[k] = v;
+  // 🎼 utwory sztafety (album RooM Companion) dokłada most (services/MuzykaFlash.js) — zostają w spisie
+  for (const [k, v] of Object.entries(stary.muzyka ?? {})) if (typeof v === 'string' && v.startsWith('muzyka/room-companion/')) pliki.muzyka[k] = v;
 } catch { /* pierwszy raz */ }
 await fs.writeFile(path.join(KATALOG, 'pliki.json'), `${JSON.stringify(pliki, null, 2)}\n`);
 const ts = `/**

@@ -11,3 +11,6 @@ dziennik/
 
 # 📦 lekki katalog (scripts/zbierz-katalog.mjs): kopie brył i muzyki — leżą w dist, nie w gicie
 public/katalog/
+
+# 📜🔮 ACH SQUER C: zagadki i wróżby Stada — pisze most po ✓ w Izbie zgód (dane Katedry, nie kod)
+public/arena/stado.json

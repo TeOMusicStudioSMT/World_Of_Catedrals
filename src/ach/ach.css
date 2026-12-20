@@ -1,0 +1,31 @@
+/* ♟️ ACH SQUER (D1): własny wygląd menu — chłodna noc areny i plansza 8×8 w perspektywie; wspólne klasy z RooM (styl.css). */
+body[data-gra="ach"] #start { background: radial-gradient(ellipse at 50% 120%, #123a44 0%, #0b1a26 40%, #06070d 78%); }
+body[data-gra="ach"] .tlo-startu::before { background: conic-gradient(from 180deg at 50% 50%, transparent 0 40%, rgba(110, 230, 220, .07) 45%, transparent 50% 90%, rgba(255, 200, 110, .05) 95%, transparent); }
+body[data-gra="ach"] .kula-startu { background: radial-gradient(circle, #eafffb 0%, #7ee8dc 35%, rgba(60, 200, 190, 0) 70%); }
+.ach-plansza-tla { position: absolute; left: 50%; bottom: -8vh; width: min(130vmin, 1300px); aspect-ratio: 1; transform: translateX(-50%) perspective(900px) rotateX(64deg);
+  background: repeating-conic-gradient(rgba(126, 232, 220, .10) 0 25%, rgba(0, 0, 0, 0) 0 50%) 0 0 / 25% 25%;
+  border: 1px solid rgba(126, 232, 220, .25); box-shadow: 0 0 120px rgba(126, 232, 220, .12) inset; opacity: .55; -webkit-mask-image: linear-gradient(to top, #000 30%, transparent 85%); mask-image: linear-gradient(to top, #000 30%, transparent 85%); }
+body[data-gra="ach"] .tytul-startu small { color: #7ee8dc; }
+body[data-gra="ach"] .tytul-startu h1 { letter-spacing: .08em; font-family: 'Trebuchet MS', system-ui, sans-serif; font-weight: 800;
+  background: linear-gradient(180deg, #ffffff 0%, #9ff3ea 45%, #ffc27a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: 0 0 40px rgba(126, 232, 220, .25); }
+body[data-gra="ach"] .przycisk-startu { background: rgba(10, 30, 38, .78); border-color: rgba(126, 232, 220, .35); }
+body[data-gra="ach"] .przycisk-startu:hover, body[data-gra="ach"] .przycisk-startu:focus-visible { background: rgba(20, 60, 70, .92); border-color: #7ee8dc; }
+body[data-gra="ach"] .przycisk-startu.glowny { background: linear-gradient(180deg, rgba(40, 140, 135, .92), rgba(16, 80, 84, .92)); border-color: #9ff3ea; }
+body[data-gra="ach"] .przycisk-startu.wkrotce, body[data-gra="ach"] .przycisk-startu:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+body[data-gra="ach"] .jezyk-startu, body[data-gra="ach"] .cisza-startu, body[data-gra="ach"] .intro-startu { border-color: rgba(126, 232, 220, .4); }
+body[data-gra="ach"] .jezyk-startu button.wybrany { background: rgba(30, 120, 115, .95); }
+.ach-ustawienia { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; width: min(560px, 100%); font-size: 13px; color: #cfeee9; }
+.ach-ustawienia label { display: flex; align-items: center; gap: 6px; }
+.ach-ustawienia select { padding: 5px 8px; border-radius: 7px; font: inherit; color: #eafffb; background: rgba(0, 0, 0, .45); border: 1px solid rgba(126, 232, 220, .4); }
+.ach-dol { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.ach-dol a { text-decoration: none; }
+.ach-utwor { position: fixed; right: 60px; bottom: 20px; font-size: 12px; color: #9ff3ea; opacity: .8; pointer-events: none; z-index: 31; }
+.ach-utwor-meczu { right: 58px; bottom: 116px; z-index: 7; }
+.ach-utwor:empty { display: none; }
+#menu.ach-menu { top: auto; right: auto; left: 12px; bottom: 12px; z-index: 8; }
+.ach-tlo-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s; filter: saturate(.9) brightness(.55); }
+.ach-tlo-film.gra { opacity: 1; }
+body[data-gra="ach"] .tlo-startu:has(.ach-tlo-film.gra) .ach-plansza-tla { opacity: .18; }
+.ach-film { position: fixed; inset: 0; z-index: 60; background: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.ach-film video { width: 100%; height: 100%; object-fit: contain; }
+.ach-film button { position: absolute; right: 18px; bottom: 18px; padding: 8px 14px; border-radius: 8px; font: inherit; color: #eafffb; background: rgba(10, 30, 38, .8); border: 1px solid rgba(126, 232, 220, .5); cursor: pointer; }

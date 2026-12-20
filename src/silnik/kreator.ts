@@ -30,6 +30,8 @@ export interface OpcjeKreatora {
   graj(m: ManifestPokoju): void;
   /** Otwiera kartę udostępniania tego pokoju. */
   udostepnij(m: ManifestPokoju): void;
+  /** 📜 Otwiera Księgę Projektów AI (pokoje zaprojektowane przez Towarzyszy). */
+  ksiega?(): void;
 }
 
 export function kartaKreatora(el: HTMLElement, zamknij: () => void, o: OpcjeKreatora) {
@@ -113,7 +115,8 @@ export function kartaKreatora(el: HTMLElement, zamknij: () => void, o: OpcjeKrea
   });
   wczytaj.append(nowy('b', undefined, t('📥 Otwórz pokój z linku, kodu albo pliku', '📥 Open a room from a link, code or file')), pole, przycisk(t('Otwórz', 'Open'), () => otworz(pole.value)), plik, wynikWczytania);
 
-  el.append(motyw, mechaniki, podp, rzad, wynik, lista, wczytaj, przycisk('Zamknij (Esc)', zamknij, 'drugi'));
+  const ksiega = o.ksiega ? [przycisk(t('📜 Księga Projektów AI', '📜 AI Project Book'), () => o.ksiega!(), 'drugi')] : [];
+  el.append(motyw, mechaniki, podp, rzad, wynik, lista, wczytaj, ...ksiega, przycisk('Zamknij (Esc)', zamknij, 'drugi'));
 }
 
 export function kartaUdostepnij(el: HTMLElement, zamknij: () => void, m: ManifestPokoju) {
