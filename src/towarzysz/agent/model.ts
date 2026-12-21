@@ -80,7 +80,14 @@ export function zbudujPrompt(w: Widok, dziennik: readonly WpisBiegu[], o: { krok
   return `${tekst}\n\n${t('Twój ruch (jeden obiekt JSON):', 'Your move (one JSON object):')}`;
 }
 
-export interface Polaczenie { u: Ustawienia; klucz: string; /** false = model dobrany przez most zostaje w `u`, nie w Panelu (D5 pojedynek) */ zapamietaj?: boolean }
+/** 🧮 Tokeny jednej odpowiedzi — liczy most z odpowiedzi dostawcy (`znane: false` = dostawca ich nie podał). */
+export interface Zuzycie { wejscie: number; wyjscie: number; razem: number; znane: boolean; darmowy: boolean }
+export interface Polaczenie {
+  u: Ustawienia; klucz: string;
+  /** false = model dobrany przez most zostaje w `u`, nie w Panelu (D5 pojedynek) */ zapamietaj?: boolean;
+  /** 🧮 Turniej: id meczu — most sumuje tokeny tego meczu (`GET /api/towarzysz/zuzycie?mecz=`) */ mecz?: string;
+  /** 🧮 Turniej: tokeny każdej odpowiedzi przez most (tylko silniki przez Katedrę — inne ich nie zgłaszają) */ naZuzycie?: (z: Zuzycie) => void;
+}
 
 /** Jedno zapytanie do modelu; zwraca surowy tekst odpowiedzi. Błąd = wyjątek z powodem po polsku. */
 export async function zapytajModel(p: Polaczenie, system: string, prompt: string, signal?: AbortSignal): Promise<string> {
@@ -103,14 +110,15 @@ export async function zapytajModel(p: Polaczenie, system: string, prompt: string
   if (przezKatedre(u.silnik, klucz)) {
     const r = await fetch(`${MOST}/api/towarzysz/pisz`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-      body: JSON.stringify({ silnik: u.silnik, model: u.model, system, prompt, json: true }),
+      body: JSON.stringify({ silnik: u.silnik, model: u.model, system, prompt, json: true, ...(p.mecz ? { mecz: p.mecz } : {}) }),
     });
-    const j = await r.json().catch(() => ({})) as { success?: boolean; tekst?: string; model?: string; message?: string };
+    const j = await r.json().catch(() => ({})) as { success?: boolean; tekst?: string; model?: string; message?: string; zuzycie?: Zuzycie };
     if (r.status === 404 && !j.message) throw new Error(t('most nie zna jeszcze Skarbca — zrestartuj most albo wpisz klucz w Panelu', 'the bridge does not know the Vault yet — restart it or enter a key in the Panel'));
     if ((r.status === 401 || r.status === 403) && GOSC_PRZEZ_TUNEL) throw new Error(TEKST_GOSCIA);
     if (!r.ok || !j.success) throw new Error(`most: ${j.message ?? r.status}`);
     // most wybrał inny model (pusty albo z Ollamy) → zapamiętaj, żeby pasek i nagranie mówiły prawdę
     if (j.model && j.model !== u.model) { u.model = j.model; if (p.zapamietaj !== false) zapiszUstawienia({ ...czytajUstawienia(), model: j.model }); }
+    if (j.zuzycie && p.naZuzycie) { try { p.naZuzycie(j.zuzycie); } catch { /* licznik nie psuje ruchu */ } }
     return j.tekst ?? '';
   }
   if (!u.model) throw new Error(t('wybierz model w Panelu Katedry AI', 'choose a model in the Cathedral AI Panel'));

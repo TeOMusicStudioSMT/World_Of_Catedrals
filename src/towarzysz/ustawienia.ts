@@ -18,10 +18,13 @@ export const TEKST_GOSCIA = t(
   `🏝️ Grasz jako gość przez tunel — silnik lokalny i klucze ze Skarbca tej Katedry są tylko dla jej właściciela. Wybierz chmurę z własnym kluczem (Gemini, Groq, GPT) albo zagraj na swojej Katedrze: http://127.0.0.1:3001/apki/${GRA_GOSCIA}/`,
   `🏝️ You are playing as a guest through a tunnel — this Cathedral’s local engine and Vault keys are for its owner only. Pick a cloud engine with your own key (Gemini, Groq, GPT) or play on your own Cathedral: http://127.0.0.1:3001/apki/${GRA_GOSCIA}/`);
 
-export const SILNIKI = ['lokalny', 'gemini', 'groq', 'gpt', 'claude', 'custom'] as const;
+// 🆓 Turniej 4 chmur (2026-12-21): darmowi dostawcy zgodni z OpenAI — tylko przez most (klucz w Skarbcu albo bez klucza)
+export const SILNIKI = ['lokalny', 'gemini', 'groq', 'gpt', 'claude', 'openrouter', 'kilo', 'nvidia', 'cloudflare', 'custom'] as const;
 export type Silnik = typeof SILNIKI[number];
 export const OPIS_SILNIKA: Record<Silnik, string> = {
-  lokalny: t('🏠 Lokalny (Most / Ollama)', '🏠 Local (Bridge / Ollama)'), gemini: '☁️ Gemini', groq: '☁️ Groq', gpt: '☁️ GPT (OpenAI)', claude: t('☁️ Claude (Anthropic, przez Katedrę)', '☁️ Claude (Anthropic, via the Cathedral)'), custom: t('☁️ Własny adres (zgodny z OpenAI)', '☁️ Custom address (OpenAI-compatible)'),
+  lokalny: t('🏠 Lokalny (Most / Ollama)', '🏠 Local (Bridge / Ollama)'), gemini: '☁️ Gemini', groq: '☁️ Groq', gpt: '☁️ GPT (OpenAI)', claude: t('☁️ Claude (Anthropic, przez Katedrę)', '☁️ Claude (Anthropic, via the Cathedral)'),
+  openrouter: t('🆓 OpenRouter :free (przez Katedrę)', '🆓 OpenRouter :free (via the Cathedral)'), kilo: t('🆓 Kilo Gateway (przez Katedrę, bez klucza)', '🆓 Kilo Gateway (via the Cathedral, no key)'),
+  nvidia: t('☁️ NVIDIA NIM (przez Katedrę)', '☁️ NVIDIA NIM (via the Cathedral)'), cloudflare: t('☁️ Cloudflare Workers AI (przez Katedrę)', '☁️ Cloudflare Workers AI (via the Cathedral)'), custom: t('☁️ Własny adres (zgodny z OpenAI)', '☁️ Custom address (OpenAI-compatible)'),
 };
 
 export const SKORKI = ['pierwotna', 'mosiadz', 'lod', 'obsydian', 'witraz'] as const;
@@ -44,9 +47,11 @@ const kluczApi = (s: Silnik) => `room-companion:klucz:${s}`;
 const DOMYSLNE: Ustawienia = { silnik: 'lokalny', model: '', adres: '', skorka: 'pierwotna', postac: 'kapitan', cialoAI: 'los', zapamietajKlucz: false };
 
 /** Silniki, które bez klucza w przeglądarce biorą klucz ze Skarbca Katedry (most). */
-export const ZE_SKARBCA: readonly Silnik[] = ['gemini', 'groq', 'gpt', 'claude'];
+export const ZE_SKARBCA: readonly Silnik[] = ['gemini', 'groq', 'gpt', 'claude', 'openrouter', 'kilo', 'nvidia', 'cloudflare'];
 /** ☁️🧠 Claude (D5) idzie ZAWSZE przez most: klucz Anthropic zostaje w Skarbcu, przeglądarka go nie dostaje. */
-export const TYLKO_PRZEZ_KATEDRE: readonly Silnik[] = ['claude'];
+export const TYLKO_PRZEZ_KATEDRE: readonly Silnik[] = ['claude', 'openrouter', 'kilo', 'nvidia', 'cloudflare'];
+/** 🆓 Bez rachunku za tokeny (darmowe progi dostawców) — turniej pokazuje je jako darmowe. */
+export const DARMOWE: readonly Silnik[] = ['openrouter', 'kilo'];
 export const przezKatedre = (s: Silnik, klucz: string) => TYLKO_PRZEZ_KATEDRE.includes(s) || (!klucz && ZE_SKARBCA.includes(s));
 
 export function czytajUstawienia(): Ustawienia {
