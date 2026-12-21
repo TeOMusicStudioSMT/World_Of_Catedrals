@@ -86,7 +86,14 @@ export interface Polaczenie {
   u: Ustawienia; klucz: string;
   /** false = model dobrany przez most zostaje w `u`, nie w Panelu (D5 pojedynek) */ zapamietaj?: boolean;
   /** 🧮 Turniej: id meczu — most sumuje tokeny tego meczu (`GET /api/towarzysz/zuzycie?mecz=`) */ mecz?: string;
-  /** 🧮 Turniej: tokeny każdej odpowiedzi przez most (tylko silniki przez Katedrę — inne ich nie zgłaszają) */ naZuzycie?: (z: Zuzycie) => void;
+  /** 🧮 Tokeny każdej odpowiedzi (turniej, nagranie biegu) — z mostu, z Ollamy albo z odpowiedzi dostawcy wprost */ naZuzycie?: (z: Zuzycie) => void;
+}
+
+/** Zgłoś tokeny odpowiedzi (wejście / wyjście z liczb dostawcy); brak liczb = nic, licznik nie psuje ruchu. */
+function zglosZuzycie(p: Polaczenie, wejscie: unknown, wyjscie: unknown, darmowy: boolean): void {
+  const we = Number(wejscie), wy = Number(wyjscie);
+  if (!p.naZuzycie || !Number.isFinite(we) || !Number.isFinite(wy)) return;
+  try { p.naZuzycie({ wejscie: we, wyjscie: wy, razem: we + wy, znane: true, darmowy }); } catch { /* licznik nie psuje ruchu */ }
 }
 
 /** Jedno zapytanie do modelu; zwraca surowy tekst odpowiedzi. Błąd = wyjątek z powodem po polsku. */
@@ -102,9 +109,10 @@ export async function zapytajModel(p: Polaczenie, system: string, prompt: string
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
       body: JSON.stringify({ model: u.model || undefined, system, prompt, json: true }),
     });
-    const j = await r.json().catch(() => ({})) as { success?: boolean; tekst?: string; message?: string };
+    const j = await r.json().catch(() => ({})) as { success?: boolean; tekst?: string; message?: string; zuzycie?: Zuzycie };
     if ((r.status === 401 || r.status === 403) && GOSC_PRZEZ_TUNEL) throw new Error(TEKST_GOSCIA);
     if (!r.ok || !j.success) throw new Error(`most: ${j.message ?? r.status}`);
+    if (j.zuzycie) zglosZuzycie(p, j.zuzycie.wejscie, j.zuzycie.wyjscie, true);   // 🏠 Ollama: prompt_eval_count / eval_count
     return j.tekst ?? '';
   }
   if (przezKatedre(u.silnik, klucz)) {
@@ -118,7 +126,7 @@ export async function zapytajModel(p: Polaczenie, system: string, prompt: string
     if (!r.ok || !j.success) throw new Error(`most: ${j.message ?? r.status}`);
     // most wybrał inny model (pusty albo z Ollamy) → zapamiętaj, żeby pasek i nagranie mówiły prawdę
     if (j.model && j.model !== u.model) { u.model = j.model; if (p.zapamietaj !== false) zapiszUstawienia({ ...czytajUstawienia(), model: j.model }); }
-    if (j.zuzycie && p.naZuzycie) { try { p.naZuzycie(j.zuzycie); } catch { /* licznik nie psuje ruchu */ } }
+    if (j.zuzycie?.znane !== false && j.zuzycie) zglosZuzycie(p, j.zuzycie.wejscie, j.zuzycie.wyjscie, !!j.zuzycie.darmowy);
     return j.tekst ?? '';
   }
   if (!u.model) throw new Error(t('wybierz model w Panelu Katedry AI', 'choose a model in the Cathedral AI Panel'));
@@ -129,6 +137,8 @@ export async function zapytajModel(p: Polaczenie, system: string, prompt: string
       body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.4, responseMimeType: 'application/json' } }),
     }));
     const c = (j.candidates as { content?: { parts?: { text?: string }[] } }[] | undefined)?.[0];
+    const um = j.usageMetadata as { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number } | undefined;
+    if (um) zglosZuzycie(p, um.promptTokenCount ?? 0, (um.candidatesTokenCount ?? 0) + (um.thoughtsTokenCount ?? 0), false);
     return c?.content?.parts?.map((x) => x.text ?? '').join('') ?? '';
   }
   const baza = u.silnik === 'groq' ? 'https://api.groq.com/openai/v1' : u.silnik === 'gpt' ? 'https://api.openai.com/v1' : poprawnyAdres(u.adres);
@@ -141,6 +151,8 @@ export async function zapytajModel(p: Polaczenie, system: string, prompt: string
       ...(u.silnik === 'custom' ? {} : { response_format: { type: 'json_object' } }),
     }),
   }));
+  const us = j.usage as { prompt_tokens?: number; completion_tokens?: number } | undefined;
+  if (us) zglosZuzycie(p, us.prompt_tokens ?? 0, us.completion_tokens ?? 0, u.silnik === 'custom');
   return (j.choices as { message?: { content?: string } }[] | undefined)?.[0]?.message?.content ?? '';
 }
 

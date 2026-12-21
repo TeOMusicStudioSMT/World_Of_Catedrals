@@ -253,10 +253,10 @@ export function uruchomOgladanie(o: {
   }
 
   const u = czytajUstawienia();
-  const mozg = utworzMozg((s, p) => zapytajModel({ u, klucz: czytajKlucz(u.silnik) }, s, p, kontroler.signal), { limit: LIMIT_BIEGU });
-
   // ── 🔴 nagrywarka odcinka (jeden pokój = jeden odcinek) ──
   let nagr: Nagrywarka | null = null;
+  // 🧮 tokeny każdej odpowiedzi trafiają do nagrania (przy ruchu i w wyniku odcinka) — nakładka vork je pokaże
+  const mozg = utworzMozg((s, p) => zapytajModel({ u, klucz: czytajKlucz(u.silnik), naZuzycie: (z) => nagr?.tokeny(z) }, s, p, kontroler.signal), { limit: LIMIT_BIEGU });
   const odkrycia = () => swiat.widok().odkrycia;
   const zapisz = (z: Parameters<Nagrywarka['zdarzenie']>[0]) => nagr?.zdarzenie(z);
   async function wlaczNagrywanie() {

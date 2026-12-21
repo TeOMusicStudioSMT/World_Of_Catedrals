@@ -19,7 +19,9 @@ import { czytajUstawienia } from './ustawienia.ts';
 import { sciezkaNagrania } from '../silnik/szynaDzwieku.ts';
 
 export type TypZdarzenia = 'start' | 'mysli' | 'ruch' | 'wynik' | 'pauza' | 'wznowienie' | 'odkrycie' | 'koniec' | 'wyjscie' | 'stop' | 'notatka';
-export interface ZdarzenieEskapady { t: number; typ: TypZdarzenia; krok?: number; ruch?: string; mysl?: string; tekst?: string; cel?: string; powod?: string; ok?: boolean; postep?: boolean }
+/** 🧮 Tokeny: przy ruchu = zapytania od poprzedniego ruchu (z poprawkami), w wyniku = cały odcinek. */
+export interface TokenyEskapady { wejscie: number; wyjscie: number; zapytania: number }
+export interface ZdarzenieEskapady { t: number; typ: TypZdarzenia; krok?: number; ruch?: string; mysl?: string; tekst?: string; cel?: string; powod?: string; ok?: boolean; postep?: boolean; zuzycie?: TokenyEskapady }
 export type PowodKonca = 'koniec' | 'wyjscie' | 'stop' | 'limit';
 export interface BiegEskapady { swiat: string; pokoj: string; nazwaPokoju: string; silnik: string; model: string; cialo: string }
 
@@ -41,7 +43,7 @@ export function wybierzKodek(wspiera: (t: string) => boolean, zDzwiekiem = false
 }
 
 /** events.json z zebranych zdarzeń — czyste (test). Czas rośnie, a ostatnie zdarzenie to koniec. */
-export function zlozScenariusz(bieg: BiegEskapady, start: string, zdarzenia: readonly ZdarzenieEskapady[], wynik: { powod: PowodKonca; kroki: number; odkrycia: number; dlugoscMs: number; opis: string }) {
+export function zlozScenariusz(bieg: BiegEskapady, start: string, zdarzenia: readonly ZdarzenieEskapady[], wynik: { powod: PowodKonca; kroki: number; odkrycia: number; dlugoscMs: number; opis: string; zuzycie?: TokenyEskapady }) {
   let t = 0;
   const lista = zdarzenia.map((z) => { t = Math.max(t, Math.round(z.t)); return { ...z, t }; });
   return { wersja: 1 as const, bieg: { ...bieg, jezyk: EN ? 'en' : 'pl', start }, zdarzenia: lista, wynik };
@@ -51,6 +53,8 @@ export interface Nagrywarka {
   id: string;
   /** Dopisz zdarzenie (czas liczony sam). */
   zdarzenie(z: Omit<ZdarzenieEskapady, 't'>): void;
+  /** 🧮 Tokeny jednej odpowiedzi modelu — dopną się do najbliższego ruchu i do wyniku odcinka. */
+  tokeny(z: { wejscie: number; wyjscie: number }): void;
   /** Kończy odcinek: zatrzymuje nagrywanie, wysyła paczkę. Drugie wywołanie czeka na pierwsze. */
   zakoncz(powod: PowodKonca, o: { kroki: number; odkrycia: number; opis: string }): Promise<{ ok: boolean; tekst: string }>;
 }
@@ -78,9 +82,21 @@ export async function zacznijNagrywanie(canvas: HTMLCanvasElement, bieg: BiegEsk
   const zdarzenia: ZdarzenieEskapady[] = [{ t: 0, typ: 'start' }];
   rec.start(1000); nagrywanych++;   // kawałek co sekundę — urwana karta nie gubi całości w pamięci jednego bloba
   let konczy: Promise<{ ok: boolean; tekst: string }> | null = null;
+  const nowe = (): TokenyEskapady => ({ wejscie: 0, wyjscie: 0, zapytania: 0 });
+  let odRuchu = nowe();
+  const razem = nowe();
   return {
     id,
-    zdarzenie(z) { if (!konczy) zdarzenia.push({ ...z, t: performance.now() - t0 }); },
+    zdarzenie(z) {
+      if (konczy) return;
+      const zz: ZdarzenieEskapady = { ...z, t: performance.now() - t0 };
+      if (z.typ === 'ruch' && odRuchu.zapytania) { zz.zuzycie = odRuchu; odRuchu = nowe(); }
+      zdarzenia.push(zz);
+    },
+    tokeny(z) {
+      if (konczy) return;
+      for (const l of [odRuchu, razem]) { l.wejscie += Math.max(0, Math.round(z.wejscie)); l.wyjscie += Math.max(0, Math.round(z.wyjscie)); l.zapytania++; }
+    },
     zakoncz(powod, o) {
       konczy ??= (async () => {
         const dlugoscMs = Math.round(performance.now() - t0);
@@ -91,7 +107,7 @@ export async function zacznijNagrywanie(canvas: HTMLCanvasElement, bieg: BiegEsk
         const blob = new Blob(kawalki, { type: typ });
         try {
           await json(await fetch(`${MOST}/api/eskapady/${id}/nagranie`, { method: 'PUT', headers: { 'Content-Type': typ }, body: blob }));
-          await json(await fetch(`${MOST}/api/eskapady/${id}/zdarzenia`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(zlozScenariusz(bieg, start, zdarzenia, { powod, kroki: o.kroki, odkrycia: o.odkrycia, dlugoscMs, opis: o.opis })) }));
+          await json(await fetch(`${MOST}/api/eskapady/${id}/zdarzenia`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(zlozScenariusz(bieg, start, zdarzenia, { powod, kroki: o.kroki, odkrycia: o.odkrycia, dlugoscMs, opis: o.opis, ...(razem.zapytania ? { zuzycie: { ...razem } } : {}) })) }));
           const mb = (blob.size / 1e6).toFixed(1);
           return { ok: true, tekst: EN ? `🎬 Episode saved on the Bridge (${mb} MB, ${Math.round(dlugoscMs / 1000)} s) — queued for Zebra Studio.` : `🎬 Odcinek zapisany w Moście (${mb} MB, ${Math.round(dlugoscMs / 1000)} s) — w kolejce Zebra Studio.` };
         } catch (e) {
