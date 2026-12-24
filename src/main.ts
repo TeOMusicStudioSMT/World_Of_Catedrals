@@ -5,6 +5,7 @@ import { nalozNaPokoj, nalozNaSwiat } from './silnik/tlumaczenie.ts';
 import { t, EN } from './jezyk.ts';
 import * as THREE from 'three';
 import { oczyscManifest, MUZYKA, type ManifestPokoju, type Obiekt } from './silnik/manifest.ts';
+import { utworzKlimat } from './silnik/klimat.ts';
 import { zbudujPokoj, napisTablicy, type ElementPokoju } from './silnik/pokoj.ts';
 import { rysujPlansze } from './silnik/plansza.ts';
 import { utworzGracza, krokRuchu, ustawKamere, zatrzymaj, type Kamera } from './silnik/ruch.ts';
@@ -195,10 +196,10 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   document.title = `${m.nazwa} · ${swiat.nazwa}`;
   const kontener = $('gra');
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = m.motyw?.ekspozycja ?? 1;
+  renderer.toneMappingExposure = (m.motyw?.ekspozycja ?? 1) * 1.08;
   renderer.shadowMap.enabled = !!m.motyw?.cienie;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   kontener.append(renderer.domElement);
@@ -211,6 +212,9 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   });
 
   const pokoj = zbudujPokoj(scena, m);
+  const klimat = utworzKlimat(renderer, scena, m, { kadr: !!KADR, stala: AGENT || !!KADR || parametry.has('test') });
+  void pokoj.gotowe.then(() => { for (const e of pokoj.elementy.values()) if (e.def.bryla) klimat.postac(e.grupa, 0.1); });
+  let ubrany = false;   // bohater wczytuje się później — rozjaśniamy go raz, gdy już jest
   if (KADR) {
     scena.fog = null;   // Zimowa Nawa ma mgłę — z kamery nad pokojem zostałaby szara plama
     for (const id of ['hud', 'szept', 'komunikat', 'podpowiedz', 'dialog', 'pomoc', 'odnowa', 'spotify', 'cisza', 'odtwarzacz', 'film']) $(id).style.display = 'none';
@@ -505,6 +509,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   renderer.domElement.addEventListener('wheel', (e) => { if (KADR) return; kam.dystans = THREE.MathUtils.clamp(kam.dystans + e.deltaY * 0.005, 3, 12); e.preventDefault(); }, { passive: false });
 
   // ── HUD ──
+  let hudOstatni = '';
   const wszystkieSkarby = m.skarby.length;
   const stanBryl = () => {
     const z = [...pokoj.elementy.values()].filter((e) => e.def.bryla);
@@ -530,7 +535,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   ustawWidok(0);
   let czasTestu = 0;
   const klatka = (dtTestu?: number) => {
-    const dt = dtTestu ?? Math.min(zegar.getDelta(), 0.05);
+    const dtRzeczywiste = dtTestu ?? zegar.getDelta(), dt = Math.min(dtRzeczywiste, dtTestu ?? 0.05);
     const czas = dtTestu === undefined ? zegar.elapsedTime : (czasTestu += dtTestu);
     auraPostaci?.aktualizuj(czas);
     const wolny = !zajete() && !KADR;
@@ -569,6 +574,8 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
 
     ustawWidok(dt);
     pokoj.aktualizuj(czas, kamera);
+    if (bohater && !ubrany) { ubrany = true; klimat.postac(gracz.grupa, 0.4); }
+    klimat.krok(dtRzeczywiste, czas, kamera, gracz.grupa.position);
     if (rozmowca && !okno.otwarty()) { pokoj.rozmowa(rozmowca, false); rozmowca = null; }
     renderer.render(scena, kamera);
     // 💭 dymek Towarzysza nad głową postaci
@@ -585,10 +592,18 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
     // HUD
     const zebrane = skarbiec.zebrane.size;
     const b = stanBryl();
-    $('hud').textContent = `${swiat.nazwa} · ${m.nazwa} (v${m.wersja})\n💎 ${t('Skarby', 'Treasures')}: ${zebrane}/${wszystkieSkarby}` +
-      (zagadkowy || flagi.lista().length ? `\n🗝️ ${t('Odkrycia', 'Discoveries')}: ${flagi.lista().length}` : '') +
-      (b.gotowe < b.wszystkie ? `\n🗿 ${t('Bryły', 'Models')}: ${b.gotowe}/${b.wszystkie}${b.bledy.length ? ` (${b.bledy.length} ${t('błąd', 'error')})` : ''}` : '') +
-      `\n${OPIS_MUZYKI[muzyka.stan()]}`;
+    const linie: [string, string, string][] = [['💎', t('Skarby', 'Treasures'), `${zebrane}/${wszystkieSkarby}`]];
+    if (zagadkowy || flagi.lista().length) linie.push(['🗝️', t('Odkrycia', 'Discoveries'), String(flagi.lista().length)]);
+    if (b.gotowe < b.wszystkie) linie.push(['🗿', t('Bryły', 'Models'), `${b.gotowe}/${b.wszystkie}${b.bledy.length ? ` (${b.bledy.length} ${t('błąd', 'error')})` : ''}`]);
+    const hudTeraz = JSON.stringify([linie, muzyka.stan()]);
+    if (hudTeraz !== hudOstatni) {   // przerysowanie tylko przy zmianie
+      hudOstatni = hudTeraz;
+      const e = (tag: string, tekst: string, klasa = '') => { const x = document.createElement(tag); x.textContent = tekst; if (klasa) x.className = klasa; return x; };
+      const liczby = e('div', '', 'liczby');
+      for (const [ikona, nazwa, ile] of linie) { const s = e('span', `${ikona} ${ile}`); s.title = nazwa; s.setAttribute('aria-label', `${nazwa}: ${ile}`); liczby.append(s); }
+      $('hud').replaceChildren(e('b', m.nazwa), e('small', swiat.nazwa), liczby, ...(muzyka.stan() === 'gra' || muzyka.stan() === 'brak' ? [] : [e('small', OPIS_MUZYKI[muzyka.stan()])]));
+      $('hud').title = `${swiat.nazwa} · ${m.nazwa} (v${m.wersja})`;
+    }
     const szeptEl = $('szept');
     szeptEl.hidden = !szept;
     if (szept) szeptEl.textContent = `„${szept}”`;

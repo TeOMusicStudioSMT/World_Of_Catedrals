@@ -1,7 +1,7 @@
 /**
  * 🌌 Ekran startowy RooM Companion: tytuł, film powitalny (raz; potem „▶ Film”), wybór trybu.
  * Pokazuje się tylko pod gołym adresem gry — linki z `?swiat=` (Brama, Kreator, pokoje z linku) idą prosto do pokoju.
- * Lekki: tło to CSS (gradienty + kilka świecących kul), bez Three.js; podgląd 3D wstaje dopiero w Panelu Katedry AI.
+ * Tło: na komputerze żywa Karczma (scenaStartu.ts), na telefonie albo bez WebGL gradient i świecące kule z CSS.
  */
 import { t, JEZYK, liczba, ustawJezyk } from '../jezyk.ts';
 import { utworzFilmy } from '../silnik/media.ts';
@@ -10,6 +10,7 @@ import { adresMuzyki } from '../silnik/adresy.ts';
 import { zbierzOdkrycia, wolne } from '../towarzysz/punkty.ts';
 import { PIEN, etapPnia } from '../towarzysz/drzewko.ts';
 import { otworzPanel } from '../towarzysz/panel.ts';
+import { scenaStartu } from './scenaStartu.ts';
 
 /** 🎬 Intro RooM Companion: klip z lekkiego katalogu (scripts/zbierz-katalog.mjs; Składnica Filmy/Start Room Comp/1.mp4). */
 export const INTRO = 'katalog:filmy/intro.mp4';
@@ -48,6 +49,10 @@ export function pokazStart(el: HTMLElement) {
   for (let i = 0; i < 7; i++) { const k = nowy('span', 'kula-startu'); k.style.setProperty('--i', String(i)); tlo.append(k); }
   const scena = nowy('div', 'scena-startu');
   el.append(tlo, scena);
+  let tlo3d: Awaited<ReturnType<typeof scenaStartu>> = null, wMenu = true;
+  void scenaStartu(el).then((s) => { tlo3d = s; if (s) { tlo.hidden = true; s.pauza(!wMenu); } });
+  /** Panel Katedry AI ma własny podgląd 3D — wtedy tło stoi. */
+  const doPanelu = () => { wMenu = false; tlo3d?.pauza(true); otworzPanel(scena, menu); };
   // 🔈 wyciszenie żyje POZA sceną: menu i panel Towarzysza podmieniają jej zawartość, a przycisk ma zostać na każdym ekranie
   const cisza = nowy('button', 'cisza-startu', '🔈');
   cisza.type = 'button';
@@ -64,34 +69,35 @@ export function pokazStart(el: HTMLElement) {
   const menu = () => {
     scena.innerHTML = '';
     scena.className = 'scena-startu';
+    wMenu = true; tlo3d?.pauza(false);
     const s = zbierzOdkrycia(), pkt = s.ksiega.length;
     const naglowek = nowy('header', 'tytul-startu');
-    naglowek.append(nowy('small', undefined, t('Światy Katedry · 0.00G', 'Worlds of the Cathedral · 0.00G')), nowy('h1', undefined, 'RooM Companion'),
-      nowy('p', undefined, t('Przechodź pokoje sam — albo patrz, jak gra Twoja Katedralna AI.', 'Solve the rooms yourself — or watch your Cathedral AI play.')));
+    naglowek.append(nowy('h1', undefined, 'RooM Companion'), nowy('small', undefined, t('Światy Katedry', 'Worlds of the Cathedral')),
+      nowy('p', undefined, t('Siedem pokoi pełnych zagadek. Przejdź je sam albo patrz, jak radzi sobie Twoja Katedralna AI.', 'Seven rooms full of riddles. Solve them yourself or watch how your Cathedral AI copes.')));
     const przyciski = nowy('nav', 'menu-startu');
     let ostatni: { swiat?: string; pokoj?: string; nazwa?: string } | null = null;
     try { ostatni = JSON.parse(localStorage.getItem(KLUCZ_OSTATNIEGO) ?? 'null'); } catch { /* brak */ }
     const id = /^[a-z0-9][a-z0-9-]{0,63}$/;
     if (ostatni?.swiat && ostatni.pokoj && id.test(ostatni.swiat) && id.test(ostatni.pokoj)) {
-      const a = nowy('a', 'przycisk-startu glowny', `▶ ${t('Kontynuuj', 'Continue')}${ostatni.nazwa ? `: ${String(ostatni.nazwa).slice(0, 60)}` : ''}`);
+      const a = nowy('a', 'przycisk-startu glowny', `${t('Kontynuuj', 'Continue')}${ostatni.nazwa ? `: ${String(ostatni.nazwa).slice(0, 60)}` : ''}`);
       a.href = adresGry({ swiat: ostatni.swiat, pokoj: ostatni.pokoj });
       przyciski.append(a);
     }
-    const czlowiek = nowy('button', `przycisk-startu${przyciski.childElementCount ? '' : ' glowny'}`, t('🧍 Gra jako Człowiek', '🧍 Play as Human'));
+    const czlowiek = nowy('button', `przycisk-startu${przyciski.childElementCount ? '' : ' glowny'}`, t('Gram sam', 'I play'));
     const wybor = nowy('div', 'wybor-czlowieka');
     wybor.hidden = true;
-    const prolog = nowy('a', 'przycisk-startu maly', t('🍺 Prolog — 7 pokoi od Karczmy', '🍺 Prologue — 7 rooms from the Tavern'));
+    const prolog = nowy('a', 'przycisk-startu maly', t('Prolog: siedem pokoi od Karczmy', 'Prologue: seven rooms from the Tavern'));
     prolog.href = adresGry({ swiat: 'one-jo-puso', pokoj: 'karczma' });
-    const mini = nowy('a', 'przycisk-startu maly', t('⛪ Mini Katedra — Kreator Pokojów', '⛪ Mini Cathedral — Room Creator'));
+    const mini = nowy('a', 'przycisk-startu maly', t('Mini Katedra: Kreator Pokojów', 'Mini Cathedral: Room Creator'));
     mini.href = adresGry({ swiat: 'one-jo-puso', pokoj: 'mini-katedra' });
     wybor.append(prolog, mini);
     czlowiek.type = 'button';
     czlowiek.addEventListener('click', () => { wybor.hidden = !wybor.hidden; });
-    const ai = nowy('button', 'przycisk-startu', t('🤖 Gra Katedra (AI Companion)', '🤖 Cathedral plays (AI Companion)'));
+    const ai = nowy('button', 'przycisk-startu', t('Gra Katedra (AI Companion)', 'The Cathedral plays (AI Companion)'));
     ai.type = 'button';
-    ai.addEventListener('click', () => { if (!filmy.przed('ai-companion', () => otworzPanel(scena, menu))) otworzPanel(scena, menu); });
+    ai.addEventListener('click', () => { if (!filmy.przed('ai-companion', doPanelu)) doPanelu(); });
     przyciski.append(czlowiek, wybor, ai);
-    const intro = nowy('button', 'intro-startu', t('🎬 Obejrzyj intro ponownie', '🎬 Watch the intro again'));
+    const intro = nowy('button', 'intro-startu', t('Obejrzyj intro ponownie', 'Watch the intro again'));
     intro.type = 'button';
     intro.hidden = true;
     intro.addEventListener('click', () => filmy.odtworz('intro'));
