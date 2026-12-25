@@ -14,3 +14,6 @@ public/katalog/
 
 # 📜🔮 ACH SQUER C: zagadki i wróżby Stada — pisze most po ✓ w Izbie zgód (dane Katedry, nie kod)
 public/arena/stado.json
+
+# 📻 utwory dnia z Radia Latarni: kładzie je most, gdy na Drzewie Katedry synapsa jest połączona
+public/muzyka/radio/

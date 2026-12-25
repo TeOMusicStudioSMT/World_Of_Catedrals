@@ -13,7 +13,7 @@ import { zbudujSiatke, trasa, type Prostokat, type Punkt } from './silnik/dojsci
 import { najblizszy, najblizszyDoOgledzin, czasownik, interaktywny, odlegloscDoBryly, ZASIEG } from './silnik/interakcja.ts';
 import { utworzSkarbiec } from './silnik/skarby.ts';
 import { utworzOknoDialogu, type Dialogi } from './silnik/dialogi.ts';
-import { utworzMuzyke } from './silnik/muzyka.ts';
+import { utworzMuzyke, wczytajRadio } from './silnik/muzyka.ts';
 import { adresDanych, adresMuzyki, wczytajKatalog } from './silnik/adresy.ts';
 import { utworzFlagi, zacznijOdNowa } from './silnik/flagi.ts';
 import { utworzPokretla } from './silnik/pokretla.ts';
@@ -151,7 +151,9 @@ async function startGracza(pokojId: string) {
   graj({ id: SWIAT_GRACZA, nazwa: t('Moje Pokoje', 'My Rooms'), start: m.id }, m, {} as Dialogi);
 }
 
+let radioDnia: string[] = [];   // 📻 utwory dnia z Radia Latarni (synapsa na Drzewie Katedry)
 async function start() {
+  if (PROBA === null && !KADR) radioDnia = await wczytajRadio();
   await wczytajKatalog();
   if (PROBA !== null) return startProby(PROBA);
   // ♟️ ACH SQUER (A1): arena 8×8 — osobna scena, ładowana dopiero na życzenie
@@ -248,7 +250,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
   const skarbiec = utworzSkarbiec(kluczSwiata, m.id, pokoj.elementy);
   // 🎼 sztafeta muzyczna (M1): bieg AI dostaje `?muzyka=` = utwór zamówiony przez poprzedni bieg — gra w KAŻDYM pokoju biegu
   const sztafeta = AGENT && MUZYKA.test(parametry.get('muzyka') ?? '') ? parametry.get('muzyka')! : null;
-  const muzyka = utworzMuzyke(sztafeta ? adresMuzyki(sztafeta) : m.muzyka && PROBA === null ? adresMuzyki(m.muzyka.plik) : null, sztafeta ? (m.muzyka?.glosnosc ?? 0.5) : m.muzyka?.glosnosc ?? 0);
+  const muzyka = utworzMuzyke(sztafeta ? adresMuzyki(sztafeta) : m.muzyka && PROBA === null ? adresMuzyki(m.muzyka.plik) : null, sztafeta ? (m.muzyka?.glosnosc ?? 0.5) : m.muzyka?.glosnosc ?? 0, sztafeta || !m.muzyka || PROBA !== null ? [] : radioDnia);
   if (AGENT && parametry.has('nocny')) muzyka.zagrajBezGestu();   // 🌙 bieg bez człowieka: muzyka bez kliknięcia (inaczej nagranie jest ciche)
   // 🔈 klikalne wyciszenie (zakładka Chrome nie wycisza kliknięciem; M nie działa, gdy fokus jest w polu)
   const ciszaEl = $('cisza') as HTMLButtonElement;
