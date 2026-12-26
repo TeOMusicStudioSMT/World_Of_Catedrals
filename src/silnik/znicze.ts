@@ -4,6 +4,7 @@
  * Częściowo zapalona grupa żyje tylko do przeładowania: zapamiętana jest wyłącznie zdobyta flaga.
  * Blask = kula światła i lampka nad szczytem bryły (wysokość z manifestu), wygasa i rośnie płynnie.
  */
+import { moc } from './mocReliktow.ts';
 import * as THREE from 'three';
 import type { Obiekt } from './manifest.ts';
 import type { ElementPokoju } from './pokoj.ts';
@@ -20,7 +21,7 @@ export interface Znicze {
 }
 
 export function utworzZnicze(elementy: Map<string, ElementPokoju>, flagi: { ma(f: string): boolean; daj(f?: string): boolean }): Znicze {
-  const grupy = new Map<string, { n: number; zapalone: number; daje?: string }>();
+  const grupy = new Map<string, { n: number; zapalone: number; daje?: string; pomylki?: number }>();
   const znicze = new Map<string, { el: ElementPokoju; a: Znicz; kula: THREE.Mesh; swiatlo: THREE.PointLight; jasnosc: number }>();
   const mat = () => new THREE.MeshBasicMaterial({ color: '#ffe3a3', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   for (const el of elementy.values()) {
@@ -44,6 +45,9 @@ export function utworzZnicze(elementy: Map<string, ElementPokoju>, flagi: { ma(f
       if (!z) return 'brak';
       const g = grupy.get(z.a.grupa)!;
       const w = zapalKule(g.zapalone, g.n, z.a.kolejnosc);
+      // 🌀 relikty Krzemika z TeoQuest: tyle pomyłek kule wybaczają, zanim zgasną
+      if (w.wynik === 'zgasly' && g.zapalone > 0 && (g.pomylki ?? 0) < moc('krzemik')) { g.pomylki = (g.pomylki ?? 0) + 1; return 'osloniete'; }
+      if (w.wynik === 'zgasly') g.pomylki = 0;
       g.zapalone = w.zapalone;
       if (w.wynik === 'gotowe') flagi.daj(g.daje);
       return w.wynik;

@@ -1,6 +1,7 @@
 // 🌍 Światy Katedry — jeden silnik pokojów dla trzech światów (TeO_Genesis/docs/designs/swiaty-katedry.md).
 // Adres: ?swiat=<id>&pokoj=<id> (domyślnie One Jo-Puso, pokój startowy świata). Pokój = manifest JSON
 // sprawdzony walidatorem (src/silnik/manifest.ts); zły manifest nie buduje pokoju, tylko pokazuje błędy.
+import { bonusBiegu, moc, sluchajPrzystani } from './silnik/mocReliktow.ts';
 import { nalozNaPokoj, nalozNaSwiat } from './silnik/tlumaczenie.ts';
 import { t, EN } from './jezyk.ts';
 import * as THREE from 'three';
@@ -153,6 +154,7 @@ async function startGracza(pokojId: string) {
 
 let radioDnia: string[] = [];   // 📻 utwory dnia z Radia Latarni (synapsa na Drzewie Katedry)
 async function start() {
+  if (!AGENT) sluchajPrzystani();
   if (PROBA === null && !KADR) radioDnia = await wczytajRadio();
   await wczytajKatalog();
   if (PROBA !== null) return startProby(PROBA);
@@ -564,7 +566,7 @@ function graj(swiat: Swiat, m: ManifestPokoju, dialogi: Dialogi) {
       } else if (blask) blask.intensity = 0;
     }
     const kolizje = kolizjeTeraz();
-    const v = wolny ? krokRuchu(gracz, dt, { przod, bok, bieg: klawisze.has('ShiftLeft') || klawisze.has('ShiftRight') }, kam.yaw, kolizje, m.wymiary.x / 2, m.wymiary.z / 2) : 0;
+    const v = wolny ? krokRuchu(gracz, dt * bonusBiegu(moc('klepsydrak')), { przod, bok, bieg: klawisze.has('ShiftLeft') || klawisze.has('ShiftRight') }, kam.yaw, kolizje, m.wymiary.x / 2, m.wymiary.z / 2) : 0;
     bohater?.krok(dt, v);
 
     const szept = skarbiec.krok(gracz.grupa.position, czas);

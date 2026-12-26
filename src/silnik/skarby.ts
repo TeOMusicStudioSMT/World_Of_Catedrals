@@ -3,10 +3,13 @@
  * Zebrane pamięta przeglądarka, osobno dla każdego świata (`swiaty-katedry:skarby:<swiat>` → ["pokoj/id", …]).
  * Etap 1: zapis lokalny. Wspólny stan w moście przyjdzie razem z trasami manifestu (krok 4).
  */
+import { moc, zasiegOdsloniecia, zasiegSzeptu } from './mocReliktow.ts';
 import * as THREE from 'three';
 import type { ElementPokoju } from './pokoj.ts';
 import type { Skarb } from './manifest.ts';
 
+
+/** Zasięgi bez reliktów; Towarzysz AI i jego symulator liczą właśnie nimi. */
 export const ODSLONA = 2.2;
 export const SZEPT = 4.5;
 
@@ -52,12 +55,12 @@ export function utworzSkarbiec(swiat: string, pokoj: string, elementy: Map<strin
     zebrane,
     krok(p, czas) {
       let szept: string | null = null;
-      let dSzeptu = SZEPT;
+      let dSzeptu = zasiegSzeptu(moc('ksiezycak'));
       for (const el of skarby) {
         if (zebrane.has(el.id)) continue;
         const s = el.def as Skarb;
         const d = Math.hypot(el.grupa.position.x - p.x, el.grupa.position.z - p.z);
-        if (!el.grupa.visible && d <= ODSLONA) el.grupa.visible = true;
+        if (!el.grupa.visible && d <= zasiegOdsloniecia(moc('morzyk'))) el.grupa.visible = true;
         if (!el.grupa.visible && s.podpowiedz && d <= dSzeptu) { dSzeptu = d; szept = s.podpowiedz; }
         const blask = blaski.get(el.id);
         if (blask && el.grupa.visible) blask.intensity = 1.2 + Math.sin(czas * 3) * 0.6;

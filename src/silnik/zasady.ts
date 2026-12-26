@@ -41,7 +41,7 @@ export const opisWywaru = (o: Ocena & { zaMalo: boolean }, a: Pick<A<'receptura'
     : t('Wywar od razu mętnieje — już pierwszy składnik był zły. Wylewasz i zaczynasz od nowa.', 'The brew clouds at once — the very first ingredient was wrong. You pour it out and start again.');
 
 // ── 🕯️ kule w kolejności ──
-export type WynikZnicza = 'zapalony' | 'gotowe' | 'juz' | 'zgasly' | 'brak';
+export type WynikZnicza = 'zapalony' | 'gotowe' | 'juz' | 'zgasly' | 'osloniete' | 'brak';
 /** Grupa ma `n` kul, płonie `zapalone` pierwszych; dotknięcie kuli nr `kolejnosc` (od 1). */
 export function zapalKule(zapalone: number, n: number, kolejnosc: number): { zapalone: number; wynik: Exclude<WynikZnicza, 'brak'> } {
   if (zapalone >= n || kolejnosc <= zapalone) return { zapalone, wynik: 'juz' };
@@ -50,6 +50,7 @@ export function zapalKule(zapalone: number, n: number, kolejnosc: number): { zap
 }
 export const opisKuli = (w: WynikZnicza, a: Pick<A<'znicz'>, 'po'>, nazwa: string): string =>
   w === 'zgasly' ? t('💨 Wszystkie kule gasną — nie ta kolejność. Zacznij od nowa.', '💨 All the orbs go out — wrong order. Start again.')
+    : w === 'osloniete' ? t('🛡️ Płomienie przygasły, ale relikt Krzemika je osłonił. To nie ta kula.', '🛡️ The flames dimmed, but Flintling’s relic shielded them. Wrong orb.')
     : w === 'juz' ? t(`${nazwa || 'Kula'} już płonie.`, `${nazwa || 'The orb'} is already burning.`)
     : a.po || t(`✨ ${nazwa || 'Kula'} rozbłyska.`, `✨ ${nazwa || 'The orb'} flares up.`);
 
